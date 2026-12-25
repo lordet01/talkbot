@@ -27,7 +27,7 @@ test('a click or distant dialogue is ignored, a close answer survives moderate b
 });
 
 test('RTC events drop out-of-order noise and duplicates before dispatch and do not interrupt playback',async t=>{
- const sent=[],captions=[];
+ const sent=[],captions=[],attention=[];
  const dc={readyState:'open',close(){},send:s=>sent.push(JSON.parse(s))};
  const track={stop(){}};
  const originals=new Map();
@@ -51,6 +51,7 @@ test('RTC events drop out-of-order noise and duplicates before dispatch and do n
   close(){}
  });
  await Mic.start(async()=>({id:'fixture',sdp:'answer'}),e=>{
+  if(e.type==='attention'){attention.push(e.active);return}
   if(arithmetic(e.transcript)){
    Mic.localAnswer(e.itemIds,false);
    Mic.muteForReading(true);assert.equal(track.enabled,false);
@@ -65,9 +66,17 @@ test('RTC events drop out-of-order noise and duplicates before dispatch and do n
   emit('input_audio_buffer.speech_stopped',id);
  }
  const complete=(id,text)=>emit('conversation.item.input_audio_transcription.completed',id,text);
+ const settle=()=>new Promise(resolve=>setTimeout(resolve,145));
  hear('math');complete('math','사 더하기 칠');
+ await settle();
+ assert.deepEqual(attention,[]);
  assert.deepEqual(sent.splice(0),[{type:'conversation.item.delete',item_id:'math'}]);
- hear('a');hear('b');
+ emit('input_audio_buffer.speech_started','a');
+ await settle();
+ assert.deepEqual(attention,[true]);
+ emit('input_audio_buffer.speech_stopped','a');
+ assert.deepEqual(attention,[true,false]);
+ hear('b');
  complete('a','기차 타고 싶어');
  assert.equal(sent.length,0);
  complete('b','อะไรครับ');
@@ -77,11 +86,20 @@ test('RTC events drop out-of-order noise and duplicates before dispatch and do n
  assert.equal(sent[1].type,'response.create');
  emit('response.created');
  emit('output_audio_buffer.started');
- hear('c');complete('c','a train');
+ emit('input_audio_buffer.speech_started','c');
+ await settle();
+ assert.deepEqual(attention,[true,false]);
+ emit('input_audio_buffer.speech_stopped','c');complete('c','a train');
  hear('d');emit('conversation.item.input_audio_transcription.failed','d');
  assert.deepEqual(captions,['기차 타고 싶어']);
  assert.deepEqual(sent.slice(2).map(e=>e.type),['conversation.item.delete','conversation.item.delete']);
  emit('response.output_audio_transcript.done','e','مرحبا');
  assert.deepEqual(captions,['기차 타고 싶어']);
  assert.equal(sent.at(-1).type,'output_audio_buffer.clear');
+ emit('output_audio_buffer.stopped');
+ await new Promise(resolve=>setTimeout(resolve,430));
+ emit('input_audio_buffer.speech_started','end');
+ await settle();
+ Mic.stop();
+ assert.deepEqual(attention,[true,false,true,false]);
 });

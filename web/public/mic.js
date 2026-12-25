@@ -2,10 +2,27 @@ import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speec
 // The server negotiates a single call. Opus and the event channel stay on WebRTC.
 export const Mic=(()=>{
  let current=null;
+ function release(c,id){
+  if(!c.attending||(id&&id!==c.attending))return;
+  clearTimeout(c.attentionTimer);c.attending=null;
+  if(c.leaning)c.notify({type:'attention',active:false});
+  c.leaning=false;
+ }
+ function listen(c,id,turn){
+  release(c);
+  if(turn.overlap||c.reading||c.speaking||(c.manual&&!c.held))return;
+  c.attending=id;
+  c.attentionTimer=setTimeout(()=>{
+   if(c!==current||c.attending!==id||turn.done)return;
+   if(assess(c.meter.samples,turn.start,performance.now(),false).weak)return;
+   c.leaning=true;c.notify({type:'attention',active:true});
+  },100);
+ }
  function stop(){
   const c=current;
   if(!c)return;
   current=null;
+  release(c);
   clearTimeout(c.timeout);clearTimeout(c.idle);clearTimeout(c.limit);
   c.meter?.close();
   for(const turn of c.turns.values())clearTimeout(turn.timer);
@@ -59,6 +76,7 @@ export const Mic=(()=>{
  function finish(c,id,e){
   const turn=c.turns.get(id);
   if(!turn||turn.done||current!==c)return;
+  release(c,id);
   clearTimeout(turn.timer);
   turn.done=true;
   const reason=e?rejectReason(e,turn.signal,turn.echo,c.expectNumber):'unclear';
@@ -92,11 +110,13 @@ export const Mic=(()=>{
    case 'input_audio_buffer.speech_started':{
     if(!id||c.turns.has(id))return;
     c.turns.set(id,{start:now-490,overlap:!c.manual&&(c.speaking||now-c.ended<410),echo:c.echo});
+    listen(c,id,c.turns.get(id));
     return;
    }
    case 'input_audio_buffer.speech_stopped':{
     const turn=c.turns.get(id);
     if(!turn)return;
+    release(c,id);
     turn.signal=assess(c.meter.samples,turn.start,now-350,turn.overlap);
     turn.timer=setTimeout(()=>finish(c,id,null),5000);
     return;
@@ -106,6 +126,7 @@ export const Mic=(()=>{
    case 'response.created':
     c.pending=true;c.blocked=false;c.echo='';c.worksheet=e.response?.metadata?.worksheet==='1';break;
    case 'output_audio_buffer.started':
+    release(c);
     c.speaking=true;
     if(c.blocked)interrupt(c);
     break;
@@ -150,6 +171,8 @@ export const Mic=(()=>{
  function muteForReading(muted){
   const c=current;
   if(!c?.stream)return;
+  c.reading=muted;
+  if(muted)release(c);
   c.stream.getAudioTracks()[0].enabled=!muted&&(!c.manual||!!c.held);
   if(c.meter?.processed)c.meter.processed.enabled=!muted;
  }
@@ -158,6 +181,7 @@ export const Mic=(()=>{
   if(!c?.manual||!c.stream||c.dc?.readyState!=='open')return;
   c.stream.getAudioTracks()[0].enabled=on;
   c.held=on;
+  if(!on)release(c);
   if(on){idle(c);interrupt(c)}
  }
  async function start(api,notify,manual=false){

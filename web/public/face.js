@@ -1,5 +1,7 @@
 import {blinkAt,measure,sample} from './articulation.js';
 import {clips} from './poses.js';
+import {choreography,neutral} from './reactions.js';
+import {createHead} from './head.js';
 
 // Landmarks in the original 512px tiles. Eye coordinates describe the axis of
 // each lid, not the centre of the pupil. Mouth origins sit on the upper lip.
@@ -57,12 +59,19 @@ function eyelid(parent,face,index){
  cheek.addColorStop(1,face.lashes?'#faa999':face.muzzle?'#ffdbb7':'rgba(255,220,145,.12)');
  const feather=c.createRadialGradient(0,0,.76,0,0,1);
  feather.addColorStop(0,'#000');feather.addColorStop(1,'rgba(0,0,0,0)');
- return closed=>{
+ return (blink,p)=>{
   c.clearRect(0,0,size,size);
+  const closed=Math.max(blink,p.squint);
+  if(p.wow>.01&&closed<.1){
+   c.save();c.translate(r+w*.25,r+h*.24);
+   c.globalAlpha=.86*p.wow*(1-10*closed);
+   c.fillStyle='#fff9ca';
+   c.beginPath();c.arc(0,0,w*.135,0,Math.PI*2);c.fill();c.restore();
+  }
   if(closed<.004)return;
   c.save();c.translate(r,r);c.rotate(angle);
 
-  const seam=h*.14,arch=face.screen?-.55:.57;
+  const seam=h*(.14+.24*p.smile),arch=(face.screen?-.55:.57)*(1-p.smile)-1.16*p.smile;
   const edge=seam*closed;
   const gap=1-closed;
   // The upper eyelid travels farther than the cheek. Both meet at a curved seam.
@@ -198,7 +207,35 @@ export function makeFace(parent,player){
  const remote=remoteMeter();
  let buddy=-1,eyes,mouth,blinkTimer,blinkFrame,frame,previous=0;
  let poses,call=false,word=null,open=0,spread=0;
- const showLids=t=>{if(eyes)for(const draw of eyes)draw(t)};
+ const social=choreography(),head=createHead(parent);
+ let blink=0,pose=neutral(),acting=false,side=-1;
+ function showLids(t){
+  blink=t;
+  if(eyes)for(const draw of eyes)draw(t,pose);
+ }
+ function showMouth(){
+  const {smile,wow}=pose;
+  const vocal=word||call||poses;
+  const expression=Math.max(smile*.55,wow*.79)*(vocal ? .12 : 1);
+  const aperture=open*(reduced.matches ? .56 : 1);
+  mouth?.(aperture+(1-aperture)*expression,spread*(1-.8*smile-.92*wow)+.91*smile-.99*wow);
+ }
+ function reset(){
+  social.reset();acting=false;pose=neutral();head.hide();
+  delete parent.dataset.cue;
+  showLids(0);showMouth();
+ }
+ function react(cue){
+  if(reduced.matches||document.hidden||!eyes)return;
+  if(cue&&cue!==social.cue)side=-side;
+  social.set(cue,performance.now(),side);
+  parent.dataset.cue=cue;
+  wake();
+ }
+ function attention(on){
+  if(on)react('listen');
+  else if(social.cue==='listen')react('');
+ }
  function scheduleBlink(twice=false){
   clearTimeout(blinkTimer);
   if(document.hidden||reduced.matches)return;
@@ -223,7 +260,7 @@ export function makeFace(parent,player){
   parent.textContent='';
   eyes=[0,1].map(n=>eyelid(parent,faces[i],n));
   mouth=jaw(parent,faces[i]);
-  mouth(0,0);
+  head.select(i,faces[i]);reset();
   resetBlink();
  }
  // SpeechSynthesis exposes word timing but no PCM. Estimate syllables between
@@ -242,17 +279,25 @@ export function makeFace(parent,player){
    const [target,tone]=word?devicePose(t):poses&&!player.paused?sample(poses,player.currentTime):call?remote.level():[0,0];
    const next=open+(target-open)*(1-Math.exp(-dt/(target>open?24:43)));
    const shape=spread+(tone-spread)*(1-Math.exp(-dt/50));
-   if(Math.abs(next-open)>.004||open>.01&&Math.abs(shape-spread)>.015){
+   const active=social.active(t);
+   if(active||acting||Math.abs(next-open)>.004||open>.01&&Math.abs(shape-spread)>.015){
     open=next<.012?0:next;spread=shape;
-    mouth?.(open*(reduced.matches ? .56 : 1),spread);
+    if(active||acting){
+     const prior=pose;
+     pose=social.at(t);acting=active;
+     showLids(blink);showMouth();
+     if(active)head.render(pose,Math.max(-4,Math.min(4,(prior.pitch-pose.pitch)*65)));
+     else {head.hide();delete parent.dataset.cue}
+    }else showMouth();
    }
   }
-  if(word||poses||call||open>.015)wake();
+  if(word||poses||call||open>.015||acting||social.active(t))wake();
  }
  function wake(){if(!frame&&!document.hidden)frame=requestAnimationFrame(tick)}
  function rest(){
   cancelAnimationFrame(frame);frame=0;previous=open=spread=0;
-  mouth?.(0,0);
+  showMouth();
+  if(acting||social.active(performance.now()))wake();
  }
  function clip(name){
   word=null;
@@ -276,17 +321,18 @@ export function makeFace(parent,player){
   else if(!poses&&!word)rest();
  }
  function disconnect(){
-  speaking(false);remote.close();
+  speaking(false);remote.close();reset();
  }
  function visibility(){
   resetBlink();
-  if(document.hidden)rest();
+  if(document.hidden){reset();rest()}
   else if(call||poses||word)wake();
  }
  document.addEventListener('visibilitychange',visibility);
  window.addEventListener('pagehide',()=>{clearTimeout(blinkTimer);cancelAnimationFrame(blinkFrame);rest();disconnect()});
  window.addEventListener('pageshow',e=>{if(e.persisted)visibility()});
- if(reduced.addEventListener)reduced.addEventListener('change',resetBlink);
- else reduced.addListener(resetBlink);
- return {select,clip,boundary,stopDevice,speaking,disconnect,warm:remote.warm,attach:remote.attach};
+ function motionChanged(){reset();resetBlink()}
+ if(reduced.addEventListener)reduced.addEventListener('change',motionChanged);
+ else reduced.addListener(motionChanged);
+ return {select,react,attention,reset,clip,boundary,stopDevice,speaking,disconnect,warm:remote.warm,attach:remote.attach};
 }
