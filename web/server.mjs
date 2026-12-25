@@ -12,9 +12,12 @@ const dist=new URL('../sites/talkbot-mini/dist/',import.meta.url);
 const client=new URL('./public/',import.meta.url);
 const html=readFileSync(new URL('index.html',dist),'utf8')
  .replace('도란이 · 소풍 가는 날','도란이 · 같이 이야기하자!')
+ .replace(/<link rel="icon"[^>]*>/,'')
  .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" href="/icon.svg">'+
    '<link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
-   '<meta name="apple-mobile-web-app-title" content="도란이"><link rel="preload" href="/media/Things.png" as="image"></head>')
+   '<meta name="apple-mobile-web-app-title" content="도란이"><meta name="mobile-web-app-capable" content="yes">'+
+   '<meta name="author" content="myme.corp.ou"><link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">'+
+   '<link rel="preload" href="/media/Things.png" as="image"></head>')
 
  .replace('<script src="app.js"></script>','<script type="module" src="/live.js"></script>');
 const types={'.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2',
@@ -28,7 +31,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');

@@ -5,6 +5,7 @@ import { safetyRisk } from './safety.js';
 import { arithmetic, mathLine } from './arithmetic.js';
 import { makeFace } from './face.js';
 import { cueFor } from './reactions.js';
+import { homeInstall,installContent } from './install.js';
 let book=new Workbook();
 (() => {
 const byId = id => document.getElementById(id);
@@ -95,6 +96,12 @@ function home(){
  </div>`;
 }
 let panel='',returnTo=null;
+const install=homeInstall(window,()=>{
+ if(panel==='install')renderPanel();
+},()=>{
+ if(panel==='install')shut();
+ else if(panel==='settings')renderPanel();
+});
 function radio(action,label,selected,cl='',props=''){
  return btn(action,label,cl,'aria-pressed="'+selected+'" '+props);
 }
@@ -109,6 +116,7 @@ function settings(){
  const wide=document.fullscreenEnabled?btn('fullscreen',icon('expand')+(document.fullscreenElement?'전체 화면 종료':'전체 화면'),'tertiary'):'';
  return `<div class="settings-view">
   ${accountBlock()}
+  ${install.mobile&&!install.standalone()?btn('install','<img width="32" height="32" src="/icon-180.png" alt="">홈 화면에 추가','pill install-entry'):''}
   ${profile?.loggedIn||!s.home?btn('archive',icon('bubble')+'대화 기록'+(profile?.loggedIn?' · '+(profile.historyEnabled?'계정 저장 중':'저장 꺼짐'):''),'pill log-settings'):''}
   <div><h3>이야기 친구</h3>${friends()}</div>
   <div><h3>배경색</h3><div class="colors">`+colors.map(([id,name,hex])=>radio('skin:'+id,`<span style="background:${hex}">${s.skin===id?icon('tick'):''}</span>${name}`,s.skin===id)).join('')+`</div></div>
@@ -118,6 +126,7 @@ function settings(){
   ${btn('auto',`대사 자동 재생 <span class="switch"></span>`,'auto',`role="switch" aria-checked="${s.auto}"`)}
   <div class="screen-buttons">${btn('tablet','<span class="pad-icon" aria-hidden="true"></span>'+(tablet?'브라우저 크기로 보기':'iPad mini 가로로 보기'),'tertiary')}${wide}</div>
   <div class="settings-foot">${btn('help',icon('bubble')+'말로 바꾸기','tertiary')}${btn('restore','초기화','text-only')}${btn('close','완료','pill')}</div>
+  <small class="publisher">운영 myme.corp.ou</small>
  </div>`;
 }
 let tablet=false;
@@ -252,11 +261,13 @@ function voiceInfo(){
  <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
 }
 const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
+ install:['도란이를 홈 화면에',()=>installContent(install,btn)],
  voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>도란이에 저장한 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
  const [title,body]=sheets[panel];
  const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
- dialog.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${title}</h2>${btn('close',icon('close'),'round',captionLabel('닫기'))}</div>`+body();
+ const badge=panel==='install'?'<div class="app-badge"><img width="80" height="80" src="/icon-180.png" alt=""></div>':'';
+ dialog.innerHTML=`<div class="dialog-head">${badge}<h2 id="dialog-title">${title}</h2>${btn('close',icon('close'),'round',captionLabel('닫기'))}</div>`+body();
  if(focus)dialog.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true});
  if(panel==='account')showLogin();
 }
@@ -270,6 +281,7 @@ function openPanel(which){
 function shut(){
  resumeAfterLogin=false;
  if(!panel)return;
+ if(panel==='install')install.later();
  byId('app').removeAttribute('inert');byId('tablet-bar').removeAttribute('inert');
  panel='';overlay.hidden=true;dialog.innerHTML='';
  if(returnTo?.isConnected)returnTo.focus({preventScroll:true});
@@ -727,7 +739,18 @@ async function action(name,value){
   case 'hint':s.hint=s.hint?0:1;draw();break;
   case 'continue':await send('계속');break;
   case 'captions':s.caption=(s.caption+1)%(line.clip===null?2:3);s.hint=0;draw();if(s.caption===2)play();break;
-  case 'settings':case 'help':case 'account':case 'eraseConfirm':openPanel(name);break;
+  case 'installNow':
+   await install.install();
+   if(panel==='install')dialog.focus();
+   break;
+  case 'added':install.added();shut();break;
+  case 'copyLink':{
+   const result=byId('copy-result'),url=location.origin+'/';
+   try{await navigator.clipboard.writeText(url);result.textContent='주소를 복사했어요.'}
+   catch{result.textContent=url}
+   break;
+  }
+  case 'install':case 'settings':case 'help':case 'account':case 'eraseConfirm':openPanel(name);break;
   case 'google':if(loginReady)await loginReady().catch(loginError);break;
   case 'logout':case 'erase':
    voiceAllowed=false;
@@ -795,5 +818,6 @@ function rest(){journal.flush();stopVoice();stopAudio();voiceAllowed=false}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rest()});
 window.addEventListener('pagehide',rest);
 restoreLook();draw();
+if(install.recommend()&&!panel&&s.home)openPanel('install');
 ready=connect().catch(()=>{profile=null;toast('연결이 느려요. 시작할 때 다시 연결할게요.')});
 })();

@@ -327,3 +327,48 @@
  html:not(.tablet) #app #history{top:var(--top);bottom:auto;width:calc(100% - clamp(285px,46vw,465px) - 42px);height:calc(100% - var(--top) - var(--floor))}
  html:not(.tablet) #app.speaking-now .doodle{left:4%;top:52%}
 }
+
+/* Keep the friend in view above the home-screen invitation. */
+.publisher{text-align:center;font-size:.85rem;color:var(--sub);font-weight:650}
+.install-entry{gap:9px;width:100%;justify-content:center}
+.install-entry img{border-radius:9px}
+.overlay[data-panel=install]{
+ background:linear-gradient(#0e282d21,#0d292f73 60%,#0a282f96);
+ padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+ grid-template-rows:minmax(0,1fr);
+}
+.overlay[data-panel=install] #dialog{
+ width:min(100%,392px);padding:24px 24px 10px;position:relative;text-align:center;
+ background:radial-gradient(ellipse 72% 170px at 50% 0,#ffedbb,transparent),#fffdf6;
+ border:2px solid #fff8e7;box-shadow:0 5px 0 #e8dfcc,0 18px 54px #0a2c3260;
+}
+[data-panel=install] .dialog-head{display:block;margin:0 0 8px}
+[data-panel=install] .round{position:absolute;right:15px;top:14px;background:#ffffffa8;margin:0;width:44px;height:44px}
+[data-panel=install] .dialog-head h2{font:400 clamp(1.55rem,6.8vw,1.95rem)/1.18 Jua,sans-serif;letter-spacing:-.035em}
+.app-badge{position:relative;width:80px;margin:0 auto 18px}
+.app-badge img{display:block;border-radius:23%;box-shadow:0 4px 0 #e6b86560,0 8px 20px #ae742727;border:2px solid #fff}
+.app-badge::before,.app-badge::after{position:absolute;content:'✦';color:#ffad26;line-height:1;font-size:28px;top:5px;right:-30px}
+.app-badge::after{left:-28px;right:auto;top:48px;font-size:21px;color:#ff9446}
+.install-body{font-size:1rem;word-break:keep-all}
+.install-body svg{height:22px;width:22px;vertical-align:-.32em;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.install-main{margin:19px 0 6px;width:100%;min-height:54px;border-radius:24px;background:var(--green);box-shadow:0 4px 0 var(--dark);color:white;font-size:1.13rem}
+.install-later{color:var(--sub);min-height:46px;padding:0 18px;font-weight:700;font-size:.97rem}
+.install-body ol{list-style:none;text-align:left;display:grid;margin:16px 0 0;padding:0;gap:12px;counter-reset:step}
+.install-body li{display:flex;gap:10px;align-items:baseline;line-height:1.48;letter-spacing:-.025em;font-weight:600}
+.install-body li::before{counter-increment:step;content:counter(step);border-radius:50%;background:var(--foam);width:25px;text-align:center;flex:none;color:var(--dark);font-weight:900}
+.install-body b,.install-body li svg{color:var(--green)}
+#copy-result:not(:empty){margin-top:10px;overflow-wrap:anywhere;user-select:all}
+@media(max-width:620px) and (orientation:portrait){
+ .overlay[data-panel=install]{align-items:end}
+ .overlay[data-panel=install] #dialog{padding:21px 18px 8px}
+}
+@media(max-height:490px){
+ .overlay[data-panel=install] #dialog{padding:12px 22px 6px;width:min(100%,490px)}
+ [data-panel=install] .dialog-head{display:flex;justify-content:center;gap:12px;padding-right:28px}
+ [data-panel=install] .dialog-head h2{font-size:1.5rem}
+ [data-panel=install] .app-badge,[data-panel=install] .app-badge img{width:50px;height:50px;margin:0}
+ [data-panel=install] .app-badge::before,[data-panel=install] .app-badge::after{display:none}
+ .install-main{margin:12px 0 5px;min-height:46px}
+ .install-body ol{margin-top:8px;gap:5px}
+ .install-body li{font-size:.95rem}
+}

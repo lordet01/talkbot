@@ -2,11 +2,17 @@
  "id":"/",
  "name":"도란이",
  "short_name":"도란이",
+ "description":"말하고 듣고 함께 놀며 배우는 네 가지 언어",
  "lang":"ko-KR",
  "start_url":"/",
+ "scope":"/",
  "display":"standalone",
- "orientation":"landscape",
+ "orientation":"any",
  "background_color":"#fff9ee",
  "theme_color":"#fff9ee",
- "icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]
+ "icons":[
+  {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"/icon-512.png","sizes":"512x512","type":"image/png"},
+  {"src":"/icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+ ]
 }
