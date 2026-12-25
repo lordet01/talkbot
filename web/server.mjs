@@ -1,3 +1,4 @@
+import { calls } from './realtime.mjs';
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -12,7 +13,7 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
  .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" href="/icon.svg">'+
    '<link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
    '<meta name="apple-mobile-web-app-title" content="도란이"><link rel="preload" href="/media/Things.png" as="image"></head>')
- .replace('<script src="speech.js"></script>','')
+
  .replace('<script src="app.js"></script>','<script src="/mic.js"></script><script src="/live.js"></script>');
 const types={'.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2',
  '.png':'image/png','.svg':'image/svg+xml','.m4a':'audio/mp4','.txt':'text/plain','.webmanifest':'application/manifest+json'};
@@ -41,33 +42,30 @@ function serve(req,res,path){
  }
  res.writeHead(200,{'Accept-Ranges':'bytes','Content-Length':content.length});res.end(content);
 }
-async function body(req,audio){
- if((req.headers['content-type']||'').split(';')[0]!== (audio?'application/octet-stream':'application/json'))throw failure(415,'TYPE');
+async function body(req,offer){
+ if((req.headers['content-type']||'').split(';')[0]!== 'application/json')throw failure(415,'TYPE');
  const chunks=[];let length=0;
  for await(const chunk of req){
    length+=chunk.length;
-   if(length>(audio?384000:10000))throw failure(413,'TOO_LARGE');
+   if(length>(offer?30000:10000))throw failure(413,'TOO_LARGE');
    chunks.push(chunk);
  }
  const b=Buffer.concat(chunks);
- if(audio){
-  if(length<6400||length%2)throw failure(400,'AUDIO_LENGTH');
-  return b;
- }
  try{
    const data=JSON.parse(b.toString());
    if(data&&typeof data==='object'&&!Array.isArray(data))return data;
  }catch{}
  throw failure(400,'JSON');
 }
-export function makeApp({env=process.env,model=generate,verify=verifyGoogle}={}){
+export function makeApp({env=process.env,model=generate,verify=verifyGoogle,transport=fetch}={}){
  const origin=env.PUBLIC_ORIGIN||'http://127.0.0.1:3400';
  const isLocal=/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
  if(!isLocal&&(!origin.startsWith('https://')||new URL(origin).origin!==origin))throw Error('Invalid PUBLIC_ORIGIN');
  const auth=loginConfig(env);
+ const rtc=calls(env,transport);
  const users=accounts(env.DB_FILE||':memory:',!isLocal);
  const conversations=new Map(),limits=new Map(),inFlight=new Set();
- let activeLLM=0,activeAudio=0;
+ let activeLLM=0;
  const cleanup=setInterval(()=>{
    const now=Date.now();
    for(const [k,v] of conversations)if(now-v.at>900000)conversations.delete(k);
@@ -79,10 +77,11 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle}={})
    if(++limits.get(key).n>max)throw failure(429,'SLOW_DOWN');
  }
  function profile(u){
-   return {loggedIn:!!u.learner,turns:u.turns,lang:u.lang,buddy:u.buddy,voice:!!env.ASR_URL,auth,
+   return {loggedIn:!!u.learner,turns:u.turns,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
       nonce:!u.learner&&auth?users.challenge(u.id):null};
  }
  function forget(user,all){
+   rtc.clear(user,all);
    for(const [id,chat] of conversations)if(id===user.id||(all&&chat.owner===user.learner))conversations.delete(id);
  }
  async function handle(req,res){
@@ -104,8 +103,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle}={})
   if(req.method!=='POST'||!path.startsWith('/api/'))throw failure(405,'METHOD');
   if(req.headers.origin!==origin||req.headers['x-dorani']!=='web')throw failure(403,'ORIGIN');
   limit('total',360);
-  const isAudio=path==='/api/voice';
-  const data=await body(req,isAudio);
+  const data=await body(req,path==='/api/realtime');
   let u=users.read(req);
   const send=x=>response(res,200,x);
   if(path==='/api/session'){
@@ -128,7 +126,11 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle}={})
    users.revoke(res,u,erase);forget(u,erase);
    return send({ok:true});
   }
-  if(path==='/api/end'){conversations.delete(u.id);return send({ok:true})}
+  if(path==='/api/realtime/close'){
+    if(typeof data.id==='string'&&data.id)rtc.close(u,data.id);
+    return send({ok:true});
+  }
+  if(path==='/api/end'){rtc.close(u);conversations.delete(u.id);return send({ok:true})}
   if(inFlight.has(u.id))throw failure(409,'BUSY');
   if(path==='/api/friend'){
     if(!Number.isInteger(data.buddy)||data.buddy<0||data.buddy>4)throw failure(400,'BUDDY');
@@ -136,28 +138,41 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle}={})
     return send({buddy:data.buddy});
   }
   if(path==='/api/start'){
+   rtc.close(u);
    const state=begin(u);
    conversations.set(u.id,{state,owner:u.learner,at:Date.now()});
    return send({line:view(state),turns:u.turns});
   }
   const chat=conversations.get(u.id);
   if(!chat||Date.now()-chat.at>900000)throw failure(409,'RESTART');
-  if(path!=='/api/turn'&&!isAudio)throw failure(404,'NOT_FOUND');
+  if(path==='/api/realtime'){
+    if(!u.learner||!auth||data.adult!==true)throw failure(403,'PARENT');
+    limit('rtc:'+u.learner,6);
+    const offer=await rtc.open(u,chat,data.sdp,true);
+    if(res.destroyed||conversations.get(u.id)!==chat){rtc.close(u,offer.id);throw failure(409,'STOPPED')}
+    chat.at=Date.now();
+    return send(offer);
+  }
+  if(path==='/api/realtime/progress'){
+    if(!u.learner||!rtc.active(u,data.id))throw failure(403,'PARENT');
+    const {lang,buddy}=data;
+    if(!Number.isInteger(lang)||lang<0||lang>3||!Number.isInteger(buddy)||buddy<0||buddy>4)throw failure(400,'CHOICE');
+    chat.at=Date.now();
+    const state=chat.state;
+    state.lang=lang;state.buddy=buddy;
+    const count=data.completed===true?1:0;
+    if(count&&typeof data.reply==='string'&&data.reply.trim()){
+      const reply=data.reply.trim().slice(0,300);
+      state.reply={text:reply,ko:'',examples:[]};state.topic=null;state.step=3;state.pending=null;state.last=null;
+      state.history=[...state.history,{role:'assistant',content:reply}].slice(-6);
+    }
+    users.save(u,state,count);
+    return send({turns:u.turns+count});
+  }
+  if(path!=='/api/turn')throw failure(404,'NOT_FOUND');
   inFlight.add(u.id);
   try{
-    let text=data.text;
-    if(isAudio){
-      if(!env.ASR_URL)throw failure(503,'NO_VOICE');
-      if(activeAudio>=2)throw failure(429,'BUSY');
-      activeAudio++;
-      try{
-        const r=await fetch(env.ASR_URL,{method:'POST',body:data,signal:AbortSignal.timeout(10000),
-          headers:{'X-Lesson':chat.state.step<3?'picnic':'chat'}});
-        if(!r.ok)throw Error();
-        text=(await r.json()).text;
-      }catch{throw failure(503,'NO_VOICE')}finally{activeAudio--}
-      if(!text)return send({action:'silence'});
-    }
+    const text=data.text;
     if(typeof text!=='string'||!text.trim()||text.length>200)throw failure(400,'TEXT');
     if(conversations.get(u.id)!==chat)throw failure(409,'RESTART');
     const state=structuredClone(chat.state);
@@ -180,7 +195,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle}={})
    else res.end();
  }));
  server.requestTimeout=18000;server.headersTimeout=10000;
- server.on('close',()=>{clearInterval(cleanup);users.close()});
+ server.on('close',()=>{clearInterval(cleanup);rtc.shutdown();users.close()});
  return server;
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url)===fileURLToPath(pathToFileURL(process.argv[1]))){

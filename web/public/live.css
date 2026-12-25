@@ -65,3 +65,4 @@
 @media(max-height:520px) and (orientation:landscape){
  .live.talk-view{margin-bottom:18px}
 }
+.rt-status{background:var(--foam);color:var(--dark);font-weight:750;font-size:.95rem;border-radius:20px;padding:8px 14px}

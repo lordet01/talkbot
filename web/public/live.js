@@ -116,7 +116,7 @@ function editLook(key,value){
 document.addEventListener('fullscreenchange',()=>{if(panel==='settings')renderPanel()});
 
 let profile=null,line=null,heard='',problem='',busy=false,lock=false,sending=0,ready=null;
-let voiceAllowed=false,loginReady=null,listenTimer;
+let voiceAllowed=false,loginReady=null,resumeAfterLogin=false;
 const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function saveLook(){try{localStorage.setItem('dorani-appearance',JSON.stringify([s.skin,s.size,s.art,s.auto]))}catch{}}
 function restoreLook(){
@@ -127,12 +127,12 @@ function restoreLook(){
  applyLook();
 }
 async function api(path,data={}){
- const binary=data instanceof Int16Array;
+
  const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),binary?31000:21000);
+ const timer=setTimeout(()=>controller.abort(),21000);
  try{
-   const r=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':binary?'application/octet-stream':'application/json','X-Dorani':'web'},signal:controller.signal,
-       body:binary?data:JSON.stringify(data)});
+   const r=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Dorani':'web'},signal:controller.signal,
+       body:JSON.stringify(data),keepalive:path==='realtime/close'});
    const result=await r.json();
    if(!r.ok)throw Error(result.error);
    return result;
@@ -151,10 +151,10 @@ function accountBlock(){
  ${profile.loggedIn?btn('account','계정 관리','tertiary'):profile.auth?btn('account','Google 로그인','tertiary'):btn('account','연결 안내','tertiary')}</div>`;
 }
 function account(){
- const note='<p>음성과 대화 내용은 도란이 서버에서 처리해요. 원본을 학습 기록으로 저장하지 않아요. 대화 맥락은 그만을 누르거나 15분 동안 쉬면 지워져요.</p>';
+ const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송돼요. 도란이 학습 기록에는 음성이나 대화 원문을 저장하지 않아요. 보호자만 직접 체험해 주세요.</p>';
  if(profile?.loggedIn)return '<div class="information"><p>친구와 '+profile.turns+'번 주고받았어요. 마지막 친구와 언어를 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','도란이 학습 기록 삭제','text-only')+'</div>';
  if(!profile?.auth)return '<div class="information"><p>Google 로그인 설정을 준비하고 있어요. 지금은 로그인 없이 대화할 수 있어요.</p>'+note+btn('close','확인','pill')+'</div>';
- return '<div class="information"><p>보호자 Google 계정으로 로그인하면 마지막 친구와 언어, 대화 횟수를 다음에도 이어갈 수 있어요.</p>'+note+
+ return '<div class="information"><p>실시간 음성 대화는 보호자 로그인이 필요해요. Google 계정으로 로그인하면 마지막 친구와 언어, 대화 횟수를 다음에도 이어갈 수 있어요.</p>'+note+
  '<div id="login" role="status">Google 로그인 연결 중…</div></div>';
 }
 async function showLogin(){
@@ -189,7 +189,10 @@ async function showLogin(){
 async function signIn(credential){
  if(panel!=='account')return;
  profile=await api('google',{credential});
- resetView();toast('보호자 계정이 연결됐어요.');
+ const resume=resumeAfterLogin;
+ resumeAfterLogin=false;resetView();
+ if(resume){await start();stopAudio();if(!s.home)openPanel('voice')}
+ else toast('보호자 계정이 연결됐어요.');
 }
 async function loginError(){
  toast('로그인을 마치지 못했어요. 다시 시도해 주세요.');
@@ -198,12 +201,12 @@ async function loginError(){
 function help(){
  return `<div class="information"><p>마이크를 켜고 친구에게 말을 걸어 봐. 글로 답해도 돼.</p>
  <ul><li>“루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“오늘은 기차 얘기하자.”</li></ul>
- <p>영어 소풍 대사는 친구 목소리로 들려줘요. 자유 대화와 다른 언어는 글로 답해요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
+ <p>보호자가 Google로 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
 }
 function voiceInfo(){
- return `<div class="information"><p>한 문장씩 음성을 도란이 서버에 보내 글로 바꿔요. 소리는 저장하지 않아요. 지금은 테스트 단계라 보호자가 직접 말해 주세요.</p>
- <p>마이크 버튼을 다시 누르면 듣기를 멈춰요. 이름이나 주소 같은 개인 정보는 말하지 마세요.</p>
- <div class="permissions">${btn('allow',icon('happy-mic')+'마이크로 이야기하기','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
+ return `<div class="information"><p>실시간 대화 중에는 음성과 현재 대화 맥락을 OpenAI에 보내고 AI 음성으로 답을 받아요. API 사용료가 발생합니다. 지금은 보호자만 직접 체험해 주세요. 아동 음성이나 개인 정보는 보내지 마세요.</p>
+ <p>한 번에 최대 10분간 대화할 수 있어요. 마이크 버튼을 다시 누르면 연결을 끊어요.</p>
+ <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
 }
 const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>도란이에 저장한 대화 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
@@ -222,6 +225,7 @@ function openPanel(which){
  renderPanel();dialog.scrollTop=0;dialog.focus({preventScroll:true});
 }
 function shut(){
+ resumeAfterLogin=false;
  if(!panel)return;
  byId('app').removeAttribute('inert');byId('tablet-bar').removeAttribute('inert');
  panel='';overlay.hidden=true;dialog.innerHTML='';
@@ -232,21 +236,22 @@ function shut(){
 
 const artKeys={berries:0,apple:1,tree:3,flowers:4,yes:'yes',no:'no'};
 function playingControls(){
+ if(Mic.active)return "";
  return line.clip===null?'':`<div class="line-buttons">${playButton('line','다시 듣기','pill')}${playButton('slow','천천히','slow')}</div>`;
 }
 function conversation(){
  const repeat=line.phase==='repeat',picnic=line.phase==='picnic';
  const top=picnic?badge:`<span class="place">${icon('bubble')}${repeat?'이렇게 말해 봐':'우리 이야기'}</span>`;
- const controls=btn('captions',icon('bubble')+(['전체 자막','뜻 숨김','소리만'][s.caption])+icon('chev','chev'),'captions');
+ const controls=Mic.active?'<span class="rt-status">AI 음성 대화</span>':btn('captions',icon('bubble')+(['전체 자막','뜻 숨김','소리만'][s.caption])+icon('chev','chev'),'captions');
  const translated=!!line.ko&&s.lang!==0&&(s.caption===0||s.hint||repeat);
- const masked=s.caption===2&&line.clip!==null&&!s.hint&&!repeat;
+ const masked=!Mic.active&&s.caption===2&&line.clip!==null&&!s.hint&&!repeat;
  const cooked=esc(line.text);
  const key=['like?','sit?','bite?'].find(x=>cooked.endsWith(x));
  const heading=masked?btn('play:line',icon('volume')+'귀 기울여 들어 봐.','listening'):
    `<h1 class="phrase ${line.text.length>55?'longer':''}" lang="${languages[s.lang][0]}">${accent(cooked,key)}</h1>`;
  const hints=s.hint?`<div class="suggestions">${line.examples.map((x,i)=>btn('example:'+i,
    (x.key&&x.key in artKeys?sticker(artKeys[x.key]):'')+'<span>'+esc(x.answer)+(s.lang?'<small>'+esc(x.ko)+'</small>':'')+'</span>','suggest')).join('')}</div>`:'';
- const assist=repeat?btn('continue','계속'+icon('chev'),'hint'):line.examples.length?btn('hint',icon(s.hint?'close':'bulb')+(s.hint?'접기':'힌트'),'hint'):'';
+ const assist=Mic.active?'':repeat?btn('continue','계속'+icon('chev'),'hint'):line.examples.length?btn('hint',icon(s.hint?'close':'bulb')+(s.hint?'접기':'힌트'),'hint'):'';
  return `<div class="talk-view live${s.hint?' assisted':''}">
   <div class="scene-top">${top}${controls}</div>
   <div class="prompt">
@@ -269,54 +274,123 @@ function draw(){
  talk.innerHTML=s.home?home():conversation();
  if(!s.home&&oldWords)byId('words').value=oldWords;
  byId('announcement').textContent=s.home?current()[3]:line.text;
- paint();updatePlayer();
+ updatePlayer();paint();
 }
 function paint(){
  const button=talk.querySelector('.voice-button');
  if(!button)return;
  const on=Mic.active;
- const label=busy?current()[1]+' 생각 중…':playing?current()[1]+' 차례야!':Mic.listening?'듣고 있어!':on?'귀 쫑긋…':invite;
+ byId('speaking').hidden=!(playing||Mic.speaking);
+ const label=Mic.speaking?current()[1]+' 이야기 중':thinking?'생각 중…':busy?current()[1]+' 생각 중…':playing?current()[1]+' 차례야!':Mic.listening?'듣고 있어!':on?'귀 쫑긋…':invite;
  button.classList.toggle('invite',!on&&!busy&&!playing);
  button.innerHTML=!on&&!busy&&!playing?invitation():(playing?icon('volume'):icon('happy-mic','happy-mic'))+'<span>'+label+'</span>';
  button.setAttribute('aria-pressed',String(on));
  button.setAttribute('aria-label',label+(on?' 마이크 끄기':' 마이크 켜기'));
  button.disabled=busy&&!on;
- byId('voice-status').textContent=problem||(busy?'네 말을 듣고 답을 준비하고 있어.':playing?'내 얘기가 끝나면 네 차례야!':on?'말을 마치면 내가 대답할게. 멈출 땐 한 번 더 눌러 줘.':'톡 누르면 목소리로 이야기할 수 있어!');
+ byId('voice-status').textContent=problem||(busy?'네 말을 듣고 답을 준비하고 있어.':playing?'내 얘기가 끝나면 네 차례야!':on?'내가 말할 때 끼어들어도 돼! 멈출 땐 다시 눌러 줘.':'톡 누르면 목소리로 이야기할 수 있어!');
  document.querySelectorAll('#write button, .suggest, [data-do="continue"]').forEach(el=>el.disabled=busy);
 }
-function stopVoice(){clearTimeout(listenTimer);Mic.stop();paint()}
+function stopVoice(){
+ const was=Mic.active,typing=document.activeElement===byId('words');
+ Mic.stop();thinking=false;
+ if(was&&line&&!s.home){
+   draw();
+   if(typing&&!document.hidden)byId('words').focus({preventScroll:true});
+ }
+ byId('speaking').hidden=!playing;paint();
+}
 function stopAudio(){playSeq++;audio.pause();playing='';updatePlayer();paint()}
-function resumeVoice(){
- clearTimeout(listenTimer);
- if(!Mic.active||busy||playing||panel||s.home||document.hidden||document.activeElement===byId('words'))return;
- listenTimer=setTimeout(()=>{
-   if(!Mic.active||busy||playing||panel||s.home||document.hidden||document.activeElement===byId('words'))return;
-   Mic.listen(pcm=>send(pcm),()=>{problem='잠깐 쉬자. 다시 말할 땐 버튼을 눌러 줘.';paint()});
-   paint();
- },180);
+let thinking=false,spokenLine='',lastInput='',switching=false;
+async function progress(completed=false){
+ const id=Mic.id;
+ if(!id)return;
+ try{
+  const r=await api('realtime/progress',{id,buddy:s.buddy,lang:s.lang,completed,reply:completed?spokenLine:''});
+  if(Mic.id===id)profile.turns=r.turns;
+ }catch(e){if(Mic.id===id&&e.message==='SESSION'){stopVoice();toast('다시 로그인해 주세요.')}}
+}
+async function voiceEvent(e){
+ switch(e.type){
+  case 'closed':
+   stopVoice();if(line&&!s.home)draw();
+   if(e.reason==='SESSION'||e.reason==='RESTART'){resetView();profile=null;ready=connect().catch(()=>{});toast('다시 시작해 주세요.');return}
+   problem=({IDLE:'잠깐 쉬자. 다시 누르면 이어갈게!',LIMIT:'10분 동안 이야기했어. 잠깐 쉬자!',CALL_LIMIT:'잠시 쉬었다가 다시 시작해 주세요.',PARENT:'보호자 계정으로 로그인해 주세요.',DEVICE:'마이크 권한을 확인해 주세요.',PLAYBACK:'이 브라우저에서 소리를 재생할 수 없어요.',UNSUPPORTED:'이 기기에서는 글로 이야기해 주세요.'})[e.reason]||'음성 연결이 끊겼어요. 한 번 더 누르거나 글로 답해 주세요.';
+   break;
+  case 'ready':problem='';s.hint=0;draw();break;
+  case 'input_audio_buffer.speech_started':problem='';thinking=false;lastInput='';break;
+  case 'input_audio_buffer.speech_stopped':thinking=true;break;
+  case 'conversation.item.input_audio_transcription.completed':{
+    const word=e.transcript?.trim().slice(0,200);
+    if(!word||word===lastInput)return;
+    heard=lastInput=word;
+    const cmd=DoraniVoice.command(word);
+    if(cmd?.action==='stop'){await action('home');return}
+    if(cmd?.action==='quiet'){stopVoice();return}
+    if(cmd?.action==='switch'||cmd?.action==='friend'){
+     const old=s.buddy;
+     if(cmd.lang!==undefined)s.lang=profile.lang=cmd.lang;
+     if(cmd.buddy!==undefined||cmd.action==='friend')s.buddy=profile.buddy=cmd.buddy??(s.buddy+1)%buddies.length;
+     toast(current()[1]+' · '+languages[s.lang][2]);
+     if(old!==s.buddy&&!switching){
+       switching=true;
+       const prev=Mic.id;
+       await progress();
+       if(prev===Mic.id&&Mic.active&&!panel&&!s.home&&!document.hidden){stopVoice();draw();await startVoice()}
+       switching=false;
+       return;
+     }
+     progress();
+    }
+    draw();break;
+  }
+  case 'response.created':spokenLine='';break;
+  case 'response.output_audio_transcript.delta':{
+    if(!spokenLine){
+     s.hint=0;
+     line={buddy:s.buddy,lang:s.lang,phase:'chat',clip:null,text:'',ko:'',examples:[]};
+     draw();
+    }
+    spokenLine=(spokenLine+e.delta).slice(0,500);
+    line.text=spokenLine;
+    const caption=talk.querySelector('.phrase');
+    if(caption){caption.textContent=spokenLine;caption.classList.toggle('longer',spokenLine.length>55)}
+    return;
+  }
+  case 'response.output_audio_transcript.done':
+   spokenLine=(e.transcript||spokenLine).slice(0,500);
+   line={buddy:s.buddy,lang:s.lang,phase:'chat',clip:null,text:spokenLine,ko:'',examples:[]};
+   draw();break;
+  case 'response.done':
+   thinking=false;
+   if(spokenLine&&['completed','incomplete'].includes(e.response?.status))progress(true);
+   break;
+  case 'output_audio_buffer.started':case 'output_audio_buffer.stopped':case 'output_audio_buffer.cleared':
+    thinking=false;break;
+  default:return;
+ }
+ paint();
 }
 async function startVoice(){
- if(busy||s.home)return;
+ if(busy||s.home||panel||document.hidden)return;
+ if(!profile?.loggedIn){resumeAfterLogin=true;openPanel('account');return}
+ if(!profile.voice){problem='음성 서비스 연결을 확인해 주세요.';paint();return}
  if(!voiceAllowed){openPanel('voice');return}
- problem='마이크를 준비하고 있어.';paint();
- try{
-  const ok=await Mic.start();
-  if(!ok)return;
-  problem='';resumeVoice();paint();
- }catch{problem='마이크를 쓸 수 없어요. 글이나 힌트로도 답할 수 있어요.';paint()}
+ stopAudio();problem='마이크 연결 중…';lastInput=spokenLine='';
+ const promise=Mic.start(api,voiceEvent);paint();await promise;
 }
 function play(mode='line'){
  if(!line||line.clip===null)return;
- if(playing===mode){stopAudio();resumeVoice();return}
- clearTimeout(listenTimer);Mic.pause();stopAudio();const seq=playSeq;
+ if(playing===mode){stopAudio();return}
+ stopVoice();stopAudio();const seq=playSeq;
  audio.src='/media/'+current()[0]+'-'+line.clip+'.m4a';
  audio.playbackRate=mode==='slow'?.8:1;
  playing=mode;updatePlayer();paint();
- audio.play().catch(()=>{if(seq===playSeq){stopAudio();resumeVoice();toast('목소리를 들으려면 다시 듣기를 눌러 줘.')}});
+ audio.play().catch(()=>{if(seq===playSeq){stopAudio();toast('목소리를 들으려면 다시 듣기를 눌러 줘.')}});
 }
-audio.addEventListener('ended',()=>{stopAudio();resumeVoice()});
-window.addEventListener('mic-off',()=>{problem='마이크 연결이 끊겼어요.';paint()});
+audio.addEventListener('ended',()=>{stopAudio();});
+
 function resetView(){
+ voiceAllowed=false;
  sending++;busy=false;problem='';heard='';
  shut();stopVoice();stopAudio();line=null;
  Object.assign(s,{buddy:profile?.buddy??0,lang:profile?.lang??1,home:true,hint:0,caption:0});
@@ -333,7 +407,10 @@ async function start(){
  try{
    await ready;
    if(!profile)await connect();
-   const data=await api('start');
+   const data=await api('start').catch(async err=>{
+     if(err.message!=='SESSION')throw err;
+     await connect();return api('start');
+   });
    if(panel)return;
    setLine(data.line);s.home=false;s.hint=0;draw();
    if(s.auto&&line.clip!==null)play();
@@ -342,19 +419,19 @@ async function start(){
 }
 async function send(value,setting=false){
  if(busy||s.home||(!setting&&panel))return;
- const voice=value instanceof Int16Array;
+
  const words=byId('words');
- if(!voice&&!value.trim())return;
- const fromForm=!voice&&words.value.trim()===value;
+ if(!value.trim())return;
+ const fromForm=words.value.trim()===value;
  const ticket=++sending;
  if(fromForm){words.value='';words.blur()}
- clearTimeout(listenTimer);Mic.pause();stopAudio();
+ stopVoice();stopAudio();
  busy=true;problem='';paint();
  let replay=false;
  try{
-  const data=await api(voice?'voice':'turn',voice?value:{text:value});
+  const data=await api('turn',{text:value});
   if(ticket!==sending)return;
-  if(data.action==='silence'){problem='한 번 더 말해 줄래?';return}
+
   if(data.action==='stop'){resetView();return}
   setLine(data.line);
   profile.turns=data.turns;
@@ -384,9 +461,9 @@ async function send(value,setting=false){
     toast('조금 쉬었네. 같이 놀자를 눌러 다시 만나자!');return;
   }
   if(fromForm&&!words.value)words.value=value;
-  stopVoice();problem=e.message==='NO_VOICE'?'지금은 글이나 힌트로 대답해 줘.':'연결이 잠시 끊겼어. 한 번 더 해 볼까?';
+  stopVoice();problem='연결이 잠시 끊겼어. 한 번 더 해 볼까?';
  }finally{
-  if(ticket===sending){busy=false;paint();resumeVoice()}
+  if(ticket===sending){busy=false;paint();}
  }
 }
 
@@ -399,7 +476,7 @@ async function action(name,value){
    if(Mic.active){stopVoice();problem='';paint()}
    else{stopAudio();await startVoice()}
    break;
-  case 'allow':voiceAllowed=true;shut();await startVoice();break;
+  case 'allow':if(panel!=='voice')return;voiceAllowed=true;shut();await startVoice();break;
   case 'typing':shut();byId('words').focus();break;
   case 'play':play(value);break;
   case 'example':await send(line.examples[Number(value)].answer);break;
@@ -409,6 +486,7 @@ async function action(name,value){
   case 'settings':case 'help':case 'account':case 'eraseConfirm':openPanel(name);break;
   case 'google':if(loginReady)await loginReady().catch(loginError);break;
   case 'logout':case 'erase':
+   voiceAllowed=false;
    await api(name);profile=null;resetView();ready=connect();await ready;toast(name==='erase'?'도란이 학습 기록을 지웠어요.':'로그아웃했어요.');break;
   case 'close':shut();break;
   case 'buddy':
@@ -425,7 +503,7 @@ async function action(name,value){
    break;
  }
 }
-document.addEventListener('focusin',e=>{if(e.target.id==='words'&&Mic.active)stopVoice()});
+document.addEventListener('focusin',e=>{if(e.target.id==='words'&&Mic.active){stopVoice();problem='글로 이야기하는 동안 마이크는 꺼져 있어.';paint()}});
 document.addEventListener('submit',e=>{
  e.preventDefault();
  if(e.target.id==='write'&&!busy)send(byId('words').value.trim());

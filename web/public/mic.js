@@ -1,71 +1,87 @@
 'use strict';
-// One utterance at a time. Convert to mono PCM on-device, then release all buffers.
+// The server negotiates a single call. Opus and the event channel stay on WebRTC.
 const Mic=(()=>{
- let ctx,stream,source,processor,silence,epoch=0,enabled=false,waiting=false;
- function reset(){
-  waiting=false;
-  if(processor)processor.onaudioprocess=null;
- }
+ let current=null;
  function stop(){
-  epoch++;enabled=false;reset();
-  for(const n of [source,processor,silence])if(n)n.disconnect();
-  if(stream)stream.getTracks().forEach(t=>t.stop());
-  if(ctx)ctx.close().catch(()=>{});
-  source=processor=stream=ctx=silence=null;
+  const c=current;
+  if(!c)return;
+  current=null;
+  clearTimeout(c.timeout);clearTimeout(c.idle);clearTimeout(c.limit);
+  c.stream?.getTracks().forEach(t=>t.stop());
+  c.dc?.close();c.pc?.close();
+  c.audio.pause();c.audio.srcObject=null;c.audio.remove();
+  if(c.id)c.api('realtime/close',{id:c.id}).catch(()=>{});
  }
- async function start(){
+ function idle(c){
+  clearTimeout(c.idle);
+  c.idle=setTimeout(()=>fail(c,'IDLE'),90000);
+ }
+ function fail(c,reason){
+  if(current!==c)return;
+  stop();c.notify({type:'closed',reason});
+ }
+ function event(c,e){
+  if(current!==c)return;
+  idle(c);
+  switch(e.type){
+   case 'input_audio_buffer.speech_started':c.speaking=false;c.interrupted=true;break;
+   case 'response.created':c.interrupted=false;break;
+   case 'output_audio_buffer.started':c.speaking=true;break;
+   case 'output_audio_buffer.cleared':case 'output_audio_buffer.stopped':c.speaking=false;break;
+   case 'response.output_audio_transcript.delta':case 'response.output_audio_transcript.done':
+    if(c.interrupted)return;
+    break;
+   case 'error':
+    if(e.error?.code==='response_cancel_not_active')return;
+    return fail(c,'REALTIME');
+   case 'response.done':
+    if(e.response?.status==='failed')return fail(c,'REALTIME');
+    break;
+  }
+  c.notify(e);
+ }
+ async function start(api,notify){
   stop();
-  const ticket=epoch,AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(!AudioCtx||!navigator.mediaDevices?.getUserMedia)throw Error('unsupported');
+  const audio=document.createElement('audio');
+  audio.autoplay=true;audio.setAttribute('playsinline','');audio.hidden=true;
+  document.body.append(audio);
+  const c=current={api,notify,audio,speaking:false};
+  c.timeout=setTimeout(()=>fail(c,'TIMEOUT'),19000);
   try{
-   ctx=new AudioCtx();
-   await ctx.resume();
-   if(ticket!==epoch)return false;
-   const input=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
-   if(ticket!==epoch||document.hidden){input.getTracks().forEach(t=>t.stop());return false}
-   stream=input;
-   source=ctx.createMediaStreamSource(stream);
-   processor=ctx.createScriptProcessor(2048,1,1);
-   silence=ctx.createGain();silence.gain.value=0;
-   source.connect(processor);processor.connect(silence);silence.connect(ctx.destination);
-   input.getTracks()[0].onended=()=>{if(ticket===epoch){stop();window.dispatchEvent(new Event('mic-off'))}};
-   enabled=true;return true;
-  }catch(e){if(ticket===epoch)stop();throw e}
+   if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)throw Error('UNSUPPORTED');
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+   if(c!==current){stream.getTracks().forEach(t=>t.stop());return}
+   c.stream=stream;
+   const track=stream.getAudioTracks()[0];
+   track.onended=()=>fail(c,'DEVICE');
+   const pc=c.pc=new RTCPeerConnection();
+   pc.ontrack=e=>{
+    if(c!==current)return;
+    audio.srcObject=e.streams[0]||new MediaStream([e.track]);
+    audio.play().catch(()=>fail(c,'PLAYBACK'));
+   };
+   pc.onconnectionstatechange=()=>{
+    if(['failed','disconnected','closed'].includes(pc.connectionState))fail(c,'CONNECTION');
+   };
+   pc.addTrack(track,stream);
+   const dc=c.dc=pc.createDataChannel('oai-events');
+   dc.onmessage=e=>{if(c===current)event(c,JSON.parse(e.data))};
+   dc.onclose=()=>fail(c,'CONNECTION');
+   dc.onopen=()=>{
+    if(c!==current)return;
+    clearTimeout(c.timeout);
+    c.limit=setTimeout(()=>fail(c,'LIMIT'),595000);
+    idle(c);notify({type:'ready'});
+   };
+   const offer=await pc.createOffer();
+   if(c!==current)return;
+   await pc.setLocalDescription(offer);
+   if(c!==current)return;
+   const {id,sdp}=await api('realtime',{sdp:offer.sdp,adult:true});
+   if(c!==current){api('realtime/close',{id}).catch(()=>{});return}
+   c.id=id;
+   await pc.setRemoteDescription({type:'answer',sdp});
+  }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- function listen(onPhrase,onIdle){
-  if(!enabled||waiting)return;
-  waiting=true;
-  const rate=ctx.sampleRate,step=2048/rate;
-  let frames=[],voiced=0,gap=0,elapsed=0,speech=0;
-  processor.onaudioprocess=e=>{
-    const frame=e.inputBuffer.getChannelData(0).slice();
-    let sum=0;
-    for(let i=0;i<frame.length;i++)sum+=frame[i]*frame[i];
-    const loud=Math.sqrt(sum/frame.length)>.017;
-    frames.push(frame);elapsed+=step;
-    if(loud){voiced+=step;gap=0}else{gap+=step}
-    if(!speech){
-      if(voiced>.075)speech=step;
-      else{
-       if(gap>.12)voiced=0;
-       if(frames.length*step>.42)frames.shift();
-       if(elapsed>25){stop();onIdle()}
-       return;
-      }
-    }
-    speech+=step;
-    if(gap<.64&&speech<10.8)return;
-    reset();
-    const ratio=rate/16000;
-    const pcm=new Int16Array(Math.min(192000,Math.floor(frames.length*2048/ratio)));
-    for(let i=0;i<pcm.length;i++){
-     const start=Math.floor(i*ratio),end=Math.max(start+1,Math.floor((i+1)*ratio));
-     let v=0;
-     for(let p=start;p<end;p++)v+=frames[Math.floor(p/2048)][p%2048];
-     pcm[i]=Math.round(Math.max(-1,Math.min(1,v/(end-start)))*32767);
-    }
-    frames=[];onPhrase(pcm);
-  };
- }
- return {start,stop,listen,pause:reset,get active(){return enabled},get listening(){return waiting}};
+ return {start,stop,get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();

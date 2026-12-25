@@ -4,3 +4,6 @@ node_modules/
 *.log
 runtime/
 .DS_Store
+auth.env
+.env.*
+firebase-debug.log

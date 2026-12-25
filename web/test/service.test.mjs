@@ -89,3 +89,36 @@ test('local signing fixture exercises both provider claim sets',async()=>{
  await assert.rejects(verifyGoogle(f,await issue('password'),'fixture',publicKey));
  await assert.rejects(verifyGoogle(f,raw,'fixture',publicKey));
 });
+
+test('voice requires Google login and adult confirmation, closes the correct call',async t=>{
+ const calls=[];
+ const send=await launch(t,{env:{...config,OPENAI_API_KEY:'fixture-only'},
+  verify:async()=> 'test-account',
+  transport:async(url,options)=>{
+    calls.push({url,options});
+    return new Response('v=0\r\n',{status:201,headers:{location:'/v1/realtime/calls/rtc_test'}});
+  }});
+ const guest=await send('session');
+ const offer={adult:true,sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'};
+ await send('start',{},guest.cookie);
+ assert.equal((await send('realtime',offer,guest.cookie)).status,403);
+ const {cookie}=await send('google',{credential:'fixture'},guest.cookie);
+ await send('start',{},cookie);
+ assert.equal((await send('realtime',{...offer,adult:false},cookie)).status,403);
+ assert.equal((await send('realtime',{...offer,sdp:'bad'},cookie)).status,400);
+ assert.equal(calls.length,0);
+ const live=await send('realtime',{...offer,model:'ignored',voice:'ignored'},cookie);
+ assert.equal(live.status,200);assert.equal(live.body.sdp,'v=0\r\n');
+ assert.equal(calls[0].url,'https://api.openai.com/v1/realtime/calls');
+ const configSent=JSON.parse(calls[0].options.body.get('session'));
+ assert.equal(configSent.model,'gpt-realtime-2.1-mini');
+ assert.equal(configSent.audio.input.turn_detection.interrupt_response,true);
+ assert.equal(configSent.audio.output.voice,'marin');
+ assert.equal(JSON.stringify(live.body).includes('fixture-only'),false);
+ const data={id:live.body.id,lang:2,buddy:4,completed:true,reply:'こんにちは！'};
+ assert.equal((await send('realtime/progress',data,cookie)).body.turns,1);
+ await send('realtime/close',{id:'old'},cookie);assert.equal(calls.length,1);
+ await send('end',{},cookie);assert.match(calls[1].url,/rtc_test\/hangup$/);
+ assert.equal((await send('start',{},cookie)).body.line.lang,2);
+ assert.equal((await send('realtime/progress',data,cookie)).status,403);
+});

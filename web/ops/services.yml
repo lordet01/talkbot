@@ -21,13 +21,6 @@ services:
     environment:
       HOME: /tmp
     command: ["--model","/models/Qwen3.5-4B-Q4_K_M.gguf","--alias","dorani","--host","0.0.0.0","--port","8080","--threads","8","--threads-batch","9","--ctx-size","8192","--parallel","2","--reasoning","off","--no-webui","--log-disable"]
-  listener:
-    <<: *safe
-    image: dorani-voice:v2
-    cpus: 4
-    mem_limit: 2500m
-    volumes: ["./model/whisper-base:/model:ro"]
-    networks: [private]
   app:
     <<: *safe
     image: dorani-web:${RELEASE:?}
@@ -41,7 +34,6 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?}
       DB_FILE: /data/learners.sqlite
       MODEL_URL: http://tutor:8080
-      ASR_URL: http://listener:8081
     volumes: ["./data:/data"]
     ports: ["127.0.0.1:13500:3400"]
     healthcheck:
