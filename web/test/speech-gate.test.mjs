@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {assess,foreignScript,rejectReason} from '../public/speech-gate.js';
 import {Mic} from '../public/mic.js';
+import {arithmetic} from '../public/arithmetic.js';
 
 test('unrelated scripts and low confidence never become a command or caption',()=>{
  for(const transcript of ['อะไรครับ','مرحباً','안녕 สวัสดี','Привет','...','시청해 주셔서 감사합니다','Thank you for watching']){
@@ -50,6 +51,12 @@ test('RTC events drop out-of-order noise and duplicates before dispatch and do n
   close(){}
  });
  await Mic.start(async()=>({id:'fixture',sdp:'answer'}),e=>{
+  if(arithmetic(e.transcript)){
+   Mic.localAnswer(e.itemIds,false);
+   Mic.muteForReading(true);assert.equal(track.enabled,false);
+   Mic.muteForReading(false);assert.equal(track.enabled,true);
+   return;
+  }
   if(e.transcript){captions.push(e.transcript);Mic.reply()}
  });
  const emit=(type,item_id,transcript)=>dc.onmessage({data:JSON.stringify({type,item_id,transcript})});
@@ -58,6 +65,8 @@ test('RTC events drop out-of-order noise and duplicates before dispatch and do n
   emit('input_audio_buffer.speech_stopped',id);
  }
  const complete=(id,text)=>emit('conversation.item.input_audio_transcription.completed',id,text);
+ hear('math');complete('math','사 더하기 칠');
+ assert.deepEqual(sent.splice(0),[{type:'conversation.item.delete',item_id:'math'}]);
  hear('a');hear('b');
  complete('a','기차 타고 싶어');
  assert.equal(sent.length,0);

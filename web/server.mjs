@@ -5,7 +5,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extname } from 'node:path';
 import { loginConfig, accounts, verifyGoogle, digest } from './auth.mjs';
-import { begin, view, turn, generate } from './lesson.mjs';
+import { begin, view, turn, generate, useCalculation } from './lesson.mjs';
+import { arithmetic, mathLine } from './public/arithmetic.js';
 
 const dist=new URL('../sites/talkbot-mini/dist/',import.meta.url);
 const client=new URL('./public/',import.meta.url);
@@ -27,7 +28,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -168,13 +169,22 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     if(!Number.isInteger(lang)||lang<0||lang>3||!Number.isInteger(buddy)||buddy<0||buddy>4)throw failure(400,'CHOICE');
     chat.at=Date.now();
     const state=chat.state;
-    state.lang=lang;state.buddy=buddy;
     const count=data.completed===true?1:0;
-    if(count&&typeof data.reply==='string'&&data.reply.trim()){
+    if(data.calculation){
+      const {kind,expr,ask}=data.calculation;
+      if(kind==='unclear'||kind==='zero')useCalculation(state,mathLine({kind},lang));
+      else{
+        const checked=arithmetic(expr,lang);
+        if(checked?.math.kind!=='result'||checked.math.expr!==expr)throw failure(400,'CALCULATION');
+        if(ask===true)checked.math.kind='ask';
+        useCalculation(state,mathLine(checked.math,lang));
+      }
+    }else if(count&&typeof data.reply==='string'&&data.reply.trim()){
       const reply=data.reply.trim().slice(0,300);
       state.reply={text:reply,ko:'',examples:[]};state.topic=null;state.step=3;state.pending=null;state.last=null;
       state.history=[...state.history,{role:'assistant',content:reply}].slice(-6);
     }
+    state.lang=lang;state.buddy=buddy;
     users.save(u,state,count);
     return send({turns:u.turns+count});
   }

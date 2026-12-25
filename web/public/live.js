@@ -2,6 +2,7 @@ import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
 import { Workbook } from './worksheet.js';
 import { safetyRisk } from './safety.js';
+import { arithmetic, mathLine } from './arithmetic.js';
 let book=new Workbook();
 (() => {
 const byId = id => document.getElementById(id);
@@ -260,6 +261,7 @@ function shut(){
 
 const artKeys={berries:0,apple:1,tree:3,flowers:4,yes:'yes',no:'no'};
 function playingControls(){
+ if(line.math)return '<div class="line-buttons">'+playButton('math','다시 듣기','pill')+'</div>';
  if(Mic.active)return "";
  return line.clip===null?'':`<div class="line-buttons">${playButton('line','다시 듣기','pill')}${playButton('slow','천천히','slow')}</div>`;
 }
@@ -326,7 +328,7 @@ function practice(value,cmd){
 function conversation(){
  if(book.round)return worksheet();
  const repeat=line.phase==='repeat',picnic=line.phase==='picnic';
- const top=picnic?badge:`<span class="place">${icon('bubble')}${repeat?'이렇게 말해 봐':'우리 이야기'}</span>`;
+ const top=picnic?badge:`<span class="place">${icon('bubble')}${line.math?'같이 계산해요':repeat?'이렇게 말해 봐':'우리 이야기'}</span>`;
  const controls=Mic.active?'<span class="rt-status">AI 음성 대화</span>':btn('captions',icon('bubble')+(['전체 자막','뜻 숨김','소리만'][s.caption])+icon('chev','chev'),'captions');
  const translated=!!line.ko&&s.lang!==0&&(s.caption===0||s.hint||repeat);
  const masked=!Mic.active&&s.caption===2&&line.clip!==null&&!s.hint&&!repeat;
@@ -377,6 +379,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
+ stopReading();
  const was=Mic.active,typing=document.activeElement===byId('words');
  Mic.stop();thinking=false;
  if(was&&line&&!s.home){
@@ -385,13 +388,44 @@ function stopVoice(){
  }
  byId('speaking').hidden=!playing;paint();
 }
-function stopAudio(){playSeq++;audio.pause();playing='';updatePlayer();paint()}
+let reading=null;
+function stopReading(){
+ if(!reading)return;
+ clearTimeout(reading.timer);reading=null;
+ window.speechSynthesis.cancel();
+ Mic.muteForReading(false);
+ playing='';updatePlayer();paint();
+}
+function readMath(){
+ if(!line?.math||document.hidden||panel||Mic.held)return;
+ stopAudio();
+ const synth=window.speechSynthesis;
+ if(!synth||!window.SpeechSynthesisUtterance){toast('이 기기에서는 화면으로 같이 보자.');return}
+ const utterance=new SpeechSynthesisUtterance(line.speech);
+ utterance.lang=['ko-KR','en-US','ja-JP','zh-CN'][s.lang];
+ const voice=synth.getVoices().find(v=>v.localService&&v.lang.replace('_','-')===utterance.lang);
+ if(voice)utterance.voice=voice;
+ utterance.rate=.93;
+ const finish=failed=>{
+  if(reading?.utterance!==utterance)return;
+  stopReading();
+  if(failed)toast('목소리를 들으려면 다시 듣기를 눌러 줘.');
+ };
+ utterance.onend=()=>finish(false);
+ utterance.onerror=()=>finish(true);
+ reading={utterance,timer:setTimeout(()=>finish(true),16000)};
+ Mic.muteForReading(true);
+ playing='math';updatePlayer();paint();
+ try{synth.speak(utterance)}catch{finish(true)}
+}
+function stopAudio(){stopReading();playSeq++;audio.pause();playing='';updatePlayer();paint()}
 let thinking=false,spokenLine='',switching=false,beforeSpeech=null;
-async function progress(completed=false){
+async function progress(completed=false,math=null){
  const id=Mic.id;
  if(!id)return;
  try{
-  const r=await api('realtime/progress',{id,buddy:s.buddy,lang:s.lang,completed,reply:completed?spokenLine:''});
+  const calculation=math?{expr:math.expr,ask:math.kind==='ask',kind:math.kind}:undefined;
+  const r=await api('realtime/progress',{id,buddy:s.buddy,lang:s.lang,completed,calculation,reply:completed&&!math?spokenLine:''});
   if(Mic.id===id)profile.turns=r.turns;
  }catch(e){if(Mic.id===id&&e.message==='SESSION'){stopVoice();toast('다시 로그인해 주세요.')}}
 }
@@ -403,7 +437,14 @@ async function voiceEvent(e){
    if(e.reason==='SESSION'||e.reason==='RESTART'){resetView();profile=null;ready=connect().catch(()=>{});toast('다시 시작해 주세요.');return}
    problem=({IDLE:'잠깐 쉬자. 다시 누르면 이어갈게!',LIMIT:'10분 동안 이야기했어. 잠깐 쉬자!',CALL_LIMIT:'잠시 쉬었다가 다시 시작해 주세요.',PARENT:'보호자 계정으로 로그인해 주세요.',DEVICE:'마이크 권한을 확인해 주세요.',PLAYBACK:'이 브라우저에서 소리를 재생할 수 없어요.',UNSUPPORTED:'이 기기에서는 글로 이야기해 주세요.'})[e.reason]||'음성 연결이 끊겼어요. 한 번 더 누르거나 글로 답해 주세요.';
    break;
-  case 'ready':beforeSpeech=null;problem='';s.hint=0;if(book.round)teach('start');else draw();break;
+  case 'ready':
+   beforeSpeech=null;problem='';s.hint=0;
+   if(book.round)teach('start');
+   else{
+    if(line.math?.kind==='ask')Mic.localAnswer([],true);
+    draw();
+   }
+   break;
   case 'weak':
    if(!Mic.speaking&&!thinking)problem='목소리가 작게 들려. 조금 가까이에서 말해 줘.';
    break;
@@ -418,6 +459,22 @@ async function voiceEvent(e){
     if(cmd?.action==='stop'){await action('home');return}
     journal.add('user',word,'voice');
     if(cmd?.action==='quiet'){stopVoice();return}
+    stopReading();
+    let solved=arithmetic(word,s.lang,line?.math);
+    if(solved&&e.uncertainNumber)solved=mathLine({kind:'unclear'},s.lang);
+    if(!solved&&line?.math&&!book.round&&!safetyRisk(word)){
+      if(cmd?.action==='switch'&&cmd.lang!==undefined&&cmd.buddy===undefined){
+        s.lang=cmd.lang;solved=mathLine(line.math,s.lang);
+      }
+      if(cmd?.action==='play'||cmd?.action==='slow')solved=mathLine(line.math,s.lang);
+    }
+    if(solved){
+      Mic.localAnswer(e.itemIds,solved.math.kind==='ask');
+      stopAudio();thinking=false;spokenLine='';heard=word;book.leave();s.hint=0;
+      setLine({...solved,lang:s.lang,buddy:s.buddy,phase:'chat'});
+      journal.add('assistant',line.text,'voice',line.ko);
+      draw();progress(solved.math.kind==='result'&&!cmd,solved.math);readMath();return;
+    }
     if(practice(word,cmd))return;
     if(!book.round){
       heard=word;
@@ -482,6 +539,7 @@ async function startVoice(){
  const promise=Mic.start(api,voiceEvent,s.manual);paint();await promise;
 }
 function play(mode='line'){
+ if(mode==='math'){if(playing==='math')stopReading();else if(!busy&&!thinking&&!Mic.speaking)readMath();return}
  if(!line||line.clip===null)return;
  if(playing===mode){stopAudio();return}
  stopVoice();stopAudio();const seq=playSeq;
@@ -533,7 +591,7 @@ async function send(value,setting=false){
  const ticket=++sending;
  if(fromForm){words.value='';words.blur()}
  stopVoice();stopAudio();
- if(!setting&&practice(value,DoraniVoice.command(value)))return;
+ if(!setting&&!arithmetic(value,s.lang,line?.math)&&practice(value,DoraniVoice.command(value)))return;
  busy=true;problem='';paint();
  let replay=false;
  try{
@@ -542,12 +600,12 @@ async function send(value,setting=false){
 
   if(data.action==='stop'){resetView();return}
   if(!setting)journal.add('user',value);
-  if(data.line.text!==line.text||['answer','fallback','repeat','safety','restart'].includes(data.action))
+  if(data.line.text!==line.text||['answer','fallback','repeat','safety','restart','calculation'].includes(data.action))
    journal.add('assistant',data.line.text,'text',data.line.ko);
   setLine(data.line);
   profile.turns=data.turns;
   if(['restart','safety'].includes(data.action))book=new Workbook();
-  if(['next','undo'].includes(data.action))book.leave();
+  if(['next','undo','calculation'].includes(data.action))book.leave();
   if(['answer','fallback','repeat'].includes(data.action))book.notice(value,line.text,line.phase!=='repeat');
   s.hint=0;
   switch(data.action){
@@ -567,6 +625,7 @@ async function send(value,setting=false){
   }
   draw();
   if(panel==='settings')renderPanel();
+  if(replay&&!book.round&&line.math)readMath();
   if(replay&&!book.round&&line.clip!==null&&!panel&&!document.hidden)play(data.action==='slow'?'slow':'line');
  }catch(e){
   if(ticket!==sending)return;
@@ -643,15 +702,16 @@ document.addEventListener('pointerdown',e=>{
  if(!button||button.disabled||!e.isPrimary||e.button!==0||panel)return;
  e.preventDefault();holdPointer=e.pointerId;
  button.setPointerCapture(e.pointerId);
- problem='';Mic.hold(true);paint();
+ stopReading();problem='';Mic.hold(true);paint();
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(name,releaseHold,true);
 window.addEventListener('blur',releaseHold);
+window.addEventListener('blur',stopReading);
 document.addEventListener('contextmenu',e=>{if(e.target.closest('.hold'))e.preventDefault()});
 document.addEventListener('keydown',e=>{
  if(e.target.closest('.hold')&&[' ','Enter'].includes(e.key)){
   e.preventDefault();
-  if(!e.repeat){problem='';Mic.hold(true);paint()}
+  if(!e.repeat){stopReading();problem='';Mic.hold(true);paint()}
  }
 });
 document.addEventListener('keyup',e=>{if([' ','Enter'].includes(e.key))releaseHold()});

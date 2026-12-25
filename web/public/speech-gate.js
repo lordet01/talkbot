@@ -9,11 +9,18 @@ export function foreignScript(text){
  }
  return /[\u202a-\u202e\u2066-\u2069]/u.test(text);
 }
-export function rejectReason({transcript,logprobs},signal,echo=''){
+// One uncertain numeral can be hidden by a very confident question ending.
+// Keep this signal separate from the gate used for language conversation.
+export function uncertainNumber({logprobs}){
+ return !!logprobs?.some(({token,logprob})=>logprob<-.6&&
+  /^(?:\d+|[영일이삼사오육칠팔구십백천]+|하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉|[零一二三四五六七八九十]+|zero|one|two|three|four|five|six|seven|eight|nine|ten)$/i.test(token?.trim()));
+}
+export function rejectReason({transcript,logprobs},signal,echo='',expectNumber=false){
  const text=transcript?.trim()||'';
  if(foreignScript(text))return 'language';
  const words=normal(text);
- if(!words||/^\d+$/.test(words)&&!/^[123]$/.test(words))return 'empty';
+ const equation=/\d\s*\)*\s*[+×*÷/−-]\s*\(*\s*\d/.test(text.normalize('NFKC'));
+ if(!words||/^\d+$/.test(words)&&!equation&&!/^[123]$/.test(words)&&!(expectNumber&&/^\d{1,4}$/.test(words)))return 'empty';
  if(boilerplate.test(text)||/(.{2,12})\1{3,}/u.test(words))return 'background';
  const probs=logprobs?.map(x=>x.logprob).filter(Number.isFinite);
  if(probs?.length&&probs.reduce((a,b)=>a+b,0)/probs.length<-.85)return 'unclear';

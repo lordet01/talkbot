@@ -1,4 +1,4 @@
-import {monitor,assess,rejectReason,foreignScript} from './speech-gate.js';
+import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
 // The server negotiates a single call. Opus and the event channel stay on WebRTC.
 export const Mic=(()=>{
  let current=null;
@@ -30,6 +30,7 @@ export const Mic=(()=>{
  }
  function request(c,phrase,lang){
   if(c!==current||c.dc?.readyState!=='open')return;
+  c.expectNumber=false;
   idle(c);
   const language=['Korean','English','Japanese','Mandarin Chinese'][lang]||'the lesson language';
   c.queue={type:'response.create'};
@@ -60,7 +61,7 @@ export const Mic=(()=>{
   if(!turn||turn.done||current!==c)return;
   clearTimeout(turn.timer);
   turn.done=true;
-  const reason=e?rejectReason(e,turn.signal,turn.echo):'unclear';
+  const reason=e?rejectReason(e,turn.signal,turn.echo,c.expectNumber):'unclear';
   if(reason){
    discard(c,id);
    if(reason==='distant'||reason==='unclear')c.notify({type:'weak'});
@@ -76,7 +77,8 @@ export const Mic=(()=>{
   const accepted=turns.filter(t=>t.event).map(t=>t.event);
   if(!accepted.length)return;
   const text=accepted.map(t=>t.transcript.trim()).join(' ');
-  c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text});
+  c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text,
+   uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
  }
  function event(c,e){
   if(current!==c)return;
@@ -137,6 +139,20 @@ export const Mic=(()=>{
   if(e.type.startsWith('response.'))e.worksheet=c.worksheet||!!c.cancelling;
   c.notify(e);
  }
+ // The device reads the verified equation. Keep it out of the next model turn
+ // and prevent the speaker output from being mistaken for a new question.
+ function localAnswer(ids,expectNumber){
+  const c=current;
+  if(c?.dc?.readyState!=='open')return;
+  c.queue=null;c.expectNumber=expectNumber;idle(c);interrupt(c);
+  for(const id of ids)discard(c,id);
+ }
+ function muteForReading(muted){
+  const c=current;
+  if(!c?.stream)return;
+  c.stream.getAudioTracks()[0].enabled=!muted&&(!c.manual||!!c.held);
+  if(c.meter?.processed)c.meter.processed.enabled=!muted;
+ }
  function hold(on){
   const c=current;
   if(!c?.manual||!c.stream||c.dc?.readyState!=='open')return;
@@ -189,5 +205,5 @@ export const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,hold,get held(){return !!current?.held},reply(phrase,lang){if(current)request(current,phrase,lang)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,hold,localAnswer,muteForReading,get held(){return !!current?.held},reply(phrase,lang){if(current)request(current,phrase,lang)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();

@@ -122,6 +122,10 @@ test('voice requires Google login and adult confirmation, closes the correct cal
  assert.equal(JSON.stringify(live.body).includes('fixture-only'),false);
  const data={id:live.body.id,lang:2,buddy:4,completed:true,reply:'こんにちは！'};
  assert.equal((await send('realtime/progress',data,cookie)).body.turns,1);
+ const math={...data,reply:'10',calculation:{expr:'4 + 7',answer:'10'}};
+ assert.equal((await send('realtime/progress',math,cookie)).body.turns,2);
+ assert.equal((await send('turn',{text:'다시'},cookie)).body.line.text,'4 + 7 = 11');
+ assert.equal((await send('realtime/progress',{...data,calculation:{expr:'oops'}},cookie)).status,400);
  await send('realtime/close',{id:'old'},cookie);assert.equal(calls.length,1);
  await send('end',{},cookie);assert.match(calls[1].url,/rtc_test\/hangup$/);
  assert.equal((await send('start',{},cookie)).body.line.lang,2);
