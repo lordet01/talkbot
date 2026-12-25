@@ -112,7 +112,12 @@ test('voice requires Google login and adult confirmation, closes the correct cal
  assert.equal(calls[0].url,'https://api.openai.com/v1/realtime/calls');
  const configSent=JSON.parse(calls[0].options.body.get('session'));
  assert.equal(configSent.model,'gpt-realtime-2.1-mini');
- assert.equal(configSent.audio.input.turn_detection.interrupt_response,true);
+ const input=configSent.audio.input;
+ assert.equal(input.turn_detection.interrupt_response,false);
+ assert.equal(input.turn_detection.create_response,false);
+ assert.equal(input.noise_reduction.type,'far_field');
+ assert.equal(input.transcription.model,'gpt-4o-transcribe');
+ assert.ok(configSent.include.includes('item.input_audio_transcription.logprobs'));
  assert.equal(configSent.audio.output.voice,'marin');
  assert.equal(JSON.stringify(live.body).includes('fixture-only'),false);
  const data={id:live.body.id,lang:2,buddy:4,completed:true,reply:'こんにちは！'};

@@ -101,3 +101,6 @@
  .try-game{font-size:.94rem;padding:6px 11px;gap:5px}
  .discovery{margin-bottom:8px;font-size:.96rem}
 }
+.voice-button.hold{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;font-size:clamp(1.16rem,2.5vw,1.6rem)}
+.voice-button.hold[aria-pressed=true]{background:var(--dark)}
+.call-row .stop-mic{flex-shrink:0;font-size:1rem;padding:8px 14px}
