@@ -15,7 +15,9 @@ const faces=[
  {eyes:[[201.5,175,17,22,-.14],[318,149,16,20,-.37]],lid:['#f3d3af','#f9ddbc'],ink:'#583425',
   lip:[283,235,-.168,43,38],muzzle:true},
  {eyes:[[205,210,29,28,-.15],[335,191,25,27,-.19]],lid:['#f6cfb3','#f9d7ba'],ink:'#673934',
-  lip:[279,235,-.10,15,18],lashes:true}
+  lip:[279,235,-.10,15,18],lashes:true},
+ {eyes:[[184,219,28,28,-.09],[322,210,28,28,-.07]],lid:['#ffe5bc','#ffe7c3'],ink:'#573225',
+  lip:[260,264,-.068,37,35],muzzle:true,lashes:true}
 ];
 
 function layer(parent,x,y,w,h){

@@ -1,3 +1,4 @@
+import {TALKY} from './public/friends.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -62,11 +63,11 @@ export function accounts(path,secure) {
    const token=random(),id=digest(token);
    const ttl=learner?604800:7200,expires=Date.now()+ttl*1000;
    if(learner){
-     db.prepare('INSERT OR IGNORE INTO learners(id) VALUES(?)').run(learner);
+     db.prepare('INSERT OR IGNORE INTO learners(id,buddy) VALUES(?,?)').run(learner,TALKY);
      db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(id,learner,expires);
    }else{
      if(guests.size>=4000)guests.delete(guests.keys().next().value);
-     guests.set(id,{lang:1,buddy:0,turns:0,expires});
+     guests.set(id,{lang:1,buddy:TALKY,turns:0,expires});
    }
    cookie(res,token,ttl);
    return {id,learner,...(learner?db.prepare('SELECT lang,buddy,turns FROM learners WHERE id=?').get(learner):guests.get(id))};

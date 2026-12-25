@@ -33,7 +33,9 @@ test('production verifier rejects invalid credentials, sessions require same ori
  assert.match(guest.headers['set-cookie'][0],/^__Host-dorani=.*HttpOnly; Path=\/; SameSite=Lax;.*Secure/);
  assert.equal((await send('google',{credential:'not-an-id-token'},guest.cookie)).status,401);
  assert.equal((await send('session',{},guest.cookie)).body.loggedIn,false);
- assert.equal((await send('friend',{buddy:9},guest.cookie)).status,400);
+ assert.equal(guest.body.buddy,5);
+ assert.equal((await send('friend',{buddy:6},guest.cookie)).status,400);
+ assert.equal((await send('friend',{buddy:5},guest.cookie)).status,200);
  assert.equal((await send('turn',{text:'hi'},guest.cookie)).status,409);
  const fb=loginConfig({FIREBASE_PROJECT:'dorani-local',FIREBASE_API_KEY:'fixture',FIREBASE_APP_ID:'fixture'});
  await assert.rejects(verifyGoogle(fb,'not-a-token','fixture'));
@@ -54,6 +56,7 @@ test('a verified identity rotates the cookie, isolates progress, survives logout
    return session;
  }
  const a=await login('fixture-a');
+ assert.equal(a.body.buddy,5);
  await send('start',{},a.cookie);
  await send('turn',{text:'I want strawberries.'},a.cookie);
  await send('turn',{text:'루루랑 일본어로 이야기하자'},a.cookie);
@@ -119,6 +122,8 @@ test('voice requires Google login and adult confirmation, closes the correct cal
  assert.equal(input.transcription.model,'gpt-4o-transcribe');
  assert.ok(configSent.include.includes('item.input_audio_transcription.logprobs'));
  assert.equal(configSent.audio.output.voice,'marin');
+ assert.match(configSent.instructions,/Talky.*Australian rabbit/);
+ assert.match(configSent.instructions,/Australian English/);
  assert.equal(JSON.stringify(live.body).includes('fixture-only'),false);
  const data={id:live.body.id,lang:2,buddy:4,completed:true,reply:'こんにちは！'};
  assert.equal((await send('realtime/progress',data,cookie)).body.turns,1);
@@ -163,7 +168,7 @@ test('account notebooks require opt-in, isolate sessions, persist on restart and
  const a=await login('alice');
  const id=(await send('start',{},a.cookie)).body.journal;
  const rows=['어디 가고 싶어?','To the beach!','전화번호 1234567'].map((text,i)=>({
-  text,kind:['text','voice','quiz'][i],seq:i+1,role:i?'user':'assistant',time:Date.now(),lang:1,buddy:1
+  text,kind:['text','voice','quiz'][i],seq:i+1,role:i?'user':'assistant',time:Date.now(),lang:1,buddy:i?1:5
  }));
  assert.equal((await a.history('append',{id,rows})).status,403);
  assert.equal((await a.history('preference',{enabled:true})).status,200);

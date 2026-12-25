@@ -1,3 +1,4 @@
+import {TALKY,picnicVoice,friends as roster} from './friends.js';
 import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
 import { Workbook } from './worksheet.js';
@@ -13,13 +14,14 @@ const languages = [
  ['ko','한국어','한국어'], ['en','English','영어'], ['ja','日本語','일본어'], ['zh','中文','중국어']
 ];
 const buddies = [
- ['dino','디노','아기 공룡','안녕, 난 디노야!','나랑 소풍 갈래?', ['난 소풍이 좋아!','I love picnics!','ピクニック、大好き！','我喜欢野餐！']],
- ['robo','토비','라디오 로봇','삐빅, 토비 출동!','소풍 준비를 도와줄래?', ['소풍 준비 완료!','Picnic ready!','準備できたよ！','野餐准备好了！']],
- ['otter','모모','장난꾸러기 수달','반가워, 난 모모야!','우리 간식 먹으러 갈까?', ['냠냠!','Yum, yum!','もぐもぐ！','真香啊！']],
- ['pup','바우','바다 구조견','멍멍! 바우 왔어!','우리 소풍 팀에 들어올래?', ['간식 팀, 준비 끝!','Snack team, ready!','おやつ隊、準備完了！','点心小队，准备好了！']],
- ['fairy','루루','별빛 요정','안녕, 난 루루야!','같이 꽃길을 걸을까?', ['둘이서 소풍 왔네!','A picnic for two!','ふたりでピクニック！','我们俩来野餐啦！']]
-];
-const s={lang:1,buddy:0,hint:0,caption:0,show:false,home:true,skin:'cream',size:'normal',art:'normal',auto:true,manual:false};
+ ['아기 공룡','안녕, 난 디노야!','나랑 소풍 갈래?'],
+ ['라디오 로봇','삐빅, 토비 출동!','소풍 준비를 도와줄래?'],
+ ['수달','반가워, 난 모모야!','우리 간식 먹으러 갈까?'],
+ ['구조견','멍멍! 바우 왔어!','우리 소풍 팀에 들어올래?'],
+ ['별빛 요정','안녕, 난 루루야!','같이 꽃길을 걸을까?'],
+ ['호주 토끼 선생님','G’day! 난 토키야!','나랑 영어로 놀아 볼까?']
+].map((copy,i)=>[roster[i].id,roster[i].name,...copy]);
+const s={lang:1,buddy:TALKY,hint:0,caption:0,show:false,home:true,skin:'cream',size:'normal',art:'normal',auto:true,manual:false};
 const hero=byId('portrait'), talk=byId('talk'), audio=byId('audio'), dialog=byId('dialog'), overlay=byId('overlay');
 const face=makeFace(hero.querySelector('.hero'),audio);
 const icon=(name,cl='')=>`<svg class="ico ${cl}" aria-hidden="true"><use href="#${name}"></use></svg>`;
@@ -77,7 +79,13 @@ function drawBuddy(){
  hero.setAttribute('aria-label',current()[2]+' '+current()[1]);
 }
 function friends(){
- return '<div class="friends">'+buddies.map((b,i)=>radio('buddy:'+i,`<span class="friend-picture"><span class="sheet pos${i}"></span>${s.buddy===i?'<span class="tick">'+icon('tick')+'</span>':''}</span><span>${b[1]}</span>`,s.buddy===i,'friend',captionLabel(b[2]+' '+b[1]))).join('')+'</div>';
+ const order=[TALKY,...Array.from(buddies.keys()).filter(id=>id!==TALKY)];
+ return '<div class="friends">'+order.map(i=>{
+  const b=buddies[i];
+  const mark=s.buddy===i?'<span class="tick">'+icon('tick')+'</span>':'';
+  const photo='<span class="friend-picture"><span class="sheet pos'+i+'"></span>'+mark+'</span>';
+  return radio('buddy:'+i,photo+'<span>'+b[1]+'</span>',s.buddy===i,'friend',captionLabel(b[2]+' '+b[1]));
+ }).join('')+'</div>';
 }
 const invite='같이 놀자!';
 function invitation(){
@@ -126,7 +134,7 @@ function settings(){
   ${btn('auto',`대사 자동 재생 <span class="switch"></span>`,'auto',`role="switch" aria-checked="${s.auto}"`)}
   <div class="screen-buttons">${btn('tablet','<span class="pad-icon" aria-hidden="true"></span>'+(tablet?'브라우저 크기로 보기':'iPad mini 가로로 보기'),'tertiary')}${wide}</div>
   <div class="settings-foot">${btn('help',icon('bubble')+'말로 바꾸기','tertiary')}${btn('restore','초기화','text-only')}${btn('close','완료','pill')}</div>
-  <small class="publisher">운영 myme.corp.ou</small>
+  <small class="publisher">TalkyDay · 운영 myme.corp.ou</small>
  </div>`;
 }
 let tablet=false;
@@ -197,7 +205,7 @@ function accountBlock(){
 }
 function account(){
  const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송돼요. 대화 기록에서 저장을 켜면 대화 글과 음성 인식문, 퀴즈가 계정에 남아요. 녹음 파일은 보관하지 않아요. 보호자만 직접 체험해 주세요.</p>';
- if(profile?.loggedIn)return '<div class="information"><p>친구와 '+profile.turns+'번 주고받았어요. 마지막 친구와 언어를 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','도란이 학습 기록 삭제','text-only')+'</div>';
+ if(profile?.loggedIn)return '<div class="information"><p>친구와 '+profile.turns+'번 주고받았어요. 마지막 친구와 언어를 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','토키데이 학습 기록 삭제','text-only')+'</div>';
  if(!profile?.auth)return '<div class="information"><p>Google 로그인 설정을 준비하고 있어요. 지금은 로그인 없이 대화할 수 있어요.</p>'+note+btn('close','확인','pill')+'</div>';
  return '<div class="information"><p>실시간 음성 대화는 보호자 로그인이 필요해요. Google 계정으로 로그인하면 마지막 친구와 언어, 대화 횟수를 다음에도 이어갈 수 있어요.</p>'+note+
  '<div id="login" role="status">Google 로그인 연결 중…</div></div>';
@@ -251,7 +259,7 @@ async function loginError(){
 }
 function help(){
  return `<div class="information"><p>마이크를 켜고 친구에게 말을 걸어 봐. 글로 답해도 돼.</p>
- <ul><li>“루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
+ <ul><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
  <p>보호자가 Google로 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
 }
 function voiceInfo(){
@@ -261,8 +269,8 @@ function voiceInfo(){
  <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
 }
 const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
- install:['도란이를 홈 화면에',()=>installContent(install,btn)],
- voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>도란이에 저장한 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
+ install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
+ voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>토키데이에 저장한 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
  const [title,body]=sheets[panel];
  const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
@@ -370,8 +378,9 @@ function conversation(){
    `<h1 class="phrase ${line.text.length>55?'longer':''}" lang="${languages[s.lang][0]}">${accent(cooked,key)}</h1>`;
  const hints=s.hint?`<div class="suggestions">${line.examples.map((x,i)=>btn('example:'+i,
    (x.key&&x.key in artKeys?sticker(artKeys[x.key]):'')+'<span>'+esc(x.answer)+(s.lang?'<small>'+esc(x.ko)+'</small>':'')+'</span>','suggest')).join('')}</div>`:'';
+ const controlsForAudio=playingControls();
  const assist=Mic.active?'':repeat?btn('continue','계속'+icon('chev'),'hint'):line.examples.length?btn('hint',icon(s.hint?'close':'bulb')+(s.hint?'접기':'힌트'),'hint'):'';
- return `<div class="talk-view live${s.hint?' assisted':''}">
+ return `<div class="talk-view live${!controlsForAudio?' no-audio':''}${s.hint?' assisted':''}">
   <div class="speech">
    <div class="scene-top">${top}${controls}</div>
    <div class="prompt">
@@ -379,7 +388,7 @@ function conversation(){
     ${heading}
     ${translated?'<p class="meaning">'+esc(line.ko)+'</p>':''}
    </div>
-   <div class="actions">${playingControls()}${assist}</div>
+   <div class="actions">${controlsForAudio}${assist}</div>
   </div>
   <div class="answers">
    ${!book.reward&&heard?'<p class="heard"><b>나</b> '+esc(heard)+'</p>':''}
@@ -606,9 +615,9 @@ function play(mode='line'){
  if(playing===mode){stopAudio();return}
  if(Mic.active)stopVoice();
  stopAudio();const seq=playSeq;
- audio.src='/media/'+current()[0]+'-'+line.clip+'.m4a';
+ audio.src='/media/'+picnicVoice(s.buddy)+'-'+line.clip+'.m4a';
  audio.playbackRate=mode==='slow'?.8:1;
- face.clip(current()[0]+'-'+line.clip);
+ face.clip(picnicVoice(s.buddy)+'-'+line.clip);
  playing=mode;updatePlayer();paint();
  audio.play().catch(()=>{if(seq===playSeq){stopAudio();toast('목소리를 들으려면 다시 듣기를 눌러 줘.')}});
 }
@@ -620,7 +629,7 @@ function resetView(){
  voiceAllowed=false;
  sending++;busy=false;problem='';heard='';
  shut();stopVoice();stopAudio();line=null;
- Object.assign(s,{buddy:profile?.buddy??0,lang:profile?.lang??1,home:true,hint:0,caption:0});
+ Object.assign(s,{buddy:profile?.buddy??TALKY,lang:profile?.lang??1,home:true,hint:0,caption:0});
  draw();
 }
 function setLine(next){
@@ -754,7 +763,7 @@ async function action(name,value){
   case 'google':if(loginReady)await loginReady().catch(loginError);break;
   case 'logout':case 'erase':
    voiceAllowed=false;
-   if(name==='logout')await journal.flush();await api(name);notifyTabs();profile=null;resetView();ready=connect();await ready;toast(name==='erase'?'도란이 학습 기록을 지웠어요.':'로그아웃했어요.');break;
+   if(name==='logout')await journal.flush();await api(name);notifyTabs();profile=null;resetView();ready=connect();await ready;toast(name==='erase'?'토키데이 학습 기록을 지웠어요.':'로그아웃했어요.');break;
   case 'close':shut();break;
   case 'buddy':
     if(busy||lock){toast('답이 오면 바꿀 수 있어요.');return}

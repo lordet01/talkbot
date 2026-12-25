@@ -372,3 +372,41 @@
  .install-body ol{margin-top:8px;gap:5px}
  .install-body li{font-size:.95rem}
 }
+
+/* Talky has a dedicated square portrait. Keep the other five atlas slots intact. */
+.sheet.pos5{--x:50%;--y:50%;background-image:url('/talky.webp');background-size:100.7874% 100.7874%}
+#app .portrait[data-friend=talky]{--smile-ratio:.516;--ground:#1589a2}
+#app .brand img{height:1.12em;width:1.12em;border-radius:50%;transform:translateY(-.04em)}
+#app .brand{padding-left:8px}
+.friends .friend{flex:1;min-width:0}
+@media(min-aspect-ratio:11/10) and (min-height:541px){
+ #app.welcome .portrait[data-friend=talky]{--side:min(116vh,110vw);--level:60%}
+}
+@media(max-width:360px){
+ .friends{display:grid;grid-template-columns:repeat(3,1fr);row-gap:10px}
+ .friends .friend{width:100%}
+}
+
+@font-face{font-family:Jua;src:url('/talky.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0047,U+D0A4,U+B370}
+@media(max-height:740px) and (orientation:portrait){
+ html:not(.tablet) #app .live{max-height:calc(100 * var(--vh) - 217px - var(--floor));overflow:auto;gap:6px}
+ html:not(.tablet) #app .live>*{flex-shrink:0}
+ html:not(.tablet) #app .live:before{display:none}
+ html:not(.tablet) #app .portrait .hero{top:min(0px,calc(var(--room) - 36px - var(--mobile-side) * .545))}
+ html:not(.tablet) #app .live .actions:empty{display:none}
+ html:not(.tablet) #app .live .actions:not(:empty){margin-top:0}
+ html:not(.tablet) #app .live #voice-status{min-height:0}
+ html:not(.tablet) #app .live .answers{gap:5px}
+ html:not(.tablet) #app .live .voice-button{height:47px}
+ html:not(.tablet) #app .live .scene-top{margin-bottom:0}
+}
+@media(max-height:740px) and (orientation:portrait){
+ html:not(.tablet) #app .live.no-audio .speech{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ html:not(.tablet) #app .live.no-audio .actions{grid-column:2;grid-row:1}
+ html:not(.tablet) #app .live.no-audio .prompt{grid-column:1/-1}
+ html:not(.tablet) #app .live.no-audio .place{font-size:.92rem}
+ html:not(.tablet) #app .live.no-audio .captions{font-size:.82rem;padding:0 5px}
+ html:not(.tablet) #app .live.no-audio .hint{padding:0 3px}
+ html:not(.tablet) #app .live .answers{margin:0}
+ html:not(.tablet) #app .live .try-game{min-height:38px}
+}

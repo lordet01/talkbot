@@ -53,12 +53,28 @@ test('arbitrary free-form replies use context and reject unsafe responses',async
  assert.ok(view(s).safety);assert.deepEqual(s.history,[]);
 });
 test('no unrecorded clip is returned',async()=>{
- for(let buddy=0;buddy<5;buddy++){
+ for(let buddy=0;buddy<6;buddy++){
   const s=begin({buddy,lang:1});
   for(const text of ['딸기','I want strawberries','By the flowers.','Yes!']){
    await turn(s,text);
    const clip=view(s).clip;
-   assert.ok(clip===null||clip>=0&&clip<=([0,4].includes(buddy)?7:4));
+   assert.ok(clip===null||clip>=0&&clip<=([0,4,5].includes(buddy)?7:4));
   }
  }
+});
+
+test('Talky is the first teacher, with no reassignment of old friend IDs or animal words',async()=>{
+ const s=begin();
+ assert.equal(s.buddy,5);
+ assert.equal(view(s).clip,0);
+ await turn(s,'디노 불러 줘');
+ assert.equal(s.buddy,0);
+ await turn(s,'토키랑 일본어로 이야기하자');
+ assert.equal(s.buddy,5);assert.equal(s.lang,2);
+ await turn(s,'토키데이, 바우 불러 줘');
+ assert.equal(s.buddy,3);
+ await turn(s,'토끼');
+ assert.equal(s.buddy,3);
+ await turn(s,'Talky please');
+ assert.equal(s.buddy,5);
 });

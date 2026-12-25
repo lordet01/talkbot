@@ -1,3 +1,4 @@
+import {isFriend} from './public/friends.js';
 import {randomUUID} from 'node:crypto';
 import {safetyRisk} from './public/safety.js';
 
@@ -10,7 +11,7 @@ function validate(row){
  if(!row||!Number.isInteger(row.seq)||row.seq<1||row.seq>5000||
     !['user','assistant'].includes(row.role)||!['text','voice','quiz'].includes(row.kind)||
     !Number.isInteger(row.lang)||row.lang<0||row.lang>3||
-    !Number.isInteger(row.buddy)||row.buddy<0||row.buddy>4||
+    !isFriend(row.buddy)||
     !Number.isSafeInteger(row.time)||row.time<1||row.time>8640000000000000)fail(400,'MESSAGE');
  const text=clean(row.text,600);
  if(!text)fail(400,'MESSAGE');

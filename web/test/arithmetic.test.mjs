@@ -47,7 +47,7 @@ test('no guessing on undefined, ambiguous, malformed or oversized expressions',(
 test('all personas and languages use verified values without a generative turn',async()=>{
  let calls=0;
  const model=async()=>{calls++;throw Error('unexpected model call')};
- for(let buddy=0;buddy<5;buddy++)for(let lang=0;lang<4;lang++){
+ for(let buddy=0;buddy<6;buddy++)for(let lang=0;lang<4;lang++){
   const s=begin({buddy,lang});
   for(const text of ['4 더하기 7은 10이야?', '10 맞아?', '다시']){
    assert.equal((await turn(s,text,model)).action,'calculation');

@@ -1,8 +1,8 @@
 {
  "id":"/",
- "name":"도란이",
- "short_name":"도란이",
- "description":"말하고 듣고 함께 놀며 배우는 네 가지 언어",
+ "name":"토키데이 · TalkyDay",
+ "short_name":"토키데이",
+ "description":"호주 토끼 선생님 토키와 매일 나누는 첫 영어 대화",
  "lang":"ko-KR",
  "start_url":"/",
  "scope":"/",

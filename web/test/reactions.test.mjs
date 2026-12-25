@@ -53,8 +53,8 @@ test('interruptions blend out from the visible pose and cancel listening',()=>{
  assert.ok(!c.active(1201));
 });
 
-test('all five head meshes have fixed boundaries and a raised muzzle',()=>{
- for(let index=0;index<5;index++){
+test('all six head meshes have fixed boundaries and a raised muzzle',()=>{
+ for(let index=0;index<6;index++){
   const grid=mesh(index,{eyes:[[189,170,25,25],[334,165,25,25]],lip:[270,236,0,20,30]});
   for(let i=0;i<grid.length;i+=8){
    const [x,y,z,weight]=grid.subarray(i,i+4);

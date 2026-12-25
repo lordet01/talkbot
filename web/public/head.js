@@ -1,3 +1,4 @@
+import {TALKY} from './friends.js';
 // Atlas-space skull, neck pivot and ear lobes. The nose sits in front of the
 // cheeks. Roll, pitch and a small forward lean share the same neck joint.
 const rigs=[
@@ -5,7 +6,8 @@ const rigs=[
  [238,193,179,124,290],
  [256,190,197,158,336],
  [257,167,183,151,319,[[92,189,62,99],[416,147,57,94]]],
- [260,203,137,112,296]
+ [260,203,137,112,296],
+ [250,218,166,129,337,[[122,83,65,102],[385,123,88,59]]]
 ];
 const unit=x=>Math.max(0,Math.min(1,x));
 function fade(x){const t=unit(x);return t*t*(3-2*t)}
@@ -56,21 +58,21 @@ const fragment=`
  precision mediump float;
  varying vec2 uv;
  uniform sampler2D sheet, leftEye, rightEye, lip;
- uniform vec2 tile, eyeA, eyeB, mouth;
+ uniform vec2 tile, sheetSize, eyeA, eyeB, mouth;
  vec3 paint(vec3 base,sampler2D layer,vec2 t){
   if(t.x<0.||t.x>1.||t.y<0.||t.y>1.)return base;
   vec4 c=texture2D(layer,t);
   return c.rgb+base*(1.-c.a);
  }
  void main(){
-  vec3 c=texture2D(sheet,(uv+tile)/vec2(1536.,1024.)).rgb;
+  vec3 c=texture2D(sheet,(uv+tile)/sheetSize).rgb;
   c=paint(c,leftEye,(uv-eyeA)/104.+.5);
   c=paint(c,rightEye,(uv-eyeB)/104.+.5);
   c=paint(c,lip,(uv-mouth+vec2(100.,55.))/vec2(200.,130.));
   gl_FragColor=vec4(c,1.);
  }`;
 
-function renderer(canvas,image){
+function renderer(canvas){
  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
  if(!gl)return null;
  const program=gl.createProgram();
@@ -109,14 +111,22 @@ function renderer(canvas,image){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   for(const param of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,param,gl.CLAMP_TO_EDGE);
  }
- upload(0,image);
- let last=-1;
- return (index,face,layers,p,lag)=>{
+ let last=-1,texture;
+ return (index,face,layers,p,lag,image)=>{
   if(index!==last){
+   if(texture!==image){
+    upload(0,image);
+    texture=image;
+   }
    last=index;
    gl.bufferData(gl.ARRAY_BUFFER,mesh(index,face),gl.STATIC_DRAW);
    point('neck',rigs[index][0],rigs[index][4]);
-   point('tile',512*(index%3),512*Math.floor(index/3));
+   if(index===TALKY){
+    point('tile',0,0);point('sheetSize',512,512);
+   }else{
+    point('tile',512*(index%3),512*Math.floor(index/3));
+    point('sheetSize',1536,1024);
+   }
    point('eyeA',...face.eyes[0]);point('eyeB',...face.eyes[1]);point('mouth',...face.lip);
   }
   layers.forEach((layer,i)=>upload(i+1,layer));
@@ -127,8 +137,8 @@ function renderer(canvas,image){
 }
 
 export function createHead(parent){
- const image=new Image();
- image.src='/media/Picnic.png';
+ const atlas=new Image(),talky=new Image();
+ let image;
  const canvas=document.createElement('canvas');
  canvas.width=canvas.height=768;canvas.className='stage3d';
  canvas.setAttribute('aria-hidden','true');
@@ -137,15 +147,17 @@ export function createHead(parent){
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;hide()});
  canvas.addEventListener('webglcontextrestored',()=>{lost=false;draw=undefined});
  function select(i,definition){
+  image=i===TALKY?talky:atlas;
+  if(!image.src)image.src=i===TALKY?'/talky.webp':'/media/Picnic.png';
   index=i;face=definition;layers=Array.from(parent.children);
   hide();parent.prepend(canvas);
  }
  function render(p,lag){
   if(lost||!image.naturalWidth)return;
   try{
-   if(draw===undefined)draw=renderer(canvas,image);
+   if(draw===undefined)draw=renderer(canvas);
    if(!draw)return;
-   draw(index,face,layers,p,lag);canvas.hidden=false;
+   draw(index,face,layers,p,lag,image);canvas.hidden=false;
   }catch{draw=null;hide()} // Keep the independent lids and lips on older devices.
  }
  return {select,render,hide};

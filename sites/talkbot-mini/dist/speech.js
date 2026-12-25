@@ -7,7 +7,8 @@ const DoraniVoice = (()=>{
   ['토비','토비이','토비로봇','로봇토비','로봇','로보트','라디오로봇','toby','robot','トビー','ロボット','机器人'],
   ['모모','수달','수달모모','모모수달','momo','otter','モモ','水獭'],
   ['바우','바오','강아지','구조견','멍멍이','강아지바우','바다구조견','bau','puppy','バウ','小狗'],
-  ['루루','룰루','루루요정','요정루루','요정','별빛요정','lulu','fairy','ルル','小精灵']
+  ['루루','룰루','루루요정','요정루루','요정','별빛요정','lulu','fairy','ルル','小精灵'],
+  ['토키','토키쌤','토키선생님','호주토끼','토끼선생님','토끼쌤','talky','トーキー','托奇']
  ];
  const langs=[
   ['한국말','한국어','우리말','한글','코리안','korean','韓国語','韩语','韓語'],
@@ -38,7 +39,7 @@ const DoraniVoice = (()=>{
  };
  const lookup=new Map(Object.entries(controls).flatMap(([action,words])=>words.map(w=>[w,action])));
  function command(raw){
-  let text=compact(raw).replace(/^(?:도란이야|도란아|도란이|도란|저기|우리|please|도라나)/,'');
+  let text=compact(raw).replace(/^(?:토키데이야|토키데이|talkyday|도란이야|도란아|도란이|도란|저기|우리|please|도라나)/,'');
   if(!text)return null;
   if(lookup.has(text))return {action:lookup.get(text)};
   if(/(?:아니야|하지마|하지말|하기싫|바꾸지|부르지|싫어|말고$|don't|dont|not|不是|不要)/u.test(text))return null;

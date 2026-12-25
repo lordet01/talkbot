@@ -1,3 +1,4 @@
+import {isFriend} from './public/friends.js';
 import {followUp} from './public/worksheet.js';
 import { calls } from './realtime.mjs';
 import http from 'node:http';
@@ -11,17 +12,21 @@ import { arithmetic, mathLine } from './public/arithmetic.js';
 const dist=new URL('../sites/talkbot-mini/dist/',import.meta.url);
 const client=new URL('./public/',import.meta.url);
 const html=readFileSync(new URL('index.html',dist),'utf8')
- .replace('도란이 · 소풍 가는 날','도란이 · 같이 이야기하자!')
+ .replaceAll('도란이','토키데이')
+ .replace('토키데이 · 소풍 가는 날','토키데이 · TalkyDay')
+ .replace(/<div class="brand"[^>]*>[\s\S]*?<\/div>/,'<div class="brand" aria-label="토키데이 TalkyDay"><img src="/icon-180.png" width="38" height="38" alt=""><span>토키데이</span></div>')
+ .replace('소풍에 온 아기 공룡 디노','호주 토끼 선생님 토키')
+ .replace('class="hero sheet pos0"','class="hero sheet pos5"')
  .replace(/<link rel="icon"[^>]*>/,'')
- .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" href="/icon.svg">'+
+ .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" type="image/png" href="/icon-192.png">'+
    '<link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
-   '<meta name="apple-mobile-web-app-title" content="도란이"><meta name="mobile-web-app-capable" content="yes">'+
+   '<meta name="apple-mobile-web-app-title" content="토키데이"><meta name="mobile-web-app-capable" content="yes">'+
    '<meta name="author" content="myme.corp.ou"><link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">'+
-   '<link rel="preload" href="/media/Things.png" as="image"></head>')
+   '<link rel="preload" href="/talky.webp" as="image"><link rel="preload" href="/media/Things.png" as="image"></head>')
 
  .replace('<script src="app.js"></script>','<script type="module" src="/live.js"></script>');
 const types={'.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2',
- '.png':'image/png','.svg':'image/svg+xml','.m4a':'audio/mp4','.txt':'text/plain','.webmanifest':'application/manifest+json'};
+ '.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.m4a':'audio/mp4','.txt':'text/plain','.webmanifest':'application/manifest+json'};
 const failure=(status,message)=>Object.assign(Error(message),{status});
 function response(res,status,data){
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});
@@ -31,7 +36,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -145,7 +150,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   if(path==='/api/end'){rtc.close(u);conversations.delete(u.id);return send({ok:true})}
   if(inFlight.has(u.id))throw failure(409,'BUSY');
   if(path==='/api/friend'){
-    if(!Number.isInteger(data.buddy)||data.buddy<0||data.buddy>4)throw failure(400,'BUDDY');
+    if(!isFriend(data.buddy))throw failure(400,'BUDDY');
     users.save(u,{lang:u.lang,buddy:data.buddy},0);
     return send({buddy:data.buddy});
   }
@@ -169,7 +174,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   if(path==='/api/realtime/progress'){
     if(!u.learner||!rtc.active(u,data.id))throw failure(403,'PARENT');
     const {lang,buddy}=data;
-    if(!Number.isInteger(lang)||lang<0||lang>3||!Number.isInteger(buddy)||buddy<0||buddy>4)throw failure(400,'CHOICE');
+    if(!Number.isInteger(lang)||lang<0||lang>3||!isFriend(buddy))throw failure(400,'CHOICE');
     chat.at=Date.now();
     const state=chat.state;
     const count=data.completed===true?1:0;

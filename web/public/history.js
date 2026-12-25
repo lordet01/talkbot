@@ -15,7 +15,7 @@ export function formatHistory(record,names,langs,format){
   for(const m of record.rows)rows.push([new Date(m.time).toISOString(),speaker(m,names),langs[m.lang][2],channels[m.kind],m.text,m.ko]);
   return rows.map(row=>row.map(quote).join(',')).join('\r\n');
  }
- const lines=['도란이 · 대화 기록',day(record.started)+' '+clock(record.started),''];
+ const lines=['토키데이 · 대화 기록',day(record.started)+' '+clock(record.started),''];
  for(const m of record.rows){
   lines.push(clock(m.time)+'  '+speaker(m,names)+' · '+langs[m.lang][2]+' · '+channels[m.kind],m.text);
   if(m.ko)lines.push('뜻  '+m.ko);
@@ -177,7 +177,7 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
    const link=document.createElement('a');
    link.href=URL.createObjectURL(blob);
    const d=new Date(rec.started);
-   link.download='도란이-'+[d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join('-')+'.'+op;
+   link.download='토키데이-'+[d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join('-')+'.'+op;
    document.body.append(link);link.click();link.remove();
    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
    return;
