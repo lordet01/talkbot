@@ -1,3 +1,4 @@
+import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
 import { Workbook } from './worksheet.js';
 import { safetyRisk } from './safety.js';
@@ -47,7 +48,8 @@ function accent(text,key){
 }
 function drawHeader(){
  byId('app').classList.toggle('welcome',s.home);
- byId('tools').innerHTML=btn('settings',icon('settings'),'round settings-button',captionLabel('설정'))+
+ byId('tools').innerHTML=(s.home?'':btn('history',icon('bubble')+'<span>대화 기록</span>','log-toggle','aria-label="대화 기록" aria-controls="history" aria-expanded="'+journal.open+'"'))+
+    btn('settings',icon('settings'),'round settings-button',captionLabel('설정'))+
     (s.home?'':btn('home',icon('stop')+'그만','finish'));
 }
 function drawBuddy(){
@@ -88,6 +90,7 @@ function settings(){
  const wide=document.fullscreenEnabled?btn('fullscreen',icon('expand')+(document.fullscreenElement?'전체 화면 종료':'전체 화면'),'tertiary'):'';
  return `<div class="settings-view">
   ${accountBlock()}
+  ${profile?.loggedIn||!s.home?btn('archive',icon('bubble')+'대화 기록'+(profile?.loggedIn?' · '+(profile.historyEnabled?'계정 저장 중':'저장 꺼짐'):''),'pill log-settings'):''}
   <div><h3>이야기 친구</h3>${friends()}</div>
   <div><h3>배경색</h3><div class="colors">`+colors.map(([id,name,hex])=>radio('skin:'+id,`<span style="background:${hex}">${s.skin===id?icon('tick'):''}</span>${name}`,s.skin===id)).join('')+`</div></div>
   <div><h3>대화 글씨</h3>${choices('size',[['normal','기본'],['large','크게']])}</div>
@@ -121,6 +124,15 @@ function editLook(key,value){
 document.addEventListener('fullscreenchange',()=>{if(panel==='settings')renderPanel()});
 
 let profile=null,line=null,heard='',problem='',busy=false,lock=false,sending=0,ready=null;
+const journal=makeHistory({api,profile:()=>profile,state:s,names:buddies,langs:languages,esc:t=>esc(t),btn,icon,toast,
+ login:()=>openPanel('account'),expired:refreshAccount});
+function refreshAccount(){
+ profile=null;resetView();ready=connect().catch(()=>{});
+ toast('계정이 바뀌었어요. 다시 시작해 주세요.');
+}
+function notifyTabs(){try{localStorage.setItem('dorani-account-change',String(Date.now()))}catch{}}
+window.addEventListener('storage',e=>{if(e.key==='dorani-account-change')refreshAccount()});
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshAccount()});
 let voiceAllowed=false,loginReady=null,resumeAfterLogin=false;
 const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function saveLook(){try{localStorage.setItem('dorani-appearance',JSON.stringify([s.skin,s.size,s.art,s.auto,s.manual]))}catch{}}
@@ -137,7 +149,7 @@ async function api(path,data={}){
  const timer=setTimeout(()=>controller.abort(),21000);
  try{
    const r=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Dorani':'web'},signal:controller.signal,
-       body:JSON.stringify(data),keepalive:path==='realtime/close'});
+       body:JSON.stringify(data),keepalive:path==='realtime/close'||path==='history/append'});
    const result=await r.json();
    if(!r.ok)throw Error(result.error);
    return result;
@@ -156,7 +168,7 @@ function accountBlock(){
  ${profile.loggedIn?btn('account','계정 관리','tertiary'):profile.auth?btn('account','Google 로그인','tertiary'):btn('account','연결 안내','tertiary')}</div>`;
 }
 function account(){
- const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송돼요. 도란이 학습 기록에는 음성이나 대화 원문을 저장하지 않아요. 보호자만 직접 체험해 주세요.</p>';
+ const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송돼요. 대화 기록에서 저장을 켜면 대화 글과 음성 인식문, 퀴즈가 계정에 남아요. 녹음 파일은 보관하지 않아요. 보호자만 직접 체험해 주세요.</p>';
  if(profile?.loggedIn)return '<div class="information"><p>친구와 '+profile.turns+'번 주고받았어요. 마지막 친구와 언어를 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','도란이 학습 기록 삭제','text-only')+'</div>';
  if(!profile?.auth)return '<div class="information"><p>Google 로그인 설정을 준비하고 있어요. 지금은 로그인 없이 대화할 수 있어요.</p>'+note+btn('close','확인','pill')+'</div>';
  return '<div class="information"><p>실시간 음성 대화는 보호자 로그인이 필요해요. Google 계정으로 로그인하면 마지막 친구와 언어, 대화 횟수를 다음에도 이어갈 수 있어요.</p>'+note+
@@ -193,7 +205,7 @@ async function showLogin(){
 }
 async function signIn(credential){
  if(panel!=='account')return;
- profile=await api('google',{credential});
+ profile=await api('google',{credential});notifyTabs();
  const resume=resumeAfterLogin,round=book.round;
  resumeAfterLogin=false;resetView();
  if(resume){
@@ -203,7 +215,7 @@ async function signIn(credential){
      openPanel('voice');
    }
  }
- else toast('보호자 계정이 연결됐어요.');
+ else toast(profile.historyEnabled?'계정에 대화가 저장돼요.':'설정의 대화 기록에서 계정 저장을 켤 수 있어요.');
 }
 async function loginError(){
  toast('로그인을 마치지 못했어요. 다시 시도해 주세요.');
@@ -216,11 +228,12 @@ function help(){
 }
 function voiceInfo(){
  return `<div class="information"><p>실시간 대화 중에는 음성과 현재 대화 맥락을 OpenAI에 보내고 AI 음성으로 답을 받아요. API 사용료가 발생합니다. 지금은 보호자만 직접 체험해 주세요. 아동 음성이나 개인 정보는 보내지 마세요.</p>
+ <p>${profile?.historyEnabled?'계정에 음성 인식문이 저장돼요.':'대화 기록에서 계정 저장을 켤 수 있어요.'} 음성 인식문은 실제 말과 다를 수 있어요.</p>
  <p>한 번에 최대 10분간 대화할 수 있어요. 마이크 버튼을 다시 누르면 연결을 끊어요.</p>
  <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
 }
 const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
- voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>도란이에 저장한 대화 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
+ voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>도란이에 저장한 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
  const [title,body]=sheets[panel];
  const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
@@ -301,11 +314,12 @@ function teach(result){
    phrase=(won?['찾았다!','You found it!','できたね！','找到了！']:['같이 읽자!','Let’s read together!','一緒に読もう！','一起读吧！'])[s.lang]+' '+card.labels[s.lang]+'. '+(next?next.text:card.examples[s.lang]);
  }else phrase=['좋아, 계속 얘기하자.','Okay, let’s keep talking!','うん、お話ししよう！','好，我们继续聊吧！'][s.lang];
  draw();
+ journal.add('assistant',phrase,'quiz');
  Mic.reply(phrase);
 }
 function practice(value,cmd){
  const result=book.interpret(value,s.lang,cmd?.action,line.text);
- if(result){teach(result);return true}
+ if(result){if(!Mic.listening)journal.add('user',value,'quiz');teach(result);return true}
  return false;
 }
 
@@ -402,6 +416,7 @@ async function voiceEvent(e){
     problem='';
     const cmd=DoraniVoice.command(word);
     if(cmd?.action==='stop'){await action('home');return}
+    journal.add('user',word,'voice');
     if(cmd?.action==='quiet'){stopVoice();return}
     if(practice(word,cmd))return;
     if(!book.round){
@@ -448,7 +463,9 @@ async function voiceEvent(e){
    draw();break;
   case 'response.done':
    thinking=false;
-   if(spokenLine&&['completed','incomplete'].includes(e.response?.status))progress(true);
+   if(spokenLine&&['completed','incomplete'].includes(e.response?.status)){
+    journal.add('assistant',spokenLine,'voice');progress(true);
+   }
    break;
   case 'output_audio_buffer.started':case 'output_audio_buffer.stopped':case 'output_audio_buffer.cleared':
     thinking=false;break;
@@ -476,6 +493,7 @@ function play(mode='line'){
 audio.addEventListener('ended',()=>{stopAudio();});
 
 function resetView(){
+ journal.reset();
  book=new Workbook();
  voiceAllowed=false;
  sending++;busy=false;problem='';heard='';
@@ -499,7 +517,9 @@ async function start(){
      await connect();return api('start');
    });
    if(panel)return;
-   setLine(data.line);s.home=false;s.hint=0;draw();
+   if(data.historyTag!==profile.historyTag){refreshAccount();return}
+   profile.historyEnabled=data.historyEnabled;
+   setLine(data.line);s.home=false;s.hint=0;journal.begin(data);draw();
    if(s.auto&&line.clip!==null)play();
  }catch{toast('친구에게 연결하지 못했어. 잠시 뒤 다시 눌러 줘.')}
  finally{lock=false}
@@ -521,6 +541,9 @@ async function send(value,setting=false){
   if(ticket!==sending)return;
 
   if(data.action==='stop'){resetView();return}
+  if(!setting)journal.add('user',value);
+  if(data.line.text!==line.text||['answer','fallback','repeat','safety','restart'].includes(data.action))
+   journal.add('assistant',data.line.text,'text',data.line.ko);
   setLine(data.line);
   profile.turns=data.turns;
   if(['restart','safety'].includes(data.action))book=new Workbook();
@@ -561,12 +584,22 @@ async function send(value,setting=false){
 
 async function action(name,value){
  switch(name){
-  case 'workbook':if(!busy&&book.offer){book.start();teach('start')}break;
-  case 'pick':if(!busy)teach(book.choose(+value));break;
-  case 'clue':if(!busy&&book.round){book.round.hint=true;teach('hint')}break;
-  case 'leaveQuiz':if(!busy){book.leave();teach('skip')}break;
+  case 'history':journal.toggle();break;
+  case 'archive':shut();if(!journal.open)journal.toggle();break;
+  case 'workbook':if(!busy&&book.offer){journal.add('user',book.kind(book.offer)==='picture'?'그림 찾기':'낱말 맞히기','quiz');book.start();teach('start')}break;
+  case 'pick':if(!busy&&book.round?.options[+value]){
+    journal.add('user',(+value+1)+'번 · '+book.round.options[+value].labels[s.lang],'quiz');
+    teach(book.choose(+value));
+   }break;
+  case 'clue':if(!busy&&book.round){journal.add('user','힌트','quiz');book.round.hint=true;teach('hint')}break;
+  case 'leaveQuiz':if(!busy){journal.add('user','다음에 할래','quiz');book.leave();teach('skip')}break;
   case 'start':return start();
-  case 'home':resetView();await api('end');break;
+  case 'home':{
+   if(lock)return;
+   lock=true;
+   try{stopVoice();await journal.flush();resetView();await api('end')}finally{lock=false}
+   break;
+  }
   case 'voice':
    if(Mic.active){stopVoice();problem='';paint()}
    else{stopAudio();await startVoice()}
@@ -582,7 +615,7 @@ async function action(name,value){
   case 'google':if(loginReady)await loginReady().catch(loginError);break;
   case 'logout':case 'erase':
    voiceAllowed=false;
-   await api(name);profile=null;resetView();ready=connect();await ready;toast(name==='erase'?'도란이 학습 기록을 지웠어요.':'로그아웃했어요.');break;
+   if(name==='logout')await journal.flush();await api(name);notifyTabs();profile=null;resetView();ready=connect();await ready;toast(name==='erase'?'도란이 학습 기록을 지웠어요.':'로그아웃했어요.');break;
   case 'close':shut();break;
   case 'buddy':
     if(busy||lock){toast('답이 오면 바꿀 수 있어요.');return}
@@ -635,13 +668,13 @@ document.addEventListener('click',e=>{
  action(...target.dataset.do.split(':')).catch(()=>toast('연결을 확인하고 다시 시도해 주세요.'));
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if(panel)shut();else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
+ if(e.key==='Escape'){if(panel)shut();else if(journal.open)journal.toggle();else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
  if(e.key!=='Tab'||!panel)return;
  const els=dialog.querySelectorAll('button:not([disabled]),iframe'),first=els[0],last=els[els.length-1];
  if(e.shiftKey&&[first,dialog].includes(document.activeElement)){e.preventDefault();last.focus()}
  else if(!e.shiftKey&&last===document.activeElement){e.preventDefault();first.focus()}
 });
-function rest(){stopVoice();stopAudio();voiceAllowed=false}
+function rest(){journal.flush();stopVoice();stopAudio();voiceAllowed=false}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rest()});
 window.addEventListener('pagehide',rest);
 restoreLook();draw();

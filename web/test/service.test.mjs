@@ -143,3 +143,62 @@ test('a quiz follow-up restores only known practice words in the next text turn'
  await send('turn',{text:'Something nice.',followUp:'untrusted example'},cookie);
  assert.ok(seen.every(m=>!m.content.includes('untrusted example')));
 });
+
+test('account notebooks require opt-in, isolate sessions, persist on restart and cascade on erasure',async t=>{
+ const path=mkdtempSync(join(tmpdir(),'dorani-history-'));
+ t.after(()=>rmSync(path,{force:true,recursive:true}));
+ const options={env:{...config,DB_FILE:join(path,'account.sqlite')},verify:async(_,token)=>token};
+ let send=await launch(t,options);
+ const login=async credential=>{
+  const guest=await send('session');
+  assert.equal((await send('history/list',{},guest.cookie)).status,403);
+  const {body,cookie}=await send('google',{credential},guest.cookie);
+  const tag=body.historyTag;
+  return {body,cookie,tag,history:(path,data={})=>send('history/'+path,{tag,...data},cookie)};
+ };
+ const a=await login('alice');
+ const id=(await send('start',{},a.cookie)).body.journal;
+ const rows=['어디 가고 싶어?','To the beach!','전화번호 1234567'].map((text,i)=>({
+  text,kind:['text','voice','quiz'][i],seq:i+1,role:i?'user':'assistant',time:Date.now(),lang:1,buddy:1
+ }));
+ assert.equal((await a.history('append',{id,rows})).status,403);
+ assert.equal((await a.history('preference',{enabled:true})).status,200);
+ assert.equal((await a.history('append',{id,rows:[...rows,{}]})).status,400);
+ assert.equal((await a.history('list')).body.items.length,0);
+ for(let i=0;i<2;i++)assert.equal((await a.history('append',{id,rows})).status,200);
+ assert.equal((await a.history('list')).body.items[0].count,3);
+ await send('end',{},a.cookie);
+ assert.equal((await a.history('append',{id,rows})).status,409);
+ const b=await login('bob');
+ assert.equal((await b.history('list',{tag:a.tag})).status,401);
+ assert.equal((await b.history('list')).body.items.length,0);
+ for(const op of ['read','remove'])assert.equal((await b.history(op,{id})).status,404);
+ await send('logout',{},a.cookie);
+ assert.equal((await a.history('read',{id})).status,401);
+ send=await launch(t,options);
+ const back=await login('alice');
+ assert.ok(back.body.historyEnabled);
+ const history=(await back.history('read',{id})).body;
+ assert.equal(history.rows[1].text,'To the beach!');
+ assert.equal(history.rows[2].text,'[민감한 내용 생략]');
+ assert.equal((await back.history('remove',{id})).status,200);
+ assert.equal((await back.history('read',{id})).status,404);
+ const next=(await send('start',{},back.cookie)).body.journal;
+ await back.history('append',{id:next,rows});
+ await back.history('preference',{enabled:false});
+ assert.equal((await back.history('append',{id:next,rows})).status,403);
+ assert.equal((await back.history('list')).body.items.length,1);
+ await send('erase',{},back.cookie);
+ const clean=await login('alice');
+ assert.equal((await clean.history('list')).body.items.length,0);
+ assert.equal(clean.body.historyEnabled,false);
+});
+
+test('educational exports label speakers and escape spreadsheet formulas',async()=>{
+ const {formatHistory}=await import('../public/history.js');
+ const record={started:1,rows:[{time:1,role:'assistant',kind:'voice',lang:0,buddy:0,text:'=1+1,"A"',ko:'예시'}]};
+ const args=[record,[['dino','디노']],[['ko','Korean','한국어']]];
+ const csv=formatHistory(...args,'csv');
+ assert.ok(csv.includes("'=1+1,")&&csv.includes('""A""'));
+ assert.match(formatHistory(...args,'txt'),/디노 · 한국어 · 음성/);
+});

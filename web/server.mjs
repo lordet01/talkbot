@@ -4,7 +4,7 @@ import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extname } from 'node:path';
-import { loginConfig, accounts, verifyGoogle } from './auth.mjs';
+import { loginConfig, accounts, verifyGoogle, digest } from './auth.mjs';
 import { begin, view, turn, generate } from './lesson.mjs';
 
 const dist=new URL('../sites/talkbot-mini/dist/',import.meta.url);
@@ -27,7 +27,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(mic\.js|speech-gate\.js|safety\.js|worksheet\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -43,12 +43,12 @@ function serve(req,res,path){
  }
  res.writeHead(200,{'Accept-Ranges':'bytes','Content-Length':content.length});res.end(content);
 }
-async function body(req,offer){
+async function body(req,maxBytes){
  if((req.headers['content-type']||'').split(';')[0]!== 'application/json')throw failure(415,'TYPE');
  const chunks=[];let length=0;
  for await(const chunk of req){
    length+=chunk.length;
-   if(length>(offer?30000:10000))throw failure(413,'TOO_LARGE');
+   if(length>maxBytes)throw failure(413,'TOO_LARGE');
    chunks.push(chunk);
  }
  const b=Buffer.concat(chunks);
@@ -77,8 +77,10 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    if(!limits.has(key)||limits.get(key).until<now)limits.set(key,{until:now+60000,n:0});
    if(++limits.get(key).n>max)throw failure(429,'SLOW_DOWN');
  }
+ const historyTag=u=>digest('history:'+u.id);
  function profile(u){
    return {loggedIn:!!u.learner,turns:u.turns,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
+      historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
  }
  function forget(user,all){
@@ -104,7 +106,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   if(req.method!=='POST'||!path.startsWith('/api/'))throw failure(405,'METHOD');
   if(req.headers.origin!==origin||req.headers['x-dorani']!=='web')throw failure(403,'ORIGIN');
   limit('total',360);
-  const data=await body(req,path==='/api/realtime');
+  const data=await body(req,path==='/api/realtime'?30000:path==='/api/history/append'?120000:10000);
   let u=users.read(req);
   const send=x=>response(res,200,x);
   if(path==='/api/session'){
@@ -113,6 +115,11 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   }
   if(!u)throw failure(401,'SESSION');
   limit(u.id,75);
+  if(path.startsWith('/api/history/')){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   return send(users.history.handle(u.learner,conversations.get(u.id),path.slice('/api/history/'.length),data));
+  }
   if(path==='/api/google'){
    if(!auth)throw failure(503,'UNCONFIGURED');
    limit('login',35);
@@ -141,8 +148,9 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   if(path==='/api/start'){
    rtc.close(u);
    const state=begin(u);
-   conversations.set(u.id,{state,owner:u.learner,at:Date.now()});
-   return send({line:view(state),turns:u.turns});
+   const record=users.history.begin();
+   conversations.set(u.id,{state,owner:u.learner,at:Date.now(),...record});
+   return send({line:view(state),turns:u.turns,...record,historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   const chat=conversations.get(u.id);
   if(!chat||Date.now()-chat.at>900000)throw failure(409,'RESTART');
