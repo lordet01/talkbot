@@ -3,6 +3,7 @@ import {Mic} from './mic.js';
 import { Workbook } from './worksheet.js';
 import { safetyRisk } from './safety.js';
 import { arithmetic, mathLine } from './arithmetic.js';
+import { makeFace } from './face.js';
 let book=new Workbook();
 (() => {
 const byId = id => document.getElementById(id);
@@ -18,6 +19,7 @@ const buddies = [
 ];
 const s={lang:1,buddy:0,hint:0,caption:0,show:false,home:true,skin:'cream',size:'normal',art:'normal',auto:true,manual:false};
 const hero=byId('portrait'), talk=byId('talk'), audio=byId('audio'), dialog=byId('dialog'), overlay=byId('overlay');
+const face=makeFace(hero.querySelector('.hero'),audio);
 const icon=(name,cl='')=>`<svg class="ico ${cl}" aria-hidden="true"><use href="#${name}"></use></svg>`;
 const sticker=pic=>typeof pic==='number'?`<span aria-hidden="true" class="sticker pos${pic}"></span>`:`<span class="pretty-icon ${pic}" aria-hidden="true">${icon(pic==='yes'?'heart':'hand')}</span>`;
 const btn=(action,body,cl='',props='')=>`<button type="button" class="${cl}" data-do="${action}" ${props}>${body}</button>`;
@@ -38,6 +40,7 @@ function frameFace(){
 if(window.ResizeObserver)new ResizeObserver(frameFace).observe(talk);
 else window.addEventListener('resize',frameFace);
 function speakingState(){
+ face.speaking(Mic.speaking);
  const active=!!(playing||Mic.speaking);
  stage.classList.toggle('speaking-now',active);
 }
@@ -68,6 +71,7 @@ function drawBuddy(){
  if(hero.children.length===1)hero.prepend(document.createElement('div'));
  hero.firstElementChild.className='scenery sheet pos'+s.buddy;
  hero.lastElementChild.className='hero sheet pos'+s.buddy;
+ face.select(s.buddy);
  hero.setAttribute('aria-label',current()[2]+' '+current()[1]);
 }
 function friends(){
@@ -401,6 +405,7 @@ function stopVoice(){
  stopReading();
  const was=Mic.active,typing=document.activeElement===byId('words');
  Mic.stop();thinking=false;
+ face.disconnect();
  if(was&&line&&!s.home){
    draw();
    if(typing&&!document.hidden)byId('words').focus({preventScroll:true});
@@ -411,6 +416,7 @@ let reading=null;
 function stopReading(){
  if(!reading)return;
  clearTimeout(reading.timer);reading=null;
+ face.stopDevice();
  window.speechSynthesis.cancel();
  Mic.muteForReading(false);
  playing='';updatePlayer();paint();
@@ -432,12 +438,17 @@ function readMath(){
  };
  utterance.onend=()=>finish(false);
  utterance.onerror=()=>finish(true);
+ const follow=e=>{
+  if(reading?.utterance===utterance)face.boundary(utterance.text,e.charIndex||0);
+ };
+ utterance.onstart=utterance.onresume=utterance.onboundary=follow;
+ utterance.onpause=()=>{if(reading?.utterance===utterance)face.stopDevice()};
  reading={utterance,timer:setTimeout(()=>finish(true),16000)};
  Mic.muteForReading(true);
  playing='math';updatePlayer();paint();
  try{synth.speak(utterance)}catch{finish(true)}
 }
-function stopAudio(){stopReading();playSeq++;audio.pause();playing='';updatePlayer();paint()}
+function stopAudio(){stopReading();playSeq++;audio.pause();face.clip(null);playing='';updatePlayer();paint()}
 let thinking=false,spokenLine='',switching=false,beforeSpeech=null;
 async function progress(completed=false,math=null){
  const id=Mic.id;
@@ -451,6 +462,7 @@ async function progress(completed=false,math=null){
 async function voiceEvent(e){
  if(e.type.startsWith('response.')&&(book.round||e.worksheet))return;
  switch(e.type){
+  case 'remote-audio':face.attach(e.stream,e.receiver);return;
   case 'closed':
    stopVoice();if(line&&!s.home)draw();
    if(e.reason==='SESSION'||e.reason==='RESTART'){resetView();profile=null;ready=connect().catch(()=>{});toast('다시 시작해 주세요.');return}
@@ -555,6 +567,7 @@ async function startVoice(){
  if(!profile.voice){problem='음성 서비스 연결을 확인해 주세요.';paint();return}
  if(!voiceAllowed){openPanel('voice');return}
  stopAudio();problem='마이크 연결 중…';spokenLine='';
+ face.warm();
  const promise=Mic.start(api,voiceEvent,s.manual);paint();await promise;
 }
 function play(mode='line'){
@@ -564,6 +577,7 @@ function play(mode='line'){
  stopVoice();stopAudio();const seq=playSeq;
  audio.src='/media/'+current()[0]+'-'+line.clip+'.m4a';
  audio.playbackRate=mode==='slow'?.8:1;
+ face.clip(current()[0]+'-'+line.clip);
  playing=mode;updatePlayer();paint();
  audio.play().catch(()=>{if(seq===playSeq){stopAudio();toast('목소리를 들으려면 다시 듣기를 눌러 줘.')}});
 }

@@ -28,7 +28,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(articulation\.js|poses\.js|face\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');

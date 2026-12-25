@@ -181,6 +181,7 @@ export const Mic=(()=>{
     if(c!==current)return;
     audio.srcObject=e.streams[0]||new MediaStream([e.track]);
     audio.play().catch(()=>fail(c,'PLAYBACK'));
+    if(e.track.kind==='audio')notify({type:'remote-audio',stream:audio.srcObject,receiver:e.receiver});
    };
    pc.onconnectionstatechange=()=>{
     if(['failed','disconnected','closed'].includes(pc.connectionState))fail(c,'CONNECTION');
