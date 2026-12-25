@@ -1,0 +1,451 @@
+'use strict';
+(() => {
+const byId = id => document.getElementById(id);
+const languages = [
+ ['ko','한국어','한국어'], ['en','English','영어'], ['ja','日本語','일본어'], ['zh','中文','중국어']
+];
+const buddies = [
+ ['dino','디노','아기 공룡','안녕, 난 디노야!','나랑 소풍 갈래?', ['난 소풍이 좋아!','I love picnics!','ピクニック、大好き！','我喜欢野餐！']],
+ ['robo','토비','라디오 로봇','삐빅, 토비 출동!','소풍 준비를 도와줄래?', ['소풍 준비 완료!','Picnic ready!','準備できたよ！','野餐准备好了！']],
+ ['otter','모모','장난꾸러기 수달','반가워, 난 모모야!','우리 간식 먹으러 갈까?', ['냠냠!','Yum, yum!','もぐもぐ！','真香啊！']],
+ ['pup','바우','바다 구조견','멍멍! 바우 왔어!','우리 소풍 팀에 들어올래?', ['간식 팀, 준비 끝!','Snack team, ready!','おやつ隊、準備完了！','点心小队，准备好了！']],
+ ['fairy','루루','별빛 요정','안녕, 난 루루야!','같이 꽃길을 걸을까?', ['둘이서 소풍 왔네!','A picnic for two!','ふたりでピクニック！','我们俩来野餐啦！']]
+];
+const s={lang:1,buddy:0,hint:0,caption:0,show:false,home:true,skin:'cream',size:'normal',art:'normal',auto:true};
+const hero=byId('portrait'), talk=byId('talk'), audio=byId('audio'), dialog=byId('dialog'), overlay=byId('overlay');
+const icon=(name,cl='')=>`<svg class="ico ${cl}" aria-hidden="true"><use href="#${name}"></use></svg>`;
+const sticker=pic=>typeof pic==='number'?`<span aria-hidden="true" class="sticker pos${pic}"></span>`:`<span class="pretty-icon ${pic}" aria-hidden="true">${icon(pic==='yes'?'heart':'hand')}</span>`;
+const btn=(action,body,cl='',props='')=>`<button type="button" class="${cl}" data-do="${action}" ${props}>${body}</button>`;
+const captionLabel=(t)=>`aria-label="${t}" title="${t}"`;
+const badge=`<span class="place">${sticker(2)}소풍 가는 날</span>`;
+const current=()=>buddies[s.buddy];
+let toastTimer;
+function toast(text){
+ const el=byId('toast'); clearTimeout(toastTimer);el.textContent=text;el.hidden=false;
+ toastTimer=setTimeout(()=>el.hidden=true,2600);
+}
+let playSeq=0,playing='';
+function updatePlayer(){
+ byId('speaking').hidden=!playing;
+ document.querySelectorAll('[data-play]').forEach(el=>{
+  const active=el.dataset.play===playing;
+  el.innerHTML=active?icon('stop')+'멈추기':icon(el.dataset.play==='slow'?'turtle':'volume')+el.dataset.label;
+  el.setAttribute('aria-pressed',String(active));
+ });
+}
+
+function playButton(which,label,style){
+ return btn('play:'+which,icon(which==='slow'?'turtle':'volume')+label,style,`data-play="${which}" data-label="${label}"`);
+}
+function accent(text,key){
+ if(!key||!text.includes(key))return text;
+ const stroke='<svg viewBox="0 0 120 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 13 Q44 1 114 9" fill="none" stroke="#ffcf70" stroke-width="8" stroke-linecap="round"/></svg>';
+ return text.replace(key,'<mark>'+key+stroke+'</mark>');
+}
+function drawHeader(){
+ byId('app').classList.toggle('welcome',s.home);
+ byId('tools').innerHTML=btn('settings',icon('settings'),'round settings-button',captionLabel('설정'))+
+    (s.home?'':btn('home',icon('stop')+'그만','finish'));
+}
+function drawBuddy(){
+ hero.firstElementChild.className='hero sheet pos'+s.buddy;
+ hero.setAttribute('aria-label',current()[2]+' '+current()[1]);
+}
+function friends(){
+ return '<div class="friends">'+buddies.map((b,i)=>radio('buddy:'+i,`<span class="friend-picture"><span class="sheet pos${i}"></span>${s.buddy===i?'<span class="tick">'+icon('tick')+'</span>':''}</span><span>${b[1]}</span>`,s.buddy===i,'friend',captionLabel(b[2]+' '+b[1]))).join('')+'</div>';
+}
+const invite='같이 놀자!';
+function invitation(){
+ return icon('twinkle','spark left-spark')+icon('happy-mic','happy-mic')+'<span>'+invite+'</span>'+icon('twinkle','spark right-spark');
+}
+function voiceButton(){
+ return `<div class="voice-wrap"><div class="call-row">${btn('voice','','main-btn voice-button','aria-describedby="voice-status"')}</div><p id="voice-status" role="status"></p></div>`;
+}
+function home(){
+ const b=current();
+ const title=b[3].replace(b[1],accent(b[1],b[1]));
+ return `<div class="home-view">
+  <h1 class="title">${title}</h1><p class="subheading">${b[4]}</p>
+  <div class="call-row">${btn('start',invitation(),'main-btn start-button invite', 'aria-label="같이 놀자! 이야기 시작"')}</div>
+ </div>`;
+}
+let panel='',returnTo=null;
+function radio(action,label,selected,cl='',props=''){
+ return btn(action,label,cl,'aria-pressed="'+selected+'" '+props);
+}
+function choices(field,items){
+ return '<div class="segments">'+items.map(([id,label])=>radio(field+':'+id,label,s[field]===id)).join('')+'</div>';
+}
+function applyLook(){
+ for(const key of ['skin','size','art'])document.documentElement.dataset[key]=s[key];
+}
+function settings(){
+ const colors=[['cream','크림','#fff4d9'],['mint','민트','#d5f5df'],['sky','하늘','#d7eefe'],['lilac','라일락','#e9dffd']];
+ const wide=document.fullscreenEnabled?btn('fullscreen',icon('expand')+(document.fullscreenElement?'전체 화면 종료':'전체 화면'),'tertiary'):'';
+ return `<div class="settings-view">
+  ${accountBlock()}
+  <div><h3>이야기 친구</h3>${friends()}</div>
+  <div><h3>배경색</h3><div class="colors">`+colors.map(([id,name,hex])=>radio('skin:'+id,`<span style="background:${hex}">${s.skin===id?icon('tick'):''}</span>${name}`,s.skin===id)).join('')+`</div></div>
+  <div><h3>대화 글씨</h3>${choices('size',[['normal','기본'],['large','크게']])}</div>
+  <div><h3>친구 그림</h3>${choices('art',[['small','작게'],['normal','기본'],['large','크게']])}</div>
+  ${btn('auto',`대사 자동 재생 <span class="switch"></span>`,'auto',`role="switch" aria-checked="${s.auto}"`)}
+  <div class="screen-buttons">${btn('tablet','<span class="pad-icon" aria-hidden="true"></span>'+(tablet?'브라우저 크기로 보기':'iPad mini 가로로 보기'),'tertiary')}${wide}</div>
+  <div class="settings-foot">${btn('help',icon('bubble')+'말로 바꾸기','tertiary')}${btn('restore','초기화','text-only')}${btn('close','완료','pill')}</div>
+ </div>`;
+}
+let tablet=false;
+function placeTablet(){
+ if(!tablet)return;
+ const fit=Math.min((innerWidth-18)/1024,(innerHeight-74)/768,1.42);
+ document.documentElement.style.setProperty('--scale',Math.max(.1,fit));
+}
+function toggleTablet(){
+ shut();tablet=!tablet;
+ byId('responsive').media=tablet?'not all':'all';
+ byId('tablet-bar').hidden=!tablet;
+ document.documentElement.classList.toggle('tablet',tablet);
+ placeTablet();window.scrollTo(0,0);
+}
+window.addEventListener('resize',placeTablet);
+function editLook(key,value){
+ if(key==='restore')Object.assign(s,{skin:'cream',size:'normal',art:'normal',auto:true});
+ else if(key==='auto')s.auto=!s.auto;
+ else s[key]=value;
+ applyLook();saveLook();renderPanel();
+}
+document.addEventListener('fullscreenchange',()=>{if(panel==='settings')renderPanel()});
+
+let profile=null,line=null,heard='',problem='',busy=false,lock=false,sending=0,ready=null;
+let voiceAllowed=false,loginReady=null,listenTimer;
+const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function saveLook(){try{localStorage.setItem('dorani-appearance',JSON.stringify([s.skin,s.size,s.art,s.auto]))}catch{}}
+function restoreLook(){
+ try{
+  const [skin,size,art,auto]=JSON.parse(localStorage.getItem('dorani-appearance'));
+  if(['cream','mint','sky','lilac'].includes(skin)&&['normal','large'].includes(size)&&['small','normal','large'].includes(art)&&typeof auto==='boolean')Object.assign(s,{skin,size,art,auto});
+ }catch{}
+ applyLook();
+}
+async function api(path,data={}){
+ const binary=data instanceof Int16Array;
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),binary?31000:21000);
+ try{
+   const r=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':binary?'application/octet-stream':'application/json','X-Dorani':'web'},signal:controller.signal,
+       body:binary?data:JSON.stringify(data)});
+   const result=await r.json();
+   if(!r.ok)throw Error(result.error);
+   return result;
+ }finally{clearTimeout(timer)}
+}
+async function connect(){
+ profile=await api('session');
+ s.buddy=profile.buddy;s.lang=profile.lang;
+ if(s.home)draw();
+ if(panel==='settings')renderPanel();
+}
+function accountBlock(){
+ if(!profile)return '<div class="account">연결 확인 중…</div>';
+ const label=profile.loggedIn?'Google 계정 연결됨':profile.auth?'보호자 계정':'Google 로그인 준비 중';
+ return `<div class="account"><div><b>${label}</b><small>${profile.loggedIn?'지금까지 '+profile.turns+'번 대답했어요.':profile.auth?'대화 횟수와 친구, 언어가 저장돼요.':'지금은 로그인 없이 체험할 수 있어요.'}</small></div>
+ ${profile.loggedIn?btn('account','계정 관리','tertiary'):profile.auth?btn('account','Google 로그인','tertiary'):btn('account','연결 안내','tertiary')}</div>`;
+}
+function account(){
+ const note='<p>음성과 대화 내용은 도란이 서버에서 처리해요. 원본을 학습 기록으로 저장하지 않아요. 대화 맥락은 그만을 누르거나 15분 동안 쉬면 지워져요.</p>';
+ if(profile?.loggedIn)return '<div class="information"><p>친구와 '+profile.turns+'번 주고받았어요. 마지막 친구와 언어를 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','도란이 학습 기록 삭제','text-only')+'</div>';
+ if(!profile?.auth)return '<div class="information"><p>Google 로그인 설정을 준비하고 있어요. 지금은 로그인 없이 대화할 수 있어요.</p>'+note+btn('close','확인','pill')+'</div>';
+ return '<div class="information"><p>보호자 Google 계정으로 로그인하면 마지막 친구와 언어, 대화 횟수를 다음에도 이어갈 수 있어요.</p>'+note+
+ '<div id="login" role="status">Google 로그인 연결 중…</div></div>';
+}
+async function showLogin(){
+ const target=byId('login');
+ if(!target||!profile.auth)return;
+ try{
+  if(profile.auth.type==='firebase'){
+   const base='https://www.gstatic.com/firebasejs/13.5.1/';
+   const [app,auth]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js')]);
+   const fb=app.getApps().length?app.getApp():app.initializeApp(profile.auth.firebase);
+   const client=auth.getAuth(fb);
+   await auth.setPersistence(client,auth.inMemoryPersistence);
+   if(!target.isConnected)return;
+   loginReady=async()=>{
+     const provider=new auth.GoogleAuthProvider();
+     provider.setCustomParameters({prompt:'select_account'});
+     const cred=await auth.signInWithPopup(client,provider);
+     try{await signIn(await cred.user.getIdToken())}finally{await auth.signOut(client)}
+   };
+   target.innerHTML=btn('google','Google 계정으로 로그인','google');
+  }else{
+   if(!window.google?.accounts?.id)await new Promise((resolve,reject)=>{
+    const js=document.createElement('script');js.src='https://accounts.google.com/gsi/client';js.onload=resolve;js.onerror=reject;document.head.append(js);
+   });
+   if(!target.isConnected)return;
+   target.textContent='';
+   google.accounts.id.initialize({client_id:profile.auth.clientId,nonce:profile.nonce,auto_select:false,callback:r=>signIn(r.credential).catch(loginError)});
+   google.accounts.id.renderButton(target,{type:'standard',theme:'outline',size:'large',locale:'ko'});
+  }
+ }catch{if(target.isConnected)target.textContent='로그인 창을 열 수 없어요. 브라우저에서 다시 시도해 주세요.'}
+}
+async function signIn(credential){
+ if(panel!=='account')return;
+ profile=await api('google',{credential});
+ resetView();toast('보호자 계정이 연결됐어요.');
+}
+async function loginError(){
+ toast('로그인을 마치지 못했어요. 다시 시도해 주세요.');
+ try{profile=await api('session');if(panel==='account')renderPanel()}catch{}
+}
+function help(){
+ return `<div class="information"><p>마이크를 켜고 친구에게 말을 걸어 봐. 글로 답해도 돼.</p>
+ <ul><li>“루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“오늘은 기차 얘기하자.”</li></ul>
+ <p>영어 소풍 대사는 친구 목소리로 들려줘요. 자유 대화와 다른 언어는 글로 답해요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
+}
+function voiceInfo(){
+ return `<div class="information"><p>한 문장씩 음성을 도란이 서버에 보내 글로 바꿔요. 소리는 저장하지 않아요. 지금은 테스트 단계라 보호자가 직접 말해 주세요.</p>
+ <p>마이크 버튼을 다시 누르면 듣기를 멈춰요. 이름이나 주소 같은 개인 정보는 말하지 마세요.</p>
+ <div class="permissions">${btn('allow',icon('happy-mic')+'마이크로 이야기하기','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
+}
+const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
+ voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>도란이에 저장한 대화 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
+function renderPanel(){
+ const [title,body]=sheets[panel];
+ const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
+ dialog.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${title}</h2>${btn('close',icon('close'),'round',captionLabel('닫기'))}</div>`+body();
+ if(focus)dialog.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true});
+ if(panel==='account')showLogin();
+}
+function openPanel(which){
+ stopVoice();stopAudio();
+ if(!panel)returnTo=document.activeElement;
+ panel=which;overlay.hidden=false;overlay.dataset.panel=which;
+ byId('app').setAttribute('inert','');byId('tablet-bar').setAttribute('inert','');
+ renderPanel();dialog.scrollTop=0;dialog.focus({preventScroll:true});
+}
+function shut(){
+ if(!panel)return;
+ byId('app').removeAttribute('inert');byId('tablet-bar').removeAttribute('inert');
+ panel='';overlay.hidden=true;dialog.innerHTML='';
+ if(returnTo?.isConnected)returnTo.focus({preventScroll:true});
+ returnTo=null;
+}
+
+
+const artKeys={berries:0,apple:1,tree:3,flowers:4,yes:'yes',no:'no'};
+function playingControls(){
+ return line.clip===null?'':`<div class="line-buttons">${playButton('line','다시 듣기','pill')}${playButton('slow','천천히','slow')}</div>`;
+}
+function conversation(){
+ const repeat=line.phase==='repeat',picnic=line.phase==='picnic';
+ const top=picnic?badge:`<span class="place">${icon('bubble')}${repeat?'이렇게 말해 봐':'우리 이야기'}</span>`;
+ const controls=btn('captions',icon('bubble')+(['전체 자막','뜻 숨김','소리만'][s.caption])+icon('chev','chev'),'captions');
+ const translated=!!line.ko&&s.lang!==0&&(s.caption===0||s.hint||repeat);
+ const masked=s.caption===2&&line.clip!==null&&!s.hint&&!repeat;
+ const cooked=esc(line.text);
+ const key=['like?','sit?','bite?'].find(x=>cooked.endsWith(x));
+ const heading=masked?btn('play:line',icon('volume')+'귀 기울여 들어 봐.','listening'):
+   `<h1 class="phrase ${line.text.length>55?'longer':''}" lang="${languages[s.lang][0]}">${accent(cooked,key)}</h1>`;
+ const hints=s.hint?`<div class="suggestions">${line.examples.map((x,i)=>btn('example:'+i,
+   (x.key&&x.key in artKeys?sticker(artKeys[x.key]):'')+'<span>'+esc(x.answer)+(s.lang?'<small>'+esc(x.ko)+'</small>':'')+'</span>','suggest')).join('')}</div>`:'';
+ const assist=repeat?btn('continue','계속'+icon('chev'),'hint'):line.examples.length?btn('hint',icon(s.hint?'close':'bulb')+(s.hint?'접기':'힌트'),'hint'):'';
+ return `<div class="talk-view live${s.hint?' assisted':''}">
+  <div class="scene-top">${top}${controls}</div>
+  <div class="prompt">
+   ${heard?'<p class="heard"><b>나</b> '+esc(heard)+'</p>':''}
+   ${heading}
+   ${translated?'<p class="meaning">'+esc(line.ko)+'</p>':''}
+   ${playingControls()}
+  </div>
+  <div class="answers">
+   <div class="question-top"><span class="chat-by">${current()[1]} · ${languages[s.lang][2]}</span>${assist}</div>
+   ${hints}
+   <form id="write" autocomplete="off"><input type="text" id="words" aria-label="글로 대답하기" maxlength="200" placeholder="여기에 말하고 싶은 걸 써 봐." autocapitalize="sentences" enterkeyhint="send"><button type="submit" aria-label="보내기" class="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 7-7 7 7m-7-7v16" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>
+   ${voiceButton()}
+  </div>
+ </div>`;
+}
+function draw(){
+ drawHeader();drawBuddy();
+ const oldWords=byId('words')?.value;
+ talk.innerHTML=s.home?home():conversation();
+ if(!s.home&&oldWords)byId('words').value=oldWords;
+ byId('announcement').textContent=s.home?current()[3]:line.text;
+ paint();updatePlayer();
+}
+function paint(){
+ const button=talk.querySelector('.voice-button');
+ if(!button)return;
+ const on=Mic.active;
+ const label=busy?current()[1]+' 생각 중…':playing?current()[1]+' 차례야!':Mic.listening?'듣고 있어!':on?'귀 쫑긋…':invite;
+ button.classList.toggle('invite',!on&&!busy&&!playing);
+ button.innerHTML=!on&&!busy&&!playing?invitation():(playing?icon('volume'):icon('happy-mic','happy-mic'))+'<span>'+label+'</span>';
+ button.setAttribute('aria-pressed',String(on));
+ button.setAttribute('aria-label',label+(on?' 마이크 끄기':' 마이크 켜기'));
+ button.disabled=busy&&!on;
+ byId('voice-status').textContent=problem||(busy?'네 말을 듣고 답을 준비하고 있어.':playing?'내 얘기가 끝나면 네 차례야!':on?'말을 마치면 내가 대답할게. 멈출 땐 한 번 더 눌러 줘.':'톡 누르면 목소리로 이야기할 수 있어!');
+ document.querySelectorAll('#write button, .suggest, [data-do="continue"]').forEach(el=>el.disabled=busy);
+}
+function stopVoice(){clearTimeout(listenTimer);Mic.stop();paint()}
+function stopAudio(){playSeq++;audio.pause();playing='';updatePlayer();paint()}
+function resumeVoice(){
+ clearTimeout(listenTimer);
+ if(!Mic.active||busy||playing||panel||s.home||document.hidden||document.activeElement===byId('words'))return;
+ listenTimer=setTimeout(()=>{
+   if(!Mic.active||busy||playing||panel||s.home||document.hidden||document.activeElement===byId('words'))return;
+   Mic.listen(pcm=>send(pcm),()=>{problem='잠깐 쉬자. 다시 말할 땐 버튼을 눌러 줘.';paint()});
+   paint();
+ },180);
+}
+async function startVoice(){
+ if(busy||s.home)return;
+ if(!voiceAllowed){openPanel('voice');return}
+ problem='마이크를 준비하고 있어.';paint();
+ try{
+  const ok=await Mic.start();
+  if(!ok)return;
+  problem='';resumeVoice();paint();
+ }catch{problem='마이크를 쓸 수 없어요. 글이나 힌트로도 답할 수 있어요.';paint()}
+}
+function play(mode='line'){
+ if(!line||line.clip===null)return;
+ if(playing===mode){stopAudio();resumeVoice();return}
+ clearTimeout(listenTimer);Mic.pause();stopAudio();const seq=playSeq;
+ audio.src='/media/'+current()[0]+'-'+line.clip+'.m4a';
+ audio.playbackRate=mode==='slow'?.8:1;
+ playing=mode;updatePlayer();paint();
+ audio.play().catch(()=>{if(seq===playSeq){stopAudio();resumeVoice();toast('목소리를 들으려면 다시 듣기를 눌러 줘.')}});
+}
+audio.addEventListener('ended',()=>{stopAudio();resumeVoice()});
+window.addEventListener('mic-off',()=>{problem='마이크 연결이 끊겼어요.';paint()});
+function resetView(){
+ sending++;busy=false;problem='';heard='';
+ shut();stopVoice();stopAudio();line=null;
+ Object.assign(s,{buddy:profile?.buddy??0,lang:profile?.lang??1,home:true,hint:0,caption:0});
+ draw();
+}
+function setLine(next){
+ line=next;
+ if(s.lang!==line.lang||line.clip===null&&s.caption===2)s.caption=0;
+ s.lang=profile.lang=line.lang;s.buddy=profile.buddy=line.buddy;
+}
+async function start(){
+ if(lock||!s.home)return;
+ lock=true;
+ try{
+   await ready;
+   if(!profile)await connect();
+   const data=await api('start');
+   if(panel)return;
+   setLine(data.line);s.home=false;s.hint=0;draw();
+   if(s.auto&&line.clip!==null)play();
+ }catch{toast('친구에게 연결하지 못했어. 잠시 뒤 다시 눌러 줘.')}
+ finally{lock=false}
+}
+async function send(value,setting=false){
+ if(busy||s.home||(!setting&&panel))return;
+ const voice=value instanceof Int16Array;
+ const words=byId('words');
+ if(!voice&&!value.trim())return;
+ const fromForm=!voice&&words.value.trim()===value;
+ const ticket=++sending;
+ if(fromForm){words.value='';words.blur()}
+ clearTimeout(listenTimer);Mic.pause();stopAudio();
+ busy=true;problem='';paint();
+ let replay=false;
+ try{
+  const data=await api(voice?'voice':'turn',voice?value:{text:value});
+  if(ticket!==sending)return;
+  if(data.action==='silence'){problem='한 번 더 말해 줄래?';return}
+  if(data.action==='stop'){resetView();return}
+  setLine(data.line);
+  profile.turns=data.turns;
+  s.hint=0;
+  switch(data.action){
+   case 'hint':case 'example':s.hint=1;break;
+   case 'hide':break;
+   case 'quiet':stopVoice();break;
+   case 'show':s.caption=0;break;
+   case 'sound':s.caption=line.clip===null?1:2;replay=true;break;
+   case 'keys':s.caption=1;break;
+   case 'slow':case 'play':replay=true;break;
+   case 'restart':case 'next':case 'undo':heard='';replay=s.auto;break;
+   case 'switch':replay=s.auto;heard='';if(!setting)toast(current()[1]+' · '+languages[s.lang][2]);break;
+   default:
+    heard=data.heard;replay=s.auto;
+    if(data.action==='fallback')problem='답이 조금 늦어져서 다른 질문을 가져왔어.';
+    if(data.action==='safety')stopVoice();
+  }
+  draw();
+  if(panel==='settings')renderPanel();
+  if(replay&&line.clip!==null&&!panel&&!document.hidden)play(data.action==='slow'?'slow':'line');
+ }catch(e){
+  if(ticket!==sending)return;
+  if(e.message==='RESTART'||e.message==='SESSION'){
+    resetView();ready=connect().catch(()=>{profile=null});
+    toast('조금 쉬었네. 같이 놀자를 눌러 다시 만나자!');return;
+  }
+  if(fromForm&&!words.value)words.value=value;
+  stopVoice();problem=e.message==='NO_VOICE'?'지금은 글이나 힌트로 대답해 줘.':'연결이 잠시 끊겼어. 한 번 더 해 볼까?';
+ }finally{
+  if(ticket===sending){busy=false;paint();resumeVoice()}
+ }
+}
+
+
+async function action(name,value){
+ switch(name){
+  case 'start':return start();
+  case 'home':resetView();await api('end');break;
+  case 'voice':
+   if(Mic.active){stopVoice();problem='';paint()}
+   else{stopAudio();await startVoice()}
+   break;
+  case 'allow':voiceAllowed=true;shut();await startVoice();break;
+  case 'typing':shut();byId('words').focus();break;
+  case 'play':play(value);break;
+  case 'example':await send(line.examples[Number(value)].answer);break;
+  case 'hint':s.hint=s.hint?0:1;draw();break;
+  case 'continue':await send('계속');break;
+  case 'captions':s.caption=(s.caption+1)%(line.clip===null?2:3);s.hint=0;draw();if(s.caption===2)play();break;
+  case 'settings':case 'help':case 'account':case 'eraseConfirm':openPanel(name);break;
+  case 'google':if(loginReady)await loginReady().catch(loginError);break;
+  case 'logout':case 'erase':
+   await api(name);profile=null;resetView();ready=connect();await ready;toast(name==='erase'?'도란이 학습 기록을 지웠어요.':'로그아웃했어요.');break;
+  case 'close':shut();break;
+  case 'buddy':
+    if(busy||lock){toast('답이 오면 바꿀 수 있어요.');return}
+    if(s.home){
+     const updated=await api('friend',{buddy:+value});
+     s.buddy=profile.buddy=updated.buddy;draw();renderPanel();
+    }else await send(buddies[+value][1]+' 불러 줘',true);
+    break;
+  case 'skin':case 'size':case 'art':case 'auto':case 'restore':editLook(name,value);break;
+  case 'tablet':toggleTablet();break;
+  case 'fullscreen':
+   await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen());
+   break;
+ }
+}
+document.addEventListener('focusin',e=>{if(e.target.id==='words'&&Mic.active)stopVoice()});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(e.target.id==='write'&&!busy)send(byId('words').value.trim());
+});
+document.addEventListener('click',e=>{
+ if(e.target===overlay){shut();return}
+ const target=e.target.closest('button[data-do]');
+ if(!target||target.disabled||(panel&&!dialog.contains(target)))return;
+ action(...target.dataset.do.split(':')).catch(()=>toast('연결을 확인하고 다시 시도해 주세요.'));
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(panel)shut();else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
+ if(e.key!=='Tab'||!panel)return;
+ const els=dialog.querySelectorAll('button:not([disabled]),iframe'),first=els[0],last=els[els.length-1];
+ if(e.shiftKey&&[first,dialog].includes(document.activeElement)){e.preventDefault();last.focus()}
+ else if(!e.shiftKey&&last===document.activeElement){e.preventDefault();first.focus()}
+});
+function rest(){stopVoice();stopAudio();voiceAllowed=false}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)rest()});
+window.addEventListener('pagehide',rest);
+restoreLook();draw();
+ready=connect().catch(()=>{profile=null;toast('연결이 느려요. 시작할 때 다시 연결할게요.')});
+})();

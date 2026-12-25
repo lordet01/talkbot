@@ -1,0 +1,188 @@
+import http from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { extname } from 'node:path';
+import { loginConfig, accounts, verifyGoogle } from './auth.mjs';
+import { begin, view, turn, generate } from './lesson.mjs';
+
+const dist=new URL('../sites/talkbot-mini/dist/',import.meta.url);
+const client=new URL('./public/',import.meta.url);
+const html=readFileSync(new URL('index.html',dist),'utf8')
+ .replace('도란이 · 소풍 가는 날','도란이 · 같이 이야기하자!')
+ .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" href="/icon.svg">'+
+   '<link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
+   '<meta name="apple-mobile-web-app-title" content="도란이"><link rel="preload" href="/media/Things.png" as="image"></head>')
+ .replace('<script src="speech.js"></script>','')
+ .replace('<script src="app.js"></script>','<script src="/mic.js"></script><script src="/live.js"></script>');
+const types={'.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2',
+ '.png':'image/png','.svg':'image/svg+xml','.m4a':'audio/mp4','.txt':'text/plain','.webmanifest':'application/manifest+json'};
+const failure=(status,message)=>Object.assign(Error(message),{status});
+function response(res,status,data){
+ res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});
+ res.end(JSON.stringify(data));
+}
+function serve(req,res,path){
+ if(path==='/'||path==='/index.html'){
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
+ }
+ const live=/^\/(mic\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
+ if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
+ const url=new URL(path.slice(1),live?client:dist);
+ if(!existsSync(url))throw failure(404,'NOT_FOUND');
+ const content=readFileSync(url);
+ res.setHeader('Content-Type',types[extname(path)]);
+ if(/^\/(media|fonts)\//.test(path))res.setHeader('Cache-Control','public, max-age=86400');
+ const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+ if(range){
+   const start=Number(range[1]),end=Math.min(range[2]?Number(range[2]):content.length-1,content.length-1);
+   if(start>end)throw failure(416,'RANGE');
+   res.writeHead(206,{'Accept-Ranges':'bytes','Content-Length':end-start+1,'Content-Range':'bytes '+start+'-'+end+'/'+content.length});
+   return res.end(content.subarray(start,end+1));
+ }
+ res.writeHead(200,{'Accept-Ranges':'bytes','Content-Length':content.length});res.end(content);
+}
+async function body(req,audio){
+ if((req.headers['content-type']||'').split(';')[0]!== (audio?'application/octet-stream':'application/json'))throw failure(415,'TYPE');
+ const chunks=[];let length=0;
+ for await(const chunk of req){
+   length+=chunk.length;
+   if(length>(audio?384000:10000))throw failure(413,'TOO_LARGE');
+   chunks.push(chunk);
+ }
+ const b=Buffer.concat(chunks);
+ if(audio){
+  if(length<6400||length%2)throw failure(400,'AUDIO_LENGTH');
+  return b;
+ }
+ try{
+   const data=JSON.parse(b.toString());
+   if(data&&typeof data==='object'&&!Array.isArray(data))return data;
+ }catch{}
+ throw failure(400,'JSON');
+}
+export function makeApp({env=process.env,model=generate,verify=verifyGoogle}={}){
+ const origin=env.PUBLIC_ORIGIN||'http://127.0.0.1:3400';
+ const isLocal=/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+ if(!isLocal&&(!origin.startsWith('https://')||new URL(origin).origin!==origin))throw Error('Invalid PUBLIC_ORIGIN');
+ const auth=loginConfig(env);
+ const users=accounts(env.DB_FILE||':memory:',!isLocal);
+ const conversations=new Map(),limits=new Map(),inFlight=new Set();
+ let activeLLM=0,activeAudio=0;
+ const cleanup=setInterval(()=>{
+   const now=Date.now();
+   for(const [k,v] of conversations)if(now-v.at>900000)conversations.delete(k);
+   for(const [k,v] of limits)if(v.until<now)limits.delete(k);
+ },60000).unref();
+ function limit(key,max){
+   const now=Date.now();
+   if(!limits.has(key)||limits.get(key).until<now)limits.set(key,{until:now+60000,n:0});
+   if(++limits.get(key).n>max)throw failure(429,'SLOW_DOWN');
+ }
+ function profile(u){
+   return {loggedIn:!!u.learner,turns:u.turns,lang:u.lang,buddy:u.buddy,voice:!!env.ASR_URL,auth,
+      nonce:!u.learner&&auth?users.challenge(u.id):null};
+ }
+ function forget(user,all){
+   for(const [id,chat] of conversations)if(id===user.id||(all&&chat.owner===user.learner))conversations.delete(id);
+ }
+ async function handle(req,res){
+  const path=req.url.split('?')[0];
+  const fbOrigin=auth?.firebase?'https://'+auth.firebase.authDomain:'';
+  const csp=["default-src 'self'","base-uri 'none'","object-src 'none'","frame-ancestors 'none'",
+   "script-src 'self' https://www.gstatic.com https://apis.google.com https://accounts.google.com",
+   "style-src 'self' 'unsafe-inline' https://accounts.google.com",
+   "frame-src https://accounts.google.com https://apis.google.com "+fbOrigin,
+   "connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://accounts.google.com "+fbOrigin,
+   "img-src 'self' data: https://*.gstatic.com","form-action 'self'"].join('; ');
+  for(const [k,v] of Object.entries({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+    'Content-Security-Policy':csp,'Permissions-Policy':'microphone=(self), camera=(), geolocation=()',
+    'Cross-Origin-Opener-Policy':'same-origin-allow-popups','Referrer-Policy':'strict-origin-when-cross-origin',
+    'X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow'}))res.setHeader(k,v);
+  if(path==='/healthz')return response(res,200,{ok:true});
+  if(req.headers.host!==new URL(origin).host)throw failure(421,'HOST');
+  if(req.method==='GET'||req.method==='HEAD')return serve(req,res,path);
+  if(req.method!=='POST'||!path.startsWith('/api/'))throw failure(405,'METHOD');
+  if(req.headers.origin!==origin||req.headers['x-dorani']!=='web')throw failure(403,'ORIGIN');
+  limit('total',360);
+  const isAudio=path==='/api/voice';
+  const data=await body(req,isAudio);
+  let u=users.read(req);
+  const send=x=>response(res,200,x);
+  if(path==='/api/session'){
+   if(!u){limit('new',65);u=users.create(res)}
+   return send(profile(u));
+  }
+  if(!u)throw failure(401,'SESSION');
+  limit(u.id,75);
+  if(path==='/api/google'){
+   if(!auth)throw failure(503,'UNCONFIGURED');
+   limit('login',35);
+   let uid;
+   try{uid=await verify(auth,data.credential,users.consume(u.id))}catch{throw failure(401,'GOOGLE')}
+   if(!uid)throw failure(401,'GOOGLE');
+   forget(u,false);users.revoke(res,u);
+   return send(profile(users.create(res,uid)));
+  }
+  if(path==='/api/logout'||path==='/api/erase'){
+   const erase=path==='/api/erase'&&!!u.learner;
+   users.revoke(res,u,erase);forget(u,erase);
+   return send({ok:true});
+  }
+  if(path==='/api/end'){conversations.delete(u.id);return send({ok:true})}
+  if(inFlight.has(u.id))throw failure(409,'BUSY');
+  if(path==='/api/friend'){
+    if(!Number.isInteger(data.buddy)||data.buddy<0||data.buddy>4)throw failure(400,'BUDDY');
+    users.save(u,{lang:u.lang,buddy:data.buddy},0);
+    return send({buddy:data.buddy});
+  }
+  if(path==='/api/start'){
+   const state=begin(u);
+   conversations.set(u.id,{state,owner:u.learner,at:Date.now()});
+   return send({line:view(state),turns:u.turns});
+  }
+  const chat=conversations.get(u.id);
+  if(!chat||Date.now()-chat.at>900000)throw failure(409,'RESTART');
+  if(path!=='/api/turn'&&!isAudio)throw failure(404,'NOT_FOUND');
+  inFlight.add(u.id);
+  try{
+    let text=data.text;
+    if(isAudio){
+      if(!env.ASR_URL)throw failure(503,'NO_VOICE');
+      if(activeAudio>=2)throw failure(429,'BUSY');
+      activeAudio++;
+      try{
+        const r=await fetch(env.ASR_URL,{method:'POST',body:data,signal:AbortSignal.timeout(10000),
+          headers:{'X-Lesson':chat.state.step<3?'picnic':'chat'}});
+        if(!r.ok)throw Error();
+        text=(await r.json()).text;
+      }catch{throw failure(503,'NO_VOICE')}finally{activeAudio--}
+      if(!text)return send({action:'silence'});
+    }
+    if(typeof text!=='string'||!text.trim()||text.length>200)throw failure(400,'TEXT');
+    if(conversations.get(u.id)!==chat)throw failure(409,'RESTART');
+    const state=structuredClone(chat.state);
+    const result=await turn(state,text,async (...args)=>{
+       if(activeLLM>=2)throw Error('busy');
+       activeLLM++;
+       try{return await model(...args)}finally{activeLLM--}
+    });
+    if(conversations.get(u.id)!==chat)throw failure(409,'RESTART');
+    if(result.action==='stop')conversations.delete(u.id);
+    else {chat.state=state;chat.at=Date.now()}
+    const count=result.count?1:0;
+    users.save(u,state,count);
+    return send({line:view(state),action:result.action,turns:u.turns+count,
+       heard:result.action==='safety'?'':text.trim()});
+  }finally{inFlight.delete(u.id)}
+ }
+ const server=http.createServer((req,res)=>handle(req,res).catch(e=>{
+   if(!res.headersSent)response(res,e.status||500,{error:e.status?e.message:'SERVER'});
+   else res.end();
+ }));
+ server.requestTimeout=18000;server.headersTimeout=10000;
+ server.on('close',()=>{clearInterval(cleanup);users.close()});
+ return server;
+}
+if(process.argv[1]&&fileURLToPath(import.meta.url)===fileURLToPath(pathToFileURL(process.argv[1]))){
+ makeApp().listen(Number(process.env.PORT||3400),process.env.BIND||'127.0.0.1',()=>console.log('Dorani ready'));
+}

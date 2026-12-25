@@ -1,0 +1,67 @@
+.account{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;justify-content:space-between;background:var(--foam);padding:12px 15px;border-radius:19px}
+.account>div{flex:1;min-width:130px}
+.account b{font-size:1.05rem;color:var(--dark)}
+.account small{display:block;color:#476359;line-height:1.45;margin-top:3px;font-weight:600;font-size:.9rem}
+.account button.tertiary{font-size:1rem;background:#fffefa;padding:8px 14px;border-radius:25px;min-height:44px}
+.information{display:grid;gap:14px;font-size:1.05rem;line-height:1.65}
+.information ul{margin:0;padding-left:22px;line-height:1.8}
+.information>.pill,.permissions .pill{justify-content:center;min-height:52px}
+.permissions{display:grid;gap:7px;margin-top:6px}
+.permissions .ico{stroke:none;width:1.8em;height:1.8em}
+.google{border-radius:999px;background:white;color:#1f1f1f;border:1px solid #747775;min-height:48px;font-weight:600;width:100%}
+.live{gap:clamp(10px,2vh,19px);min-height:min(71vh,685px)}
+.live .scene-top{min-height:46px}
+.live .phrase{line-height:1.18;font-size:calc(var(--head)*.94*var(--type));overflow-wrap:anywhere}
+.live .phrase.longer{font-size:calc(var(--head)*.77*var(--type));letter-spacing:-.025em;line-height:1.22}
+.live .meaning{overflow-wrap:anywhere;font-size:calc(clamp(17px,2.38vh,22px)*var(--type));margin-top:12px}
+.live .meaning:lang(zh),.live .meaning:lang(ja){word-break:normal}
+.live .heard{display:flex;gap:7px;align-items:baseline;font-size:clamp(1rem,2.4vh,1.24rem);font-weight:700;color:#495f58;line-height:1.45;margin-bottom:15px;overflow-wrap:anywhere;max-height:3em;overflow:auto}
+.heard b{color:var(--green);font-size:.96rem;white-space:nowrap;border-radius:16px;background:var(--foam);padding:2px 9px}
+.live .line-buttons{margin-top:14px}
+.live .line-buttons button{min-height:43px}
+.live .question-top{min-height:43px;margin-bottom:5px}
+.chat-by{font-weight:800;font-size:1.02rem;color:var(--sub);letter-spacing:-.027em}
+#write{display:flex;border:2px solid var(--edge);background:#fffefa;align-items:center;border-radius:40px;padding:5px 6px 5px 19px;gap:4px}
+#write:focus-within{border-color:var(--green)}
+#words{font:inherit;font-weight:650;letter-spacing:-.03em;padding:0;border:none;outline:none;min-width:0;width:100%;color:var(--ink);background:transparent;font-size:clamp(1rem,1.65vw,1.17rem)}
+#words::placeholder{color:#6b746e;font-weight:500}
+.send{background:var(--green);color:#fff;border-radius:50%;height:43px;width:43px;flex-shrink:0}
+.send svg{width:24px;height:24px}
+.live .voice-wrap .call-row{margin-top:15px}
+.live.talk-view .voice-button{height:clamp(63px,9.1vh,82px)}
+.live #voice-status{margin-top:9px;min-height:23px;font-size:clamp(.91rem,1.52vw,1.025rem)}
+.suggestions{display:flex;gap:10px;margin-bottom:12px}
+.suggest{padding:10px 9px;background:var(--foam);border:1px solid #02705c18;border-radius:18px;flex:1;color:var(--dark);min-height:67px;white-space:normal;overflow-wrap:anywhere}
+.suggest small{display:block;color:#435f58;margin-top:4px;font-weight:650}
+.suggest .sticker,.suggest .pretty-icon{flex-shrink:0;font-size:2.35rem}
+.live.assisted .phrase{font-size:calc(var(--head)*.8*var(--type))}
+@media(max-width:800px){
+ .live.talk-view{min-height:0;gap:8px}
+ .live .phrase{font-size:calc(clamp(1.55rem,6.7vw,2.6rem)*var(--type))}
+ .live .phrase.longer{font-size:calc(clamp(1.4rem,5.4vw,2.12rem)*var(--type))}
+ .live .heard,.live .meaning{margin:6px 0}
+ .live .line-buttons{margin-top:7px}
+ .live .scene-top,.live .question-top{min-height:38px}
+ .live .question-top{margin:0}
+ .live .voice-wrap .call-row{margin-top:11px}
+ .live.talk-view .voice-button{height:60px}
+ .live .suggestions{gap:6px;margin:3px 0 8px}
+ .suggest{padding:8px 6px;flex-direction:column;font-size:.95rem}
+ .suggest .sticker,.suggest .pretty-icon{font-size:2rem}
+ #write{padding:3px 4px 3px 15px}
+ .live .pill,.live .slow{min-height:40px}
+ .live #voice-status{font-size:.9rem}
+}
+@media(min-width:801px) and (max-height:780px){
+ .live{gap:9px;min-height:min(71vh,610px)}
+ .live .scene-top{min-height:40px}
+ .live .heard{margin-bottom:8px}
+ .live .meaning,.live .line-buttons{margin-top:10px}
+ .live.assisted .voice-button{height:60px}
+ .live.assisted .voice-wrap .call-row{margin-top:10px}
+ .live.assisted .suggestions{margin-bottom:6px}
+ .live .hint,.live .captions{min-height:40px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .live.talk-view{margin-bottom:18px}
+}

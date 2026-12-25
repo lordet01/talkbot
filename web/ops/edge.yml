@@ -1,0 +1,15 @@
+services:
+  tunnel:
+    image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    user: "1000:1000"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    cpus: 0.6
+    command: ["tunnel","--no-autoupdate","--protocol","http2","--url","http://app:3400"]
+    networks: [edge]
+networks:
+  edge:
+    name: dorani-edge

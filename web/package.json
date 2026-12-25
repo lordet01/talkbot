@@ -1,0 +1,8 @@
+{
+  "name":"dorani-web",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=22.15"},
+  "scripts":{"start":"node server.mjs","test":"node --test test/*.test.mjs"},
+  "dependencies":{"jose":"6.3.1"}
+}

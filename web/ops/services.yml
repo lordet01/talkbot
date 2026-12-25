@@ -1,0 +1,57 @@
+x-safe: &safe
+  restart: unless-stopped
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  logging:
+    driver: local
+    options:
+      max-size: "5m"
+      max-file: "2"
+services:
+  tutor:
+    <<: *safe
+    image: ghcr.io/ggml-org/llama.cpp@sha256:51eedc876589a6ac3f0d99b62aa37a538250801c3045e9fdf344cd3c3bdd63fe
+    cpus: 9
+    mem_limit: 6g
+    volumes: ["./model:/models:ro"]
+    networks: [private]
+    environment:
+      HOME: /tmp
+    command: ["--model","/models/Qwen3.5-4B-Q4_K_M.gguf","--alias","dorani","--host","0.0.0.0","--port","8080","--threads","8","--threads-batch","9","--ctx-size","8192","--parallel","2","--reasoning","off","--no-webui","--log-disable"]
+  listener:
+    <<: *safe
+    image: dorani-voice:v2
+    cpus: 4
+    mem_limit: 2500m
+    volumes: ["./model/whisper-base:/model:ro"]
+    networks: [private]
+  app:
+    <<: *safe
+    image: dorani-web:${RELEASE:?}
+    cpus: 1
+    mem_limit: 384m
+    networks: [edge,private]
+    env_file: ["./auth.env"]
+    environment:
+      PORT: "3400"
+      BIND: "0.0.0.0"
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?}
+      DB_FILE: /data/learners.sqlite
+      MODEL_URL: http://tutor:8080
+      ASR_URL: http://listener:8081
+    volumes: ["./data:/data"]
+    ports: ["127.0.0.1:13500:3400"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3400/healthz').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 25s
+      timeout: 5s
+      retries: 3
+networks:
+  edge:
+    external: true
+    name: dorani-edge
+  private:
+    internal: true
