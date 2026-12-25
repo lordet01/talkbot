@@ -32,10 +32,12 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
  let live=null,past=null,mode='now',list=[],more=false,confirm=false,version=0,loading=false;
  let pinned=true;
  const atEnd=node=>node.scrollHeight-node.clientHeight-node.scrollTop<45;
- window.addEventListener('resize',()=>{
+ function keepLatestVisible(){
   const box=panel.querySelector('.log-body');
   if(box&&mode==='now'&&pinned)box.scrollTop=box.scrollHeight;
- });
+ }
+ if(window.ResizeObserver)new ResizeObserver(keepLatestVisible).observe(panel);
+ else window.addEventListener('resize',keepLatestVisible);
  const active=()=>mode==='now'?live:past;
  function call(op,data={}){
   return api('history/'+op,{...data,tag:profile()?.historyTag});

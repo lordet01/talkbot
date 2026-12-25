@@ -9,61 +9,24 @@
 .permissions{display:grid;gap:7px;margin-top:6px}
 .permissions .ico{stroke:none;width:1.8em;height:1.8em}
 .google{border-radius:999px;background:white;color:#1f1f1f;border:1px solid #747775;min-height:48px;font-weight:600;width:100%}
-.live{gap:clamp(10px,2vh,19px);min-height:min(71vh,685px)}
-.live .scene-top{min-height:46px}
-.live .phrase{line-height:1.18;font-size:calc(var(--head)*.94*var(--type));overflow-wrap:anywhere}
-.live .phrase.longer{font-size:calc(var(--head)*.77*var(--type));letter-spacing:-.025em;line-height:1.22}
-.live .meaning{overflow-wrap:anywhere;font-size:calc(clamp(17px,2.38vh,22px)*var(--type));margin-top:12px}
+.live .phrase,.live .meaning{overflow-wrap:anywhere}
+.live .phrase.longer{letter-spacing:-.025em;line-height:1.22}
 .live .meaning:lang(zh),.live .meaning:lang(ja){word-break:normal}
-.live .heard{display:flex;gap:7px;align-items:baseline;font-size:clamp(1rem,2.4vh,1.24rem);font-weight:700;color:#495f58;line-height:1.45;margin-bottom:15px;overflow-wrap:anywhere;max-height:3em;overflow:auto}
+.live .heard{display:flex;gap:7px;align-items:baseline;font-size:clamp(1rem,2.4vh,1.24rem);font-weight:700;color:#495f58;line-height:1.45;overflow-wrap:anywhere;max-height:3em;overflow:auto}
 .heard b{color:var(--green);font-size:.96rem;white-space:nowrap;border-radius:16px;background:var(--foam);padding:2px 9px}
-.live .line-buttons{margin-top:14px}
-.live .line-buttons button{min-height:43px}
-.live .question-top{min-height:43px;margin-bottom:5px}
-.chat-by{font-weight:800;font-size:1.02rem;color:var(--sub);letter-spacing:-.027em}
 #write{display:flex;border:2px solid var(--edge);background:#fffefa;align-items:center;border-radius:40px;padding:5px 6px 5px 19px;gap:4px}
 #write:focus-within{border-color:var(--green)}
 #words{font:inherit;font-weight:650;letter-spacing:-.03em;padding:0;border:none;outline:none;min-width:0;width:100%;color:var(--ink);background:transparent;font-size:clamp(1rem,1.65vw,1.17rem)}
 #words::placeholder{color:#6b746e;font-weight:500}
 .send{background:var(--green);color:#fff;border-radius:50%;height:43px;width:43px;flex-shrink:0}
 .send svg{width:24px;height:24px}
-.live .voice-wrap .call-row{margin-top:15px}
-.live.talk-view .voice-button{height:clamp(63px,9.1vh,82px)}
-.live #voice-status{margin-top:9px;min-height:23px;font-size:clamp(.91rem,1.52vw,1.025rem)}
 .suggestions{display:flex;gap:10px;margin-bottom:12px}
 .suggest{padding:10px 9px;background:var(--foam);border:1px solid #02705c18;border-radius:18px;flex:1;color:var(--dark);min-height:67px;white-space:normal;overflow-wrap:anywhere}
 .suggest small{display:block;color:#435f58;margin-top:4px;font-weight:650}
 .suggest .sticker,.suggest .pretty-icon{flex-shrink:0;font-size:2.35rem}
-.live.assisted .phrase{font-size:calc(var(--head)*.8*var(--type))}
 @media(max-width:800px){
- .live.talk-view{min-height:0;gap:8px}
- .live .phrase{font-size:calc(clamp(1.55rem,6.7vw,2.6rem)*var(--type))}
- .live .phrase.longer{font-size:calc(clamp(1.4rem,5.4vw,2.12rem)*var(--type))}
- .live .heard,.live .meaning{margin:6px 0}
- .live .line-buttons{margin-top:7px}
- .live .scene-top,.live .question-top{min-height:38px}
- .live .question-top{margin:0}
- .live .voice-wrap .call-row{margin-top:11px}
- .live.talk-view .voice-button{height:60px}
- .live .suggestions{gap:6px;margin:3px 0 8px}
- .suggest{padding:8px 6px;flex-direction:column;font-size:.95rem}
- .suggest .sticker,.suggest .pretty-icon{font-size:2rem}
+ .suggest{flex-direction:column}
  #write{padding:3px 4px 3px 15px}
- .live .pill,.live .slow{min-height:40px}
- .live #voice-status{font-size:.9rem}
-}
-@media(min-width:801px) and (max-height:780px){
- .live{gap:9px;min-height:min(71vh,610px)}
- .live .scene-top{min-height:40px}
- .live .heard{margin-bottom:8px}
- .live .meaning,.live .line-buttons{margin-top:10px}
- .live.assisted .voice-button{height:60px}
- .live.assisted .voice-wrap .call-row{margin-top:10px}
- .live.assisted .suggestions{margin-bottom:6px}
- .live .hint,.live .captions{min-height:40px}
-}
-@media(max-height:520px) and (orientation:landscape){
- .live.talk-view{margin-bottom:18px}
 }
 .rt-status{background:var(--foam);color:var(--dark);font-weight:750;font-size:.95rem;border-radius:20px;padding:8px 14px}
 
@@ -109,7 +72,6 @@
 .log-toggle,.log-link,.log-remove,.log-close{color:var(--green);border-radius:24px;gap:7px;font-weight:800;min-height:42px;padding:6px 12px}
 .log-toggle[aria-expanded=true],.log-toggle:hover,.log-link:hover,.log-close:hover{background:var(--foam)}
 .log-settings{width:100%;justify-content:center}
-.show-history .art-wrap{display:none}
 #history{width:100%;min-width:0;display:flex;flex-direction:column;background:#fffdf8;border:1.5px solid var(--edge);box-shadow:0 5px 0 var(--edge);border-radius:28px;height:clamp(412px,72vh,755px);overflow:hidden}
 .log-top,.log-foot,.log-note{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .log-top{padding:14px 15px 13px 21px;border-bottom:1px solid var(--edge);background:#fff}
@@ -156,4 +118,213 @@
 }
 @media(max-width:339px){
  .log-toggle span{display:none}.log-toggle .ico{display:block}
+}
+
+/* The entire viewport is the scene. Keep the face registered to the smile
+   so changing friends doesn't put eyes behind the toolbar or captions. */
+@supports(height:100dvh){html:not(.tablet){--vh:1dvh}}
+#app{
+ --frame:clamp(16px,calc(3.4 * var(--vw)),60px);
+ --floor:max(env(safe-area-inset-bottom,0px),clamp(18px,calc(4.7 * var(--vh)),54px));
+ --top:clamp(74px,calc(11 * var(--vh)),108px);
+ --room:calc(100 * var(--vh) - var(--reply-height,220px) - var(--floor));
+ --glass:#fffef8;
+ --depth:0 5px 0 #59401a22,0 9px 30px #35240a21;
+ width:100%;max-width:none;position:relative;isolation:isolate;display:flex;flex-direction:column;
+ min-height:calc(100 * var(--vh));padding:env(safe-area-inset-top,0px) max(var(--frame),env(safe-area-inset-right,0px)) var(--floor) max(var(--frame),env(safe-area-inset-left,0px));
+}
+#app .spread{display:flex;flex:1;flex-direction:column;justify-content:flex-end;gap:0;min-height:0;padding:calc(18 * var(--vh)) 0 0}
+#app .left{display:contents}
+#app .art-wrap{
+ position:absolute;display:block;inset:0;overflow:hidden;z-index:-1;width:auto;max-width:none;
+ background:#3c8866;
+}
+#app .portrait{
+ --smile-ratio:.51;--smile:calc(100% * var(--smile-ratio));--level:min(54%,max(39%,var(--room) - clamp(65px,calc(11 * var(--vh)),110px)));--ground:#488747;
+ --side:max(min(calc(100 * var(--vw)),calc(155 * var(--vh))),min(calc(142 * var(--vw)),calc(90 * var(--vh))));
+ width:100%;height:100%;aspect-ratio:auto;transform:none;padding:0;box-shadow:none;border-radius:0;background:var(--ground);
+}
+#app .portrait[data-friend=robo]{--smile-ratio:.46;--ground:#67813d}
+#app .portrait[data-friend=otter]{--smile-ratio:.44;--ground:#91502b}
+#app .portrait[data-friend=pup]{--smile-ratio:.46;--ground:#ba8048}
+#app .portrait[data-friend=fairy]{--smile-ratio:.45;--ground:#72528b}
+#app.welcome .portrait{--level:min(59%,calc(var(--side) * var(--art-factor) * var(--smile-ratio)))}
+#app .hero{
+ width:calc(var(--side) * var(--art-factor));height:calc(var(--side) * var(--art-factor));
+ left:50%;right:auto;bottom:auto;top:var(--level);border-radius:0;margin:0;
+ transform:translate(-50%,calc(-1 * var(--smile)));
+ transition:top .34s var(--ease),left .34s var(--ease);
+}
+#app .art-wrap:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0d2f3115,transparent 18%,transparent 60%,#221f1736)}
+#app .portrait{transition:transform .55s var(--ease);transform-origin:50% 42%}
+#app.listening-now .portrait{transform:scale(1.025)}
+#app .doodle{display:none}
+#app.speaking-now .doodle{
+ display:block;right:7%;top:min(36%,calc(var(--room) * .56));width:clamp(38px,calc(5.4 * var(--vw)),80px);
+ transform:rotate(17deg);filter:drop-shadow(0 2px 2px #77460e42);animation:voice-rays .65s ease-in-out alternate infinite
+}
+#app .doodle path{stroke:#fff8d6}
+@keyframes voice-rays{from{opacity:.65;transform:scale(.83) rotate(17deg)}to{opacity:1;transform:scale(1.04) rotate(17deg)}}
+#app .top{min-height:var(--top);height:auto;gap:6px;padding:10px 0}
+#app .brand,#app .tools button{
+ background:var(--glass);box-shadow:0 3px 0 #56411920,0 3px 12px #44381e16;border:none;border-radius:100px;
+}
+#app .brand{padding:8px 19px 6px 14px;gap:7px;font-size:clamp(1.8rem,calc(3 * var(--vw)),2.3rem)}
+#app .tools button{height:47px;color:var(--dark)}
+#app .tools .log-toggle{padding-inline:17px}
+#app .tools .settings-button{min-width:47px}
+#app .tools button:hover,#app .tools [aria-expanded=true]{background:var(--foam)}
+#app .right{max-width:1150px;margin:0 auto}
+#app .home-view,#app .live{
+ width:100%;min-height:0;display:grid;grid-template-columns:minmax(0,1.48fr) minmax(295px,1fr);align-items:center;
+ background:var(--paper);gap:clamp(22px,calc(3.1 * var(--vw)),50px);margin:0 auto;position:relative;
+ padding:clamp(16px,calc(2.6 * var(--vh)),28px) clamp(24px,calc(3.2 * var(--vw)),46px);
+ border-radius:clamp(28px,calc(3.7 * var(--vw)),48px);box-shadow:var(--depth);
+}
+#app .home-view{max-width:945px;padding:clamp(22px,calc(3.6 * var(--vh)),41px) clamp(29px,calc(4.4 * var(--vw)),60px);grid-template-columns:minmax(0,1.43fr) minmax(240px,1fr)}
+#app .home-view:before,#app .live:before{
+ content:"";background:var(--paper);width:61px;height:37px;position:absolute;left:40%;bottom:calc(100% - 2px);
+ -webkit-clip-path:polygon(0 100%,12% 88%,26% 71%,42% 48%,62% 5%,67% 1%,72% 4%,74% 11%,75% 43%,80% 70%,89% 90%,100% 100%);
+ clip-path:polygon(0 100%,12% 88%,26% 71%,42% 48%,62% 5%,67% 1%,72% 4%,74% 11%,75% 43%,80% 70%,89% 90%,100% 100%);
+}
+#app .home-view .call-row{width:100%;margin:0;max-width:none}
+#app .title{font-size:calc(var(--type) * clamp(2.1rem,calc(4.3 * var(--vw)),3.3rem));line-height:1.17}
+#app .subheading{font-size:calc(var(--type) * clamp(1.38rem,calc(2.6 * var(--vw)),2rem));margin-top:.26em}
+#app .start-button{height:clamp(70px,calc(10.7 * var(--vh)),92px);font-size:calc(clamp(1.7rem,calc(2.8 * var(--vw)),2.25rem) * var(--type))}
+#app .speech,#app .answers{min-width:0}
+#app .scene-top{min-height:36px;margin-bottom:5px}
+#app .place{font-size:1.05rem;gap:6px}
+#app .captions{min-height:40px;font-size:.95rem}
+#app .captions .ico:first-child{display:none}
+#app .prompt{max-height:calc(25 * var(--vh));overflow:auto;text-align:left;overscroll-behavior:contain;padding-bottom:3px}
+#app .phrase{font-size:calc(var(--type) * clamp(1.65rem,min(calc(3.1 * var(--vw)),calc(4.4 * var(--vh))),2.6rem))}
+#app .phrase.longer{font-size:calc(var(--type) * clamp(1.33rem,calc(2.3 * var(--vw)),1.9rem))}
+#app .meaning{margin:7px 0 0;font-size:calc(var(--type) * clamp(1rem,calc(1.75 * var(--vw)),1.27rem))}
+#app .actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#app .actions:not(:empty){margin-top:10px}
+#app .line-buttons{margin:0;gap:8px}
+#app .actions button{min-height:42px;font-size:1rem}
+#app .actions .hint{margin-left:auto}
+#app .answers{display:flex;flex-direction:column;gap:12px}
+#app .voice-wrap,#app .call-row{margin:0}
+#app .voice-button{height:clamp(58px,calc(8.65 * var(--vh)),76px);font-size:calc(1.52rem * var(--type))}
+#app #voice-status{font-size:.93rem;min-height:0;margin:11px 0 0}
+#app .suggestions{margin:0;gap:5px}
+#app .suggest{padding:6px 4px;gap:4px;font-size:.9rem}
+#app .suggest .sticker,#app .suggest .pretty-icon{font-size:1.75rem}
+#app .tiles{margin:12px 0 5px}
+#app .tile{min-height:81px;flex-direction:row;padding:10px 5px}
+#app .tile .sticker,#app .tile .emoji,#app .target{font-size:clamp(43px,calc(6 * var(--vh)),65px)}
+#app .word .tile{font-size:1.13rem}
+#app .coach{min-height:38px}
+#app .coach button{min-height:40px}
+#app .voice-button.hold{font-size:clamp(1.05rem,1.92vw,1.37rem);padding:0 6px}
+#app .voice-button.hold .ico{display:none}
+#app .call-row .stop-mic{font-size:.94rem;padding-inline:10px}
+#app .main-btn .spark.left-spark{left:6%}
+#app .main-btn .spark.right-spark{right:6%}
+#app .listening{margin:0;color:var(--green);font-weight:800;font-size:1.2rem;min-height:60px}
+#app.listening-now .voice-button{box-shadow:0 5px 0 var(--dark),0 0 0 7px #1686672b}
+#app #history{position:absolute;z-index:2;bottom:calc(var(--floor) + var(--reply-height) + 14px);left:max(var(--frame),env(safe-area-inset-left,0px));width:min(450px,100% - 2 * var(--frame));height:clamp(248px,100% - var(--top) - var(--floor) - var(--reply-height) - 16px - env(safe-area-inset-top,0px),670px);box-shadow:0 12px 56px #102c3559}
+#app.welcome #history{bottom:var(--floor);height:min(670px,100% - var(--top) - var(--floor) - env(safe-area-inset-top,0px))}
+@media(min-width:901px) and (orientation:landscape){
+ #app .show-history .hero{left:calc(50% + min(19vw,220px));--feather:14%}
+ #app .show-history .scenery{opacity:.53}
+}
+
+
+/* On wide displays, continue the painted colours beyond the square original. */
+#app .portrait .scenery{
+ position:absolute;inset:-6%;filter:blur(24px);
+}
+#app .hero{
+ --feather:clamp(0px,calc((100 * var(--vw) - var(--side) * var(--art-factor)) * 4 + 1px),12%);
+ -webkit-mask-image:linear-gradient(to right,transparent,#000 var(--feather),#000 calc(100% - var(--feather)),transparent);
+ mask-image:linear-gradient(to right,transparent,#000 var(--feather),#000 calc(100% - var(--feather)),transparent)
+}
+@media(max-aspect-ratio: 11/10){
+ html:not(.tablet) #app .portrait .hero{
+  --mobile-side:calc(min(var(--side),max(100 * var(--vw),var(--room) * 1.55)) * var(--art-factor));
+  width:var(--mobile-side);height:var(--mobile-side);top:min(0px,calc(var(--room) - 60px - var(--mobile-side) * .55));transform:translateX(-50%);
+  -webkit-mask-image:linear-gradient(#000 82%,transparent 100%);mask-image:linear-gradient(#000 82%,transparent 100%);
+ }
+ html:not(.tablet) #app .art-wrap:after{background:linear-gradient(transparent 45%,#37250755)}
+ html:not(.tablet) #app.speaking-now .doodle{left:5%;right:auto;top:calc(var(--room) * .68);transform:scaleX(-1);animation:none}
+ html:not(.tablet) #app .portrait .scenery{inset:0;background-position:var(--x) var(--y)}
+}
+@media(max-width:740px),(orientation:portrait){
+ html:not(.tablet) #app{--frame:clamp(12px,3.6vw,24px);--floor:max(17px,env(safe-area-inset-bottom,0px));--top:70px}
+ html:not(.tablet) #app .top{padding:8px 0}
+ html:not(.tablet) #app .live:before,html:not(.tablet) #app .home-view:before{width:45px;height:26px}
+ html:not(.tablet) #app .brand{font-size:1.52rem;gap:4px;padding:7px 12px 5px 9px}
+ html:not(.tablet) #app .tools{gap:6px}
+ html:not(.tablet) #app .tools button{height:41px;min-width:41px;padding:0 10px;font-size:.93rem;min-height:41px}
+ html:not(.tablet) #app .tools .settings-button{font-size:1.16rem;padding:0}
+ html:not(.tablet) #app .home-view,html:not(.tablet) #app .live{display:flex;flex-direction:column;gap:12px;padding:13px clamp(15px,4.2vw,28px) 15px;width:100%;max-width:580px}
+ html:not(.tablet) #app .home-view{padding:22px 18px 25px;gap:21px;text-align:center}
+ html:not(.tablet) #app .title{font-size:calc(clamp(1.88rem,9vw,2.8rem) * var(--type))}
+ html:not(.tablet) #app .subheading{font-size:calc(clamp(1.19rem,5.8vw,1.7rem) * var(--type))}
+ html:not(.tablet) #app .start-button{height:63px}
+ html:not(.tablet) #app .home-view .call-row{width:90%;max-width:340px}
+ html:not(.tablet) #app .speech,html:not(.tablet) #app .answers{width:100%}
+ html:not(.tablet) #app .scene-top{margin:0}
+ html:not(.tablet) #app .place{font-size:1rem}
+ html:not(.tablet) #app .prompt{max-height:21vh}
+ html:not(.tablet) #app .phrase{font-size:calc(clamp(1.35rem,6vw,2rem) * var(--type))}
+ html:not(.tablet) #app .meaning{font-size:calc(.98rem * var(--type));margin-top:4px}
+ html:not(.tablet) #app .actions:not(:empty){margin-top:6px}
+ html:not(.tablet) #app .actions button{font-size:.91rem;padding:0 8px}
+ html:not(.tablet) #app .line-buttons{gap:2px}
+ html:not(.tablet) #app .answers{gap:8px}
+ html:not(.tablet) #app #history{bottom:auto;top:calc(var(--top) + env(safe-area-inset-top,0px));max-height:calc(100% - var(--top) - 14px - env(safe-area-inset-top,0px))}
+ html:not(.tablet) #app .voice-button{height:56px}
+ html:not(.tablet) #app #voice-status{font-size:.83rem}
+ html:not(.tablet) #app .tile{flex-direction:column;min-height:70px;padding:6px 0}
+ html:not(.tablet) #app .tile .num{height:18px;width:18px;font-size:.8rem}
+ html:not(.tablet) #app .tiles{margin:8px 0 3px}
+ html:not(.tablet) #app .word .tile{font-size:1rem}
+}
+@media(max-height:715px) and (orientation:landscape){
+ html:not(.tablet) #app .log-toggle span{display:none}
+ html:not(.tablet) #app .tools .log-toggle{min-width:47px;padding-inline:0}
+ html:not(.tablet) #app .log-toggle .ico{display:block}
+}
+@media(max-width:410px){
+ #app .log-toggle span{display:none}
+ #app .log-toggle .ico{display:block}
+}
+
+
+#announcement{top:0;left:0}
+@media(max-height:540px) and (orientation:landscape) and (min-width:550px){
+ html:not(.tablet) #app{--top:56px;--floor:max(10px,env(safe-area-inset-bottom,0px));--frame:14px}
+ html:not(.tablet) #app .top{padding:6px 0}
+ html:not(.tablet) #app .tools button{height:41px;min-height:41px}
+ html:not(.tablet) #app .brand{font-size:1.5rem}
+ html:not(.tablet) #app .spread{padding:0;justify-content:center;align-items:flex-end}
+ html:not(.tablet) #app .right{margin:0;width:clamp(285px,46vw,465px)}
+ html:not(.tablet) #app .portrait .hero{
+  --side:max(110vh,72vw);--feather:12%;left:26%;top:64%;
+ }
+ html:not(.tablet) #app .home-view,html:not(.tablet) #app .live{
+  display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 14px 13px;border-radius:23px;
+  max-height:calc(100 * var(--vh) - var(--top) - var(--floor) - env(safe-area-inset-top,0px));overflow:auto
+ }
+ html:not(.tablet) #app .home-view:before,html:not(.tablet) #app .live:before{display:none}
+ html:not(.tablet) #app .home-view{padding:21px 13px;gap:19px;text-align:center}
+ html:not(.tablet) #app .home-view .call-row{margin:auto;width:95%}
+ html:not(.tablet) #app .title{font-size:1.9rem}
+ html:not(.tablet) #app .subheading{font-size:1.2rem}
+ html:not(.tablet) #app .start-button{height:55px;font-size:1.5rem}
+ html:not(.tablet) #app .phrase{font-size:1.24rem}
+ html:not(.tablet) #app .meaning{font-size:.91rem;margin-top:2px}
+ html:not(.tablet) #app .scene-top,html:not(.tablet) #app .actions button,html:not(.tablet) #app .captions{min-height:33px;margin:0;font-size:.87rem}
+ html:not(.tablet) #app .actions{margin:0}
+ html:not(.tablet) #app .answers{gap:6px}
+ html:not(.tablet) #app .voice-button{height:44px;font-size:1.25rem}
+ html:not(.tablet) #app #voice-status{font-size:.79rem;margin-top:7px}
+ html:not(.tablet) #app #write{padding:1px 3px 1px 14px}
+ html:not(.tablet) #app .send{width:36px;height:36px}
+ html:not(.tablet) #app #history{top:var(--top);bottom:auto;width:calc(100% - clamp(285px,46vw,465px) - 42px);height:calc(100% - var(--top) - var(--floor))}
+ html:not(.tablet) #app.speaking-now .doodle{left:4%;top:52%}
 }

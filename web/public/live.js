@@ -22,7 +22,6 @@ const icon=(name,cl='')=>`<svg class="ico ${cl}" aria-hidden="true"><use href="#
 const sticker=pic=>typeof pic==='number'?`<span aria-hidden="true" class="sticker pos${pic}"></span>`:`<span class="pretty-icon ${pic}" aria-hidden="true">${icon(pic==='yes'?'heart':'hand')}</span>`;
 const btn=(action,body,cl='',props='')=>`<button type="button" class="${cl}" data-do="${action}" ${props}>${body}</button>`;
 const captionLabel=(t)=>`aria-label="${t}" title="${t}"`;
-const badge=`<span class="place">${sticker(2)}소풍 가는 날</span>`;
 const current=()=>buddies[s.buddy];
 let toastTimer;
 function toast(text){
@@ -30,8 +29,19 @@ function toast(text){
  toastTimer=setTimeout(()=>el.hidden=true,2600);
 }
 let playSeq=0,playing='';
+const stage=byId('app');
+// The caption can gain several lines during a single spoken turn.
+function frameFace(){
+ const height=talk.offsetHeight+'px';
+ if(stage.style.getPropertyValue('--reply-height')!==height)stage.style.setProperty('--reply-height',height);
+}
+if(window.ResizeObserver)new ResizeObserver(frameFace).observe(talk);
+else window.addEventListener('resize',frameFace);
+function speakingState(){
+ const active=!!(playing||Mic.speaking);
+ stage.classList.toggle('speaking-now',active);
+}
 function updatePlayer(){
- byId('speaking').hidden=!playing;
  document.querySelectorAll('[data-play]').forEach(el=>{
   const active=el.dataset.play===playing;
   el.innerHTML=active?icon('stop')+'멈추기':icon(el.dataset.play==='slow'?'turtle':'volume')+el.dataset.label;
@@ -54,7 +64,10 @@ function drawHeader(){
     (s.home?'':btn('home',icon('stop')+'그만','finish'));
 }
 function drawBuddy(){
- hero.firstElementChild.className='hero sheet pos'+s.buddy;
+ hero.dataset.friend=current()[0];
+ if(hero.children.length===1)hero.prepend(document.createElement('div'));
+ hero.firstElementChild.className='scenery sheet pos'+s.buddy;
+ hero.lastElementChild.className='hero sheet pos'+s.buddy;
  hero.setAttribute('aria-label',current()[2]+' '+current()[1]);
 }
 function friends(){
@@ -72,7 +85,7 @@ function home(){
  const b=current();
  const title=b[3].replace(b[1],accent(b[1],b[1]));
  return `<div class="home-view">
-  <h1 class="title">${title}</h1><p class="subheading">${b[4]}</p>
+  <div class="greeting"><h1 class="title">${title}</h1><p class="subheading">${b[4]}</p></div>
   <div class="call-row">${btn('start',invitation(),'main-btn start-button invite', 'aria-label="같이 놀자! 이야기 시작"')}</div>
  </div>`;
 }
@@ -270,7 +283,6 @@ function art(card){
  return typeof card.image==='number'?sticker(card.image):'<span class="emoji" aria-hidden="true">'+card.image+'</span>';
 }
 function offer(){
- if(!book.offer)return '<span class="chat-by">'+current()[1]+' · '+languages[s.lang][2]+'</span>';
  const picture=book.kind(book.offer)==='picture';
  return btn('workbook',icon('bubble')+(picture?book.offer.labels[0]+' 그림 찾아볼까?':'그림 보고 낱말 맞혀 볼까?')+icon('chev','chev'),'try-game');
 }
@@ -288,13 +300,15 @@ function worksheet(){
    '<span class="num">'+(i+1)+'</span>'+(picture?art(c):'<span lang="'+lang+'">'+c.labels[s.lang]+'</span>'),
    'tile',captionLabel((i+1)+'번 '+c.labels[picture?0:s.lang])+(misses.includes(i)?' disabled':''))).join('');
  return `<div class="talk-view live quiz ${mode}">
-  <div class="scene-top"><span class="place">${icon('bubble')}${picture?'그림 찾기':'낱말 맞히기'}</span>${btn('leaveQuiz','다음에 할래','captions')}</div>
-  <div class="exercise">
+  <div class="speech">
+   <div class="scene-top"><span class="place">${icon('bubble')}${picture?'그림 찾기':'낱말 맞히기'}</span>${btn('leaveQuiz','다음에 할래','captions')}</div>
+   <div class="exercise">
     <div class="riddle">${picture?'':'<div class="target" role="img" aria-label="'+card.labels[0]+'">'+art(card)+'</div>'}
      <h1 class="phrase" lang="${lang}">${book.prompt(s.lang)}</h1></div>
     <div class="tiles">${tiles}</div>
     <div class="coach">${hint?'<span role="status">'+(translate?'맞아! '+languages[s.lang][2]+'로도 찾아볼까? ':misses.length?'다시 볼까? ':'')+book.hint(s.lang)+'</span>':
      '<span>말하거나 꾹 눌러 봐!</span>'+btn('clue',icon('bulb')+'힌트','hint')}</div>
+   </div>
   </div>
   <div class="answers">${answerForm}${voiceButton()}</div>
  </div>`;
@@ -327,8 +341,8 @@ function practice(value,cmd){
 
 function conversation(){
  if(book.round)return worksheet();
- const repeat=line.phase==='repeat',picnic=line.phase==='picnic';
- const top=picnic?badge:`<span class="place">${icon('bubble')}${line.math?'같이 계산해요':repeat?'이렇게 말해 봐':'우리 이야기'}</span>`;
+ const repeat=line.phase==='repeat';
+ const top=`<span class="place">${icon('bubble')}${current()[1]} · ${line.math?'같이 계산해요':repeat?'이렇게 말해 봐':languages[s.lang][2]}</span>`;
  const controls=Mic.active?'<span class="rt-status">AI 음성 대화</span>':btn('captions',icon('bubble')+(['전체 자막','뜻 숨김','소리만'][s.caption])+icon('chev','chev'),'captions');
  const translated=!!line.ko&&s.lang!==0&&(s.caption===0||s.hint||repeat);
  const masked=!Mic.active&&s.caption===2&&line.clip!==null&&!s.hint&&!repeat;
@@ -340,15 +354,18 @@ function conversation(){
    (x.key&&x.key in artKeys?sticker(artKeys[x.key]):'')+'<span>'+esc(x.answer)+(s.lang?'<small>'+esc(x.ko)+'</small>':'')+'</span>','suggest')).join('')}</div>`:'';
  const assist=Mic.active?'':repeat?btn('continue','계속'+icon('chev'),'hint'):line.examples.length?btn('hint',icon(s.hint?'close':'bulb')+(s.hint?'접기':'힌트'),'hint'):'';
  return `<div class="talk-view live${s.hint?' assisted':''}">
-  <div class="scene-top">${top}${controls}</div>
-  <div class="prompt">
-   ${book.reward?discovery():heard?'<p class="heard"><b>나</b> '+esc(heard)+'</p>':''}
-   ${heading}
-   ${translated?'<p class="meaning">'+esc(line.ko)+'</p>':''}
-   ${playingControls()}
+  <div class="speech">
+   <div class="scene-top">${top}${controls}</div>
+   <div class="prompt">
+    ${book.reward?discovery():''}
+    ${heading}
+    ${translated?'<p class="meaning">'+esc(line.ko)+'</p>':''}
+   </div>
+   <div class="actions">${playingControls()}${assist}</div>
   </div>
   <div class="answers">
-   <div class="question-top">${offer()}${assist}</div>
+   ${!book.reward&&heard?'<p class="heard"><b>나</b> '+esc(heard)+'</p>':''}
+   ${book.offer?offer():''}
    ${hints}
    ${answerForm}
    ${voiceButton()}
@@ -359,15 +376,17 @@ function draw(){
  drawHeader();drawBuddy();
  const oldWords=byId('words')?.value;
  talk.innerHTML=s.home?home():conversation();
+ if(!window.ResizeObserver)frameFace();
  if(!s.home&&oldWords)byId('words').value=oldWords;
  byId('announcement').textContent=s.home?current()[3]:book.round?book.prompt(s.lang):line.text;
  updatePlayer();paint();
 }
 function paint(){
+ speakingState();
  const button=talk.querySelector('.voice-button');
  if(!button)return;
  const on=Mic.active;
- byId('speaking').hidden=!(playing||Mic.speaking);
+ stage.classList.toggle('listening-now',Mic.listening&&(!s.manual||Mic.held)&&!Mic.speaking&&!playing&&!thinking);
  const manual=on&&s.manual;
  const label=manual&&Mic.listening?(Mic.held?'듣고 있어!':'꾹 눌러 말해 봐'):Mic.speaking?current()[1]+' 이야기 중':thinking?'생각 중…':busy?current()[1]+' 생각 중…':playing?current()[1]+' 차례야!':Mic.listening?'듣고 있어!':on?'귀 쫑긋…':invite;
  button.classList.toggle('invite',!on&&!busy&&!playing);
@@ -386,7 +405,7 @@ function stopVoice(){
    draw();
    if(typing&&!document.hidden)byId('words').focus({preventScroll:true});
  }
- byId('speaking').hidden=!playing;paint();
+ paint();
 }
 let reading=null;
 function stopReading(){
