@@ -1,3 +1,4 @@
+import {followUp} from './public/worksheet.js';
 import { calls } from './realtime.mjs';
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
@@ -14,7 +15,7 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
    '<link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
    '<meta name="apple-mobile-web-app-title" content="도란이"><link rel="preload" href="/media/Things.png" as="image"></head>')
 
- .replace('<script src="app.js"></script>','<script src="/mic.js"></script><script src="/live.js"></script>');
+ .replace('<script src="app.js"></script>','<script src="/mic.js"></script><script type="module" src="/live.js"></script>');
 const types={'.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2',
  '.png':'image/png','.svg':'image/svg+xml','.m4a':'audio/mp4','.txt':'text/plain','.webmanifest':'application/manifest+json'};
 const failure=(status,message)=>Object.assign(Error(message),{status});
@@ -26,7 +27,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(mic\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(mic\.js|safety\.js|worksheet\.js|live\.js|live\.css|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -176,6 +177,12 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     if(typeof text!=='string'||!text.trim()||text.length>200)throw failure(400,'TEXT');
     if(conversations.get(u.id)!==chat)throw failure(409,'RESTART');
     const state=structuredClone(chat.state);
+    // Only restore a curated question, never a client-supplied prompt.
+    const next=followUp(data.followUp,state.lang);
+    if(next){
+      state.reply=next;state.topic=null;state.step=3;state.pending=null;state.last=null;
+      state.history=[...state.history,{role:'assistant',content:data.followUp+'. '+next.text}].slice(-6);
+    }
     const result=await turn(state,text,async (...args)=>{
        if(activeLLM>=2)throw Error('busy');
        activeLLM++;

@@ -1,4 +1,6 @@
-'use strict';
+import { Workbook } from './worksheet.js';
+import { safetyRisk } from './safety.js';
+let book=new Workbook();
 (() => {
 const byId = id => document.getElementById(id);
 const languages = [
@@ -189,9 +191,15 @@ async function showLogin(){
 async function signIn(credential){
  if(panel!=='account')return;
  profile=await api('google',{credential});
- const resume=resumeAfterLogin;
+ const resume=resumeAfterLogin,round=book.round;
  resumeAfterLogin=false;resetView();
- if(resume){await start();stopAudio();if(!s.home)openPanel('voice')}
+ if(resume){
+   await start();stopAudio();
+   if(!s.home){
+     if(round){book.round={...round,direct:true};book.last=round.card;draw()}
+     openPanel('voice');
+   }
+ }
  else toast('보호자 계정이 연결됐어요.');
 }
 async function loginError(){
@@ -200,7 +208,7 @@ async function loginError(){
 }
 function help(){
  return `<div class="information"><p>마이크를 켜고 친구에게 말을 걸어 봐. 글로 답해도 돼.</p>
- <ul><li>“루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“오늘은 기차 얘기하자.”</li></ul>
+ <ul><li>“루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
  <p>보호자가 Google로 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
 }
 function voiceInfo(){
@@ -239,7 +247,69 @@ function playingControls(){
  if(Mic.active)return "";
  return line.clip===null?'':`<div class="line-buttons">${playButton('line','다시 듣기','pill')}${playButton('slow','천천히','slow')}</div>`;
 }
+const answerForm=`<form id="write" autocomplete="off"><input type="text" id="words" aria-label="글로 대답하기" maxlength="200" placeholder="여기에 말하고 싶은 걸 써 봐." autocapitalize="sentences" enterkeyhint="send"><button type="submit" aria-label="보내기" class="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 7-7 7 7m-7-7v16" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>`;
+function art(card){
+ return typeof card.image==='number'?sticker(card.image):'<span class="emoji" aria-hidden="true">'+card.image+'</span>';
+}
+function offer(){
+ if(!book.offer)return '<span class="chat-by">'+current()[1]+' · '+languages[s.lang][2]+'</span>';
+ const picture=book.kind(book.offer)==='picture';
+ return btn('workbook',icon('bubble')+(picture?book.offer.labels[0]+' 그림 찾아볼까?':'그림 보고 낱말 맞혀 볼까?')+icon('chev','chev'),'try-game');
+}
+function discovery(){
+ const {card,won}=book.reward;
+ const word=card.labels[s.lang];
+ return `<div class="discovery" role="status"><span class="found-art">${art(card)}</span>
+ <div><b>${won?'찾았다!':'같이 읽자!'} ${word}${s.lang?' · '+card.labels[0]:''}</b>
+ <span lang="${languages[s.lang][0]}">${card.examples[s.lang]}</span></div></div>`;
+}
+function worksheet(){
+ const {card,options,mode,misses,hint,translate}=book.round;
+ const picture=mode==='picture',lang=languages[s.lang][0];
+ const tiles=options.map((c,i)=>btn('pick:'+i,
+   '<span class="num">'+(i+1)+'</span>'+(picture?art(c):'<span lang="'+lang+'">'+c.labels[s.lang]+'</span>'),
+   'tile',captionLabel((i+1)+'번 '+c.labels[picture?0:s.lang])+(misses.includes(i)?' disabled':''))).join('');
+ return `<div class="talk-view live quiz ${mode}">
+  <div class="scene-top"><span class="place">${icon('bubble')}${picture?'그림 찾기':'낱말 맞히기'}</span>${btn('leaveQuiz','다음에 할래','captions')}</div>
+  <div class="exercise">
+    <div class="riddle">${picture?'':'<div class="target" role="img" aria-label="'+card.labels[0]+'">'+art(card)+'</div>'}
+     <h1 class="phrase" lang="${lang}">${book.prompt(s.lang)}</h1></div>
+    <div class="tiles">${tiles}</div>
+    <div class="coach">${hint?'<span role="status">'+(translate?'맞아! '+languages[s.lang][2]+'로도 찾아볼까? ':misses.length?'다시 볼까? ':'')+book.hint(s.lang)+'</span>':
+     '<span>말하거나 꾹 눌러 봐!</span>'+btn('clue',icon('bulb')+'힌트','hint')}</div>
+  </div>
+  <div class="answers">${answerForm}${voiceButton()}</div>
+ </div>`;
+}
+function teach(result){
+ if(!result)return;
+ stopAudio();s.hint=0;thinking=false;problem='';
+ let phrase;
+ if(book.round){
+   book.round.translate=result==='translate';
+   phrase=book.round.hint?(book.round.translate?'맞아! '+languages[s.lang][2]+'로 찾아볼까? ':'')+book.hint(s.lang):book.prompt(s.lang);
+ }else if(book.reward){
+   const {card,won}=book.reward;
+   const next=book.nextQuestion(line.text,s.lang);
+   if(next){
+     line={...next,buddy:s.buddy,lang:s.lang,phase:'chat',clip:null,followUp:card.labels[1]};
+     s.caption=0;
+   }
+   phrase=(won?['찾았다!','You found it!','できたね！','找到了！']:['같이 읽자!','Let’s read together!','一緒に読もう！','一起读吧！'])[s.lang]+' '+card.labels[s.lang]+'. '+(next?next.text:card.examples[s.lang]);
+ }else phrase=['좋아, 계속 얘기하자.','Okay, let’s keep talking!','うん、お話ししよう！','好，我们继续聊吧！'][s.lang];
+ draw();
+ Mic.lesson(!!book.round,phrase);
+}
+function practice(value,cmd){
+ const active=!!book.round;
+ const result=book.interpret(value,s.lang,cmd?.action,line.text);
+ if(result){teach(result);return true}
+ if(active&&!book.round&&Mic.listening)Mic.lesson(false);
+ return false;
+}
+
 function conversation(){
+ if(book.round)return worksheet();
  const repeat=line.phase==='repeat',picnic=line.phase==='picnic';
  const top=picnic?badge:`<span class="place">${icon('bubble')}${repeat?'이렇게 말해 봐':'우리 이야기'}</span>`;
  const controls=Mic.active?'<span class="rt-status">AI 음성 대화</span>':btn('captions',icon('bubble')+(['전체 자막','뜻 숨김','소리만'][s.caption])+icon('chev','chev'),'captions');
@@ -255,15 +325,15 @@ function conversation(){
  return `<div class="talk-view live${s.hint?' assisted':''}">
   <div class="scene-top">${top}${controls}</div>
   <div class="prompt">
-   ${heard?'<p class="heard"><b>나</b> '+esc(heard)+'</p>':''}
+   ${book.reward?discovery():heard?'<p class="heard"><b>나</b> '+esc(heard)+'</p>':''}
    ${heading}
    ${translated?'<p class="meaning">'+esc(line.ko)+'</p>':''}
    ${playingControls()}
   </div>
   <div class="answers">
-   <div class="question-top"><span class="chat-by">${current()[1]} · ${languages[s.lang][2]}</span>${assist}</div>
+   <div class="question-top">${offer()}${assist}</div>
    ${hints}
-   <form id="write" autocomplete="off"><input type="text" id="words" aria-label="글로 대답하기" maxlength="200" placeholder="여기에 말하고 싶은 걸 써 봐." autocapitalize="sentences" enterkeyhint="send"><button type="submit" aria-label="보내기" class="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 7-7 7 7m-7-7v16" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>
+   ${answerForm}
    ${voiceButton()}
   </div>
  </div>`;
@@ -273,7 +343,7 @@ function draw(){
  const oldWords=byId('words')?.value;
  talk.innerHTML=s.home?home():conversation();
  if(!s.home&&oldWords)byId('words').value=oldWords;
- byId('announcement').textContent=s.home?current()[3]:line.text;
+ byId('announcement').textContent=s.home?current()[3]:book.round?book.prompt(s.lang):line.text;
  updatePlayer();paint();
 }
 function paint(){
@@ -288,7 +358,7 @@ function paint(){
  button.setAttribute('aria-label',label+(on?' 마이크 끄기':' 마이크 켜기'));
  button.disabled=busy&&!on;
  byId('voice-status').textContent=problem||(busy?'네 말을 듣고 답을 준비하고 있어.':playing?'내 얘기가 끝나면 네 차례야!':on?'내가 말할 때 끼어들어도 돼! 멈출 땐 다시 눌러 줘.':'톡 누르면 목소리로 이야기할 수 있어!');
- document.querySelectorAll('#write button, .suggest, [data-do="continue"]').forEach(el=>el.disabled=busy);
+ document.querySelectorAll('#write button, .suggest, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
  const was=Mic.active,typing=document.activeElement===byId('words');
@@ -310,22 +380,32 @@ async function progress(completed=false){
  }catch(e){if(Mic.id===id&&e.message==='SESSION'){stopVoice();toast('다시 로그인해 주세요.')}}
 }
 async function voiceEvent(e){
+ if(e.type.startsWith('response.')&&(book.round||e.worksheet))return;
  switch(e.type){
   case 'closed':
    stopVoice();if(line&&!s.home)draw();
    if(e.reason==='SESSION'||e.reason==='RESTART'){resetView();profile=null;ready=connect().catch(()=>{});toast('다시 시작해 주세요.');return}
    problem=({IDLE:'잠깐 쉬자. 다시 누르면 이어갈게!',LIMIT:'10분 동안 이야기했어. 잠깐 쉬자!',CALL_LIMIT:'잠시 쉬었다가 다시 시작해 주세요.',PARENT:'보호자 계정으로 로그인해 주세요.',DEVICE:'마이크 권한을 확인해 주세요.',PLAYBACK:'이 브라우저에서 소리를 재생할 수 없어요.',UNSUPPORTED:'이 기기에서는 글로 이야기해 주세요.'})[e.reason]||'음성 연결이 끊겼어요. 한 번 더 누르거나 글로 답해 주세요.';
    break;
-  case 'ready':problem='';s.hint=0;draw();break;
+  case 'ready':problem='';s.hint=0;if(book.round)teach('start');else draw();break;
+  case 'conversation.item.input_audio_transcription.failed':
+   if(book.round){thinking=false;problem='잘 못 들었어. 다시 말하거나 눌러 볼까?'}break;
   case 'input_audio_buffer.speech_started':problem='';thinking=false;lastInput='';break;
   case 'input_audio_buffer.speech_stopped':thinking=true;break;
   case 'conversation.item.input_audio_transcription.completed':{
     const word=e.transcript?.trim().slice(0,200);
-    if(!word||word===lastInput)return;
-    heard=lastInput=word;
+    if(!word){thinking=false;paint();return}
+    if(word===lastInput)return;
+    lastInput=word;thinking=false;
     const cmd=DoraniVoice.command(word);
     if(cmd?.action==='stop'){await action('home');return}
     if(cmd?.action==='quiet'){stopVoice();return}
+    if(practice(word,cmd))return;
+    if(!book.round){
+      heard=word;
+      if(safetyRisk(word)||cmd?.action==='restart')book=new Workbook();
+      else if(!cmd||cmd.action==='greet')book.notice(word,'');
+    }
     if(cmd?.action==='switch'||cmd?.action==='friend'){
      const old=s.buddy;
      if(cmd.lang!==undefined)s.lang=profile.lang=cmd.lang;
@@ -340,6 +420,7 @@ async function voiceEvent(e){
        return;
      }
      progress();
+     if(book.round)teach('start');
     }
     draw();break;
   }
@@ -358,6 +439,7 @@ async function voiceEvent(e){
   }
   case 'response.output_audio_transcript.done':
    spokenLine=(e.transcript||spokenLine).slice(0,500);
+   book.hearInvitation(spokenLine);
    line={buddy:s.buddy,lang:s.lang,phase:'chat',clip:null,text:spokenLine,ko:'',examples:[]};
    draw();break;
   case 'response.done':
@@ -390,6 +472,7 @@ function play(mode='line'){
 audio.addEventListener('ended',()=>{stopAudio();});
 
 function resetView(){
+ book=new Workbook();
  voiceAllowed=false;
  sending++;busy=false;problem='';heard='';
  shut();stopVoice();stopAudio();line=null;
@@ -426,15 +509,19 @@ async function send(value,setting=false){
  const ticket=++sending;
  if(fromForm){words.value='';words.blur()}
  stopVoice();stopAudio();
+ if(!setting&&practice(value,DoraniVoice.command(value)))return;
  busy=true;problem='';paint();
  let replay=false;
  try{
-  const data=await api('turn',{text:value});
+  const data=await api('turn',{text:value,followUp:line.followUp});
   if(ticket!==sending)return;
 
   if(data.action==='stop'){resetView();return}
   setLine(data.line);
   profile.turns=data.turns;
+  if(['restart','safety'].includes(data.action))book=new Workbook();
+  if(['next','undo'].includes(data.action))book.leave();
+  if(['answer','fallback','repeat'].includes(data.action))book.notice(value,line.text,line.phase!=='repeat');
   s.hint=0;
   switch(data.action){
    case 'hint':case 'example':s.hint=1;break;
@@ -453,7 +540,7 @@ async function send(value,setting=false){
   }
   draw();
   if(panel==='settings')renderPanel();
-  if(replay&&line.clip!==null&&!panel&&!document.hidden)play(data.action==='slow'?'slow':'line');
+  if(replay&&!book.round&&line.clip!==null&&!panel&&!document.hidden)play(data.action==='slow'?'slow':'line');
  }catch(e){
   if(ticket!==sending)return;
   if(e.message==='RESTART'||e.message==='SESSION'){
@@ -470,6 +557,10 @@ async function send(value,setting=false){
 
 async function action(name,value){
  switch(name){
+  case 'workbook':if(!busy&&book.offer){book.start();teach('start')}break;
+  case 'pick':if(!busy)teach(book.choose(+value));break;
+  case 'clue':if(!busy&&book.round){book.round.hint=true;teach('hint')}break;
+  case 'leaveQuiz':if(!busy){book.leave();teach('skip')}break;
   case 'start':return start();
   case 'home':resetView();await api('end');break;
   case 'voice':

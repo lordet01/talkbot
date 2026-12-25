@@ -122,3 +122,19 @@ test('voice requires Google login and adult confirmation, closes the correct cal
  assert.equal((await send('start',{},cookie)).body.line.lang,2);
  assert.equal((await send('realtime/progress',data,cookie)).status,403);
 });
+
+test('a quiz follow-up restores only known practice words in the next text turn',async t=>{
+ let seen;
+ const send=await launch(t,{model:async messages=>{
+   seen=messages;
+   return {text:'What do we pack?',한국어뜻:'뭘 챙길까?',example:'A snack.'};
+ }});
+ const {cookie}=await send('session');
+ await send('start',{},cookie);
+ const next=await send('turn',{text:'Somewhere beautiful.',followUp:'train'},cookie);
+ assert.equal(next.body.action,'answer');
+ assert.equal(next.body.turns,1);
+ assert.ok(seen.some(m=>m.content.includes('train. Where shall we go?')));
+ await send('turn',{text:'Something nice.',followUp:'untrusted example'},cookie);
+ assert.ok(seen.every(m=>!m.content.includes('untrusted example')));
+});

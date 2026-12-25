@@ -66,3 +66,38 @@
  .live.talk-view{margin-bottom:18px}
 }
 .rt-status{background:var(--foam);color:var(--dark);font-weight:750;font-size:.95rem;border-radius:20px;padding:8px 14px}
+
+.try-game{background:#ffe29a;color:#60410e;gap:7px;min-height:45px;border-radius:22px;padding:7px 15px;font-weight:850;letter-spacing:-.03em}
+.try-game .chev{transform:rotate(-90deg);width:16px}
+.quiz .place{gap:8px}
+.quiz .riddle{display:flex;align-items:center;gap:16px}
+.quiz .phrase{font-size:calc(var(--head)*.86*var(--type));line-height:1.14}
+.quiz .target{font-size:clamp(64px,11vh,96px);line-height:1;flex-shrink:0}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0 10px}
+.tile{position:relative;flex-direction:column;gap:6px;min-height:clamp(110px,16vh,156px);padding:12px 4px;background:#fffefa;box-shadow:var(--raise);border:2px solid var(--edge);border-radius:23px;transition:transform .15s,border-color .15s}
+.tile .num{border-radius:50%;display:grid;place-items:center;color:var(--dark);background:var(--foam);width:26px;height:26px;line-height:1;font-size:1rem}
+.tile .emoji,.tile .sticker{font-size:clamp(58px,9vh,88px);line-height:1.1}
+.word .tile{min-height:clamp(86px,12vh,118px);font-size:calc(clamp(1rem,1.85vw,1.5rem)*var(--type));letter-spacing:-.04em;overflow-wrap:anywhere}
+.tile:disabled{opacity:.38;box-shadow:none}
+.tile:active:not(:disabled){border-color:var(--green)}
+@media(hover:hover){
+ .tile:hover:not(:disabled){transform:translateY(-4px);border-color:var(--green)}
+ .try-game:hover{background:#ffd16b}
+}
+.coach{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-weight:700;line-height:1.45;min-height:48px}
+.coach [role=status]{color:var(--dark)}
+.discovery{display:flex;align-items:center;text-align:left;gap:14px;margin-bottom:16px;padding:10px 16px;background:var(--foam);border-radius:20px;font-size:1.05rem;font-weight:700;color:var(--dark);line-height:1.4}
+.discovery b{display:block;font-size:1.1em;font-weight:900}
+.found-art{font-size:2.7rem;line-height:1}
+@media(max-width:800px){
+ .quiz .riddle{justify-content:center;gap:10px}
+ .quiz .phrase{font-size:calc(clamp(1.42rem,6vw,2rem)*var(--type))}
+ .tiles{gap:7px;margin:12px 0 6px}
+ .tile{border-radius:16px;min-height:95px;padding:7px 3px}
+ .tile .sticker,.tile .emoji,.quiz .target{font-size:clamp(40px,12vw,63px)}
+ .tile .num{height:22px;width:22px;font-size:.9rem}
+ .word .tile{min-height:76px}
+ .coach{min-height:42px;font-size:.95rem}
+ .try-game{font-size:.94rem;padding:6px 11px;gap:5px}
+ .discovery{margin-bottom:8px;font-size:.96rem}
+}

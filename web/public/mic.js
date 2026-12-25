@@ -20,24 +20,55 @@ const Mic=(()=>{
   if(current!==c)return;
   stop();c.notify({type:'closed',reason});
  }
+ function send(c,data){c.dc.send(JSON.stringify(data))}
+ function speak(c){
+  if(!c.queue)return;
+  c.pending=true;
+  send(c,c.queue);c.queue=null;
+ }
+ function lesson(active,phrase){
+  const c=current;
+  if(c?.dc?.readyState!=='open')return;
+  idle(c);
+  // During a card the client grades the transcript. Only one voice answers.
+  if(!!c.manual!==active){
+   c.manual=active;
+   const turn_detection={type:'server_vad',threshold:0.5,prefix_padding_ms:320,silence_duration_ms:420,
+    interrupt_response:true,create_response:!active};
+   send(c,{type:'session.update',session:{type:'realtime',audio:{input:{turn_detection}}}});
+  }
+  c.queue={type:'response.create'};
+  if(phrase)c.queue.response={metadata:{worksheet:'1'},
+   instructions:'As the same friendly language teacher, say exactly this line in its original language, with no additions. Then wait for the child. '+JSON.stringify(phrase)};
+  if(c.pending&&!c.cancelling){
+   c.cancelling=true;
+   send(c,{type:'response.cancel'});
+  }
+  if(c.speaking)send(c,{type:'output_audio_buffer.clear'});
+  if(!c.pending)speak(c);
+ }
  function event(c,e){
   if(current!==c)return;
   idle(c);
   switch(e.type){
    case 'input_audio_buffer.speech_started':c.speaking=false;c.interrupted=true;break;
-   case 'response.created':c.interrupted=false;break;
+   case 'response.created':
+    c.pending=true;c.interrupted=false;c.worksheet=e.response?.metadata?.worksheet==='1';break;
    case 'output_audio_buffer.started':c.speaking=true;break;
    case 'output_audio_buffer.cleared':case 'output_audio_buffer.stopped':c.speaking=false;break;
    case 'response.output_audio_transcript.delta':case 'response.output_audio_transcript.done':
     if(c.interrupted)return;
     break;
    case 'error':
-    if(e.error?.code==='response_cancel_not_active')return;
+    if(['response_cancel_not_active','output_audio_buffer_clear_failed'].includes(e.error?.code))return;
     return fail(c,'REALTIME');
    case 'response.done':
+    c.pending=false;c.cancelling=false;
     if(e.response?.status==='failed')return fail(c,'REALTIME');
+    speak(c);
     break;
   }
+  if(e.type.startsWith('response.'))e.worksheet=c.worksheet||!!c.cancelling;
   c.notify(e);
  }
  async function start(api,notify){
@@ -83,5 +114,5 @@ const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,lesson,get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();
