@@ -2,6 +2,8 @@ import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coa
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
 import {TALKY,picnicVoice,friends as roster} from './friends.js';
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
+import {profileChip,profileView} from './profiles.js';
+import {profileIntent} from './profile-command.js';
 import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
 import {spokenHelp,waitForAnswer,asksForTime,asksForModel} from './spoken-help.js';
@@ -37,8 +39,9 @@ const btn=(action,body,cl='',props='')=>`<button type="button" class="${cl}" dat
 const captionLabel=(t)=>`aria-label="${t}" title="${t}"`;
 const current=()=>buddies[s.buddy];
 let toastTimer;
-function toast(text){
- const el=byId('toast'); clearTimeout(toastTimer);el.textContent=text;el.hidden=false;
+function toast(text,profileNotice=false){
+ const el=byId('toast');
+ el.classList.toggle('profile-notice',profileNotice); clearTimeout(toastTimer);el.textContent=text;el.hidden=false;
  toastTimer=setTimeout(()=>el.hidden=true,2600);
 }
 let playSeq=0,playing='';
@@ -73,11 +76,17 @@ function accent(text,key){
  const stroke='<svg viewBox="0 0 120 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 13 Q44 1 114 9" fill="none" stroke="#ffcf70" stroke-width="8" stroke-linecap="round"/></svg>';
  return text.replace(key,'<mark>'+key+stroke+'</mark>');
 }
+const brand=stage.querySelector('.brand'),logo=brand.innerHTML;
+const activeChild=()=>profile?.profiles?.find(p=>p.id===profile.activeProfile);
 function drawHeader(){
+ const child=activeChild(),chip=profileChip(child,btn,esc);
+ brand.classList.toggle('child-brand',!!child&&!s.home);
+ brand.innerHTML=child&&!s.home?chip:logo;
+ brand.setAttribute('aria-label',child&&!s.home?'현재 프로필':'토키데이 TalkyDay');
  byId('app').classList.toggle('welcome',s.home);
- byId('tools').innerHTML=(s.home?'':growthBadge(profile?.growth,btn)+btn('learn',bookIcon+'<span>오늘의 영어</span>','learn-open',captionLabel('오늘의 영어'))+btn('history',icon('bubble')+'<span>대화 기록</span>','log-toggle','aria-label="대화 기록" aria-controls="history" aria-expanded="'+journal.open+'"'))+
+ byId('tools').innerHTML=(s.home?(profile?.profiles?.length>1?chip:''):growthBadge(profile?.growth,btn)+btn('learn',bookIcon+'<span>오늘의 영어</span>','learn-open',captionLabel('오늘의 영어'))+btn('history',icon('bubble')+'<span>대화 기록</span>','log-toggle','aria-label="대화 기록" aria-controls="history" aria-expanded="'+journal.open+'"'))+
     btn('settings',icon('settings'),'round settings-button',captionLabel('설정'))+
-    (s.home?'':btn('home',icon('stop')+'그만','finish'));
+    (s.home?'':btn('home',icon('stop')+'그만','finish',captionLabel('그만')));
 }
 function drawBuddy(){
  hero.dataset.friend=current()[0];
@@ -133,10 +142,11 @@ function settings(){
  const wide=document.fullscreenEnabled?btn('fullscreen',icon('expand')+(document.fullscreenElement?'전체 화면 종료':'전체 화면'),'tertiary'):'';
  return `<div class="settings-view">
   ${accountBlock()}
+  ${activeChild()?btn('profiles','우리 집 프로필 · '+esc(activeChild().name),'pill log-settings profile-link'):''}
   ${btn('growth',icon('twinkle')+'나의 성장 · 진도와 출석','pill log-settings growth-link')}
   ${btn('learn',bookIcon+'오늘의 영어 · 레벨 진단과 책장','pill log-settings')}
   ${install.mobile&&!install.standalone()?btn('install','<img width="32" height="32" src="/icon-180.png" alt="">홈 화면에 추가','pill install-entry'):''}
-  ${profile?.loggedIn||!s.home?btn('archive',icon('bubble')+'대화 기록'+(profile?.loggedIn?' · '+(profile.historyEnabled?'계정 저장 중':'저장 꺼짐'):''),'pill log-settings'):''}
+  ${profile?.loggedIn||!s.home?btn('archive',icon('bubble')+'대화 기록'+(profile?.loggedIn?' · '+(profile.historyEnabled?'프로필에 저장 중':'저장 꺼짐'):''),'pill log-settings'):''}
   <div><h3>이야기 친구</h3>${friends()}</div>
   <div><h3>배경색</h3><div class="colors">`+colors.map(([id,name,hex])=>radio('skin:'+id,`<span style="background:${hex}">${s.skin===id?icon('tick'):''}</span>${name}`,s.skin===id)).join('')+`</div></div>
   <div><h3>대화 글씨</h3>${choices('size',[['normal','기본'],['large','크게']])}</div>
@@ -207,7 +217,7 @@ function creditWorksheet(word){
 }
 function refreshAccount(){
  profile=null;resetView();ready=connect().catch(()=>{});
- toast('계정이 바뀌었어요. 다시 시작해 주세요.');
+ toast('계정이나 프로필이 바뀌었어요. 다시 시작해 주세요.');
 }
 function notifyTabs(){try{localStorage.setItem('dorani-account-change',String(Date.now()))}catch{}}
 window.addEventListener('storage',e=>{if(e.key==='dorani-account-change')refreshAccount()});
@@ -222,7 +232,23 @@ function restoreLook(){
  }catch{}
  applyLook();
 }
-async function api(path,data={}){
+// Keep the old call open just long enough to finish crediting its last answer.
+const credits=new Set();
+function api(path,data={}){
+ if(path==='realtime/close'&&credits.size){
+  // Tracks stop immediately. Finish the preceding credit before closing its server call.
+  return Promise.allSettled([...credits]).then(()=>request(path,data));
+ }
+ const pending=request(path,data);
+ if(path==='realtime/progress'||path==='growth/worksheet'||path==='history/preference'){
+  credits.add(pending);
+  const done=()=>credits.delete(pending);
+  pending.then(done,done);
+ }
+ return pending;
+}
+async function request(path,data){
+ if(path!=='session'&&profile?.historyTag)data={tag:profile.historyTag,...data};
 
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),21000);
@@ -234,8 +260,11 @@ async function api(path,data={}){
    return result;
  }finally{clearTimeout(timer)}
 }
+let connection=0;
 async function connect(){
- profile=await api('session');
+ const requestId=++connection,next=await api('session');
+ if(requestId!==connection)return;
+ profile=next;
  s.buddy=profile.buddy;s.lang=profile.lang;
  if(s.home)draw();
  if(panel==='settings')renderPanel();
@@ -244,12 +273,12 @@ async function connect(){
 function accountBlock(){
  if(!profile)return '<div class="account">연결 확인 중…</div>';
  const label=profile.loggedIn?'Google 계정 연결됨':profile.auth?'보호자 계정':'Google 로그인 준비 중';
- return `<div class="account"><div><b>${label}</b><small>${profile.loggedIn?'지금까지 '+profile.turns+'번 대답했어요.':profile.auth?'학습 진도와 출석을 저장할 수 있어요.':'지금은 로그인 없이 체험할 수 있어요.'}</small></div>
+ return `<div class="account"><div><b>${label}</b><small>${profile.loggedIn?esc(activeChild()?.name)+' · 지금까지 '+profile.turns+'번 대답했어요.':profile.auth?'아이별로 진도와 출석을 저장할 수 있어요.':'지금은 로그인 없이 체험할 수 있어요.'}</small></div>
  ${profile.loggedIn?btn('account','계정 관리','tertiary'):profile.auth?btn('account','Google 로그인','tertiary'):btn('account','연결 안내','tertiary')}</div>`;
 }
 function account(){
- const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송돼요. 대화 기록에서 저장을 켜면 대화 글과 음성 인식문, 퀴즈가 계정에 남아요. 녹음 파일은 보관하지 않아요. 보호자만 직접 체험해 주세요.</p>';
- if(profile?.loggedIn)return '<div class="information"><p>친구와 '+profile.turns+'번 주고받았어요. 친구와 언어, 학습 진도와 출석을 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','토키데이 학습 기록 삭제','text-only')+'</div>';
+ const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송돼요. 대화 기록에서 저장을 켜면 대화 글과 음성 인식문, 퀴즈가 해당 프로필에 남아요. 녹음 파일은 보관하지 않아요. 보호자만 직접 체험해 주세요.</p>';
+ if(profile?.loggedIn)return '<div class="information"><p>'+esc(activeChild()?.name)+' 프로필에서 친구와 '+profile.turns+'번 주고받았어요. 친구와 언어, 학습 진도와 출석을 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','모든 프로필과 학습 기록 삭제','text-only')+'</div>';
  if(!profile?.auth)return '<div class="information"><p>Google 로그인 설정을 준비하고 있어요. 지금은 로그인 없이 대화할 수 있어요.</p>'+note+btn('close','확인','pill')+'</div>';
  return '<div class="information"><p>실시간 음성 대화는 보호자 로그인이 필요해요. Google 계정으로 로그인하면 마지막 친구와 언어, 대화 횟수, 학습 진도와 출석을 다음에도 이어갈 수 있어요.</p>'+note+
  '<div id="login" role="status">Google 로그인 연결 중…</div></div>';
@@ -304,20 +333,24 @@ async function loginError(){
 }
 function help(){
  return `<div class="information"><p>마이크를 켜고 친구에게 말을 걸어 봐. 글로 답해도 돼.</p>
- <ul><li>“오늘 별 몇 개 모았어?”, “내 성장 기록 보여 줘”</li><li>“레벨 테스트”, “영어책 읽어 줘”, “파닉스 하자”, “단어 복습”, “역할놀이”</li><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
+ <ul><li>“토키야, 두 번째 프로필로 바꿔 줘.” “하늘 프로필로 바꿔 줘.”</li><li>“오늘 별 몇 개 모았어?”, “내 성장 기록 보여 줘”</li><li>“레벨 테스트”, “영어책 읽어 줘”, “파닉스 하자”, “단어 복습”, “역할놀이”</li><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
  <p>보호자가 Google로 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
 }
 function voiceInfo(){
  return `<div class="information"><p>실시간 대화 중에는 음성과 현재 대화 맥락을 OpenAI에 보내고 AI 음성으로 답을 받아요. API 사용료가 발생합니다. 지금은 보호자만 직접 체험해 주세요. 아동 음성이나 개인 정보는 보내지 마세요.</p>
- <p>${profile?.historyEnabled?'계정에 음성 인식문이 저장돼요.':'대화 기록에서 계정 저장을 켤 수 있어요.'} 음성 인식문은 실제 말과 다를 수 있어요.</p>
+ <p>프로필별로 대화 저장 여부가 달라요. ${profile?.historyEnabled?'현재 프로필은 음성 인식문을 저장해요.':'현재 프로필은 대화 저장이 꺼져 있어요.'} 음성 인식문은 실제 말과 다를 수 있어요.</p>
  <p>한 번에 최대 10분간 대화할 수 있어요. 마이크 버튼을 다시 누르면 연결을 끊어요.</p>
  <p>연결하면 선생님이 먼저 영어 놀이를 제안해요. “응”, “다른 거”, “그냥 얘기하자”라고 답하세요. 책을 읽다가 “잠깐만”, “이어서 읽어 줘”라고 해도 돼요.</p>
  <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
 }
 const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
- voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>토키데이에 저장한 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
+ voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 Google 계정에 연결된 모든 아이의 프로필, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
+ if(panel==='profiles'){
+  dialog.innerHTML=profileView({profiles:profile.profiles,activeProfile:profile.activeProfile,mode:profileMode,id:profileTarget},btn,esc);
+  return;
+ }
  if(panel==='growth'){dialog.innerHTML=growth.render();return}
  const [title,body]=sheets[panel];
  const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
@@ -327,6 +360,7 @@ function renderPanel(){
  if(panel==='account')showLogin();
 }
 function openPanel(which){
+ clearTimeout(toastTimer);byId('toast').hidden=true;
  if(!panel)returnTo=document.activeElement;
  if(panel==='growth')growth.close();
  resumeGrowth=which==='account'&&panel==='growth';
@@ -682,6 +716,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, .sample, .sample-more, .sample-help, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
+ profileGreeting=false;hideVoiceProfiles();
  cancelWait();
  proposal=null;recap=null;paused=false;
  if(story||narrator||lessonTrack)stopAudio();
@@ -773,6 +808,7 @@ function afterLesson(u){
 async function sayTeacher(text,continuous=false,slow=false){
  if(!text||!Mic.listening||panel||document.hidden)return;
  stopAudio();
+ if(profileGreeting){text='프로필을 바꿨어. '+(profile.historyEnabled?'이 프로필은 대화를 저장해. ':'')+text;profileGreeting=false}
  const task=narrator={continuous,call:Mic.id,unit};
  playing='study';updatePlayer();paint();
  const completed=await Mic.narrate(text,slow);
@@ -876,6 +912,7 @@ async function handleLessonVoice(word,e,cmd){
 }
 
 async function voiceEvent(e){
+ if(profileSaving&&e.type==='conversation.item.input_audio_transcription.completed')return;
  if(e.type.startsWith('response.')&&(unit||book.round||e.worksheet))return;
  switch(e.type){
   case 'attention':
@@ -899,7 +936,7 @@ async function voiceEvent(e){
    else if(s.lang===1&&line.clip===0&&study)suggest();
    else{
     if(line.math?.kind==='ask')Mic.localAnswer([],true);
-    draw();readyToAnswer();
+    draw();if(profileGreeting)sayTeacher(line.text);else readyToAnswer();
    }
    break;
   case 'weak':
@@ -923,6 +960,13 @@ async function voiceEvent(e){
     problem='';
     const cmd=DoraniVoice.command(word);
     if(cmd?.action==='stop'){await action('home');return}
+    hideVoiceProfiles();
+    const childRequest=profileIntent(word,profile?.profiles,profile?.activeProfile);
+    if(childRequest){
+     Mic.localAnswer(e.itemIds,false);
+     await handleProfile(childRequest,true,word);
+     return;
+    }
     const intent=growthIntent(word);
     if(intent){
      Mic.localAnswer(e.itemIds,false);
@@ -1062,7 +1106,8 @@ async function startVoice(){
  if(!voiceAllowed){openPanel('voice');return}
  stopAudio();problem='마이크 연결 중…';spokenLine='';
  face.warm();
- const promise=Mic.start(api,voiceEvent,s.manual);paint();await promise;
+ const tag=profile.historyTag;
+ const promise=Mic.start((path,fields)=>api(path,{...fields,tag}),voiceEvent,s.manual);paint();await promise;
 }
 function play(mode='line'){
  if(mode==='study'){
@@ -1091,6 +1136,7 @@ audio.addEventListener('ended',()=>{
 });
 
 function resetView(){
+ connection++;hideVoiceProfiles();byId('toast').hidden=true;
  worksheetId=null;
  unit=null;study=null;rev=null;guide='';proposal=null;recap=null;paused=false;
  journal.reset();
@@ -1098,6 +1144,7 @@ function resetView(){
  voiceAllowed=false;
  sending++;busy=false;problem='';heard='';
  shut();stopVoice();stopAudio();line=null;
+ beforeSpeech=clarified=prompt=null;spokenLine='';support=initialSupport();clips=[];
  Object.assign(s,{buddy:profile?.buddy??TALKY,lang:profile?.lang??1,home:true,hint:0,caption:0});
  draw();
 }
@@ -1106,17 +1153,21 @@ function setLine(next){
  if(s.lang!==line.lang||line.clip===null&&s.caption===2)s.caption=0;
  s.lang=profile.lang=line.lang;s.buddy=profile.buddy=line.buddy;
 }
-async function start(){
+async function start(silent=false){
  if(lock||!s.home)return;
  lock=true;
  try{
+   const ticket=sending;
    await ready;
+   if(ticket!==sending||panel)return;
    if(!profile)await connect();
-   const data=await api('start').catch(async err=>{
+   if(ticket!==sending||panel||!profile)return;
+   const owner=profile;
+   const data=await api('start').catch(err=>{
      if(err.message!=='SESSION')throw err;
-     await connect();return api('start');
+     if(profile===owner)refreshAccount();
    });
-   if(panel)return;
+   if(!data||ticket!==sending||owner!==profile||panel)return;
    if(data.historyTag!==profile.historyTag){refreshAccount();return}
    profile.historyEnabled=data.historyEnabled;
    profile.growth=data.growth;worksheetId=data.journal;worksheetRound=0;
@@ -1124,7 +1175,7 @@ async function start(){
    support=data.support||initialSupport(study?.result);clips=data.recordings||[];
    setLine(data.line);s.home=false;s.hint=0;journal.begin(data);draw();
    face.react('joy');
-   if(s.auto&&line.clip!==null)play();
+   if(!silent&&s.auto&&line.clip!==null)play();
  }catch{toast('친구에게 연결하지 못했어. 잠시 뒤 다시 눌러 줘.')}
  finally{lock=false}
 }
@@ -1209,10 +1260,15 @@ async function studyAction(action,params={},continuous=false,silent=false){
  }finally{if(ticket===sending){busy=false;paint()}}
 }
 async function send(value,setting=false,observed=false){
- if(busy||s.home||(!setting&&panel))return;
+ if(busy||profileSaving||s.home||(!setting&&panel))return;
 
  const words=byId('words');
  if(!value.trim())return;
+ const childRequest=!setting&&profileIntent(value,profile?.profiles,profile?.activeProfile);
+ if(childRequest){
+  if(words)words.value='';
+  return handleProfile(childRequest,false,value);
+ }
  if(!setting&&growthIntent(value)){
   if(words)words.value='';
   openPanel('growth');return;
@@ -1287,8 +1343,144 @@ async function send(value,setting=false,observed=false){
 }
 
 
+let profileMode='list',profileTarget=null,profileSaving=false,profileGreeting=false,resumeMic=false;
+function showProfiles(mode='list',id=null){
+ if(!profile?.loggedIn)return openPanel('account');
+ profileMode=mode;profileTarget=id;
+ openPanel('profiles');
+}
+async function readProfiles(){
+ const owner=profile,version=owner?.profileVersion;
+ if(!owner?.loggedIn)return;
+ try{
+  const fresh=await api('profiles/list',{tag:owner.historyTag});
+  if(profile!==owner||version!==owner.profileVersion||version===fresh.profileVersion)return;
+  if(panel==='profiles'&&profileMode!=='list')return;
+  Object.assign(owner,fresh);
+  drawHeader();
+  if(panel==='profiles')renderPanel();
+ }catch(e){
+  if(profile===owner&&(e.message==='SESSION'||e.message==='LOGIN'))refreshAccount();
+ }
+}
+function profileError(code){
+ const message=({
+  PROFILE_NAME:'별명은 한글이나 영문으로 띄어쓰기 없이 1~10자로 지어 주세요.',
+  PROFILE_DUPLICATE:'이미 쓰고 있는 별명이에요. 다른 별명을 골라 주세요.',
+  PROFILE_AVATAR:'그림을 하나 골라 주세요.',
+  PROFILE_CHANGED:'다른 기기에서 프로필이 바뀌었어요. 다시 골라 주세요.',
+  PROFILE_ACTIVE:'사용 중인 프로필이에요. 다른 프로필로 바꾼 뒤 지워 주세요.',
+  PROFILE_MISSING:'이 프로필을 찾지 못했어요. 프로필 목록을 다시 열어 주세요.',
+  HISTORY:'아직 대화 기록을 저장하지 못했어요. 다시 시도해 주세요.',
+  BUSY:'답을 마치고 프로필을 바꿔 주세요.',
+  SLOW_DOWN:'잠시 기다린 뒤 다시 해 주세요.'
+ })[code]||'연결을 확인하고 다시 시도해 주세요.';
+ const error=dialog.querySelector('[data-profile-error]');
+ if(error){
+  error.textContent=message;error.hidden=false;
+  error.scrollIntoView({block:'nearest'});
+ }else toast(message);
+}
+async function changeProfile(op,fields,byVoice=false){
+ if(profileSaving||!profile?.loggedIn)return;
+ if(lock||busy||switching)return profileError('BUSY');
+ const owner=profile,chatting=!s.home,changing=op==='switch'||op==='add';
+ const call=Mic.id;
+ profileSaving=true;
+ resumeMic=!!(byVoice&&voiceAllowed&&Mic.listening&&!document.hidden);
+ try{
+  if(changing){
+   stopAudio();
+   if(call)Mic.muteForReading(true);
+   const [saved]=await Promise.all([journal.drain(),saveQueue,...credits]);
+   if(profile!==owner)return;
+   if(!saved)throw Error('HISTORY');
+   if(call!==Mic.id)resumeMic=false;
+   stopVoice();
+  }
+  const next=await api('profiles/'+op,{...fields,tag:owner.historyTag,version:owner.profileVersion});
+  if(profile!==owner)return;
+  if(!changing){
+   owner.profiles=next.profiles;owner.profileVersion=next.profileVersion;
+   drawHeader();showProfiles();
+   toast(op==='rename'?'프로필을 수정했어요.':'프로필을 삭제했어요.');
+   return;
+  }
+  profile=next;
+  notifyTabs();resetView();
+  toast(activeChild().name+' 프로필로 바꿨어.'+(next.historyEnabled?' 대화 저장 중이야.':''),true);
+  if(chatting){
+   await start(resumeMic);
+   if(resumeMic&&next===profile&&!s.home&&!panel&&!document.hidden){
+    voiceAllowed=true;
+    profileGreeting=true;
+    await startVoice();
+   }
+  }
+ }catch(e){
+  if(profile!==owner)return;
+  if(e.message==='SESSION'||e.message==='LOGIN')return refreshAccount();
+  if(call&&call===Mic.id)Mic.muteForReading(false);
+  if(e.message==='PROFILE_CHANGED'){
+   showProfiles();
+   await readProfiles();
+   if(profile===owner&&panel==='profiles')renderPanel();
+  }
+  profileError(e.message);
+ }finally{
+  profileSaving=false;resumeMic=false;
+ }
+}
+let profileTimer;
+function hideVoiceProfiles(){
+ clearTimeout(profileTimer);
+ byId('voice-profiles')?.remove();
+}
+function voiceProfiles(){
+ hideVoiceProfiles();byId('toast').hidden=true;
+ const card=document.createElement('div');
+ card.id='voice-profiles';card.setAttribute('aria-label','우리 집 프로필');
+ card.innerHTML=profile.profiles.map((p,i)=>profileChip(p,(_,body,cls,props)=>
+  btn('profile-switch:'+p.id,'<b>'+(i+1)+'</b>'+body,cls,p.id===profile.activeProfile?'disabled aria-current="true"':props),esc)).join('');
+ stage.append(card);
+ profileTimer=setTimeout(hideVoiceProfiles,15000);
+ sayTeacher('누구랑 이야기할까? 별명이나 순서 뒤에 프로필로 바꿔 줘, 라고 말해 봐.');
+}
+async function handleProfile(intent,voice,text){
+ if(!profile?.loggedIn)return openPanel('account');
+ if(intent.action==='manage'||(!voice&&intent.action==='list')){showProfiles();return readProfiles()}
+ if(intent.action!=='switch'){
+  const owner=profile,call=Mic.id,ticket=sending;
+  await readProfiles();
+  if(profile!==owner||call!==Mic.id||panel||ticket!==sending||s.home||profileSaving||document.hidden)return;
+  if(intent.action==='list')return voiceProfiles();
+  intent=profileIntent(text,profile.profiles,profile.activeProfile)||{action:'missing'};
+ }
+ if(intent.action==='switch')return changeProfile('switch',{id:intent.id},voice);
+ const message=intent.action==='current'?'이미 이 프로필로 이야기하고 있어!':
+  intent.action==='ambiguous'?'누구인지 헷갈려. 프로필에 적힌 별명을 다시 말해 줄래?':
+  '프로필을 못 찾았어. 별명 뒤에 “프로필로 바꿔 줘”라고 해 볼까?';
+ toast(message,true);
+ if(voice)sayTeacher(message);
+}
 async function action(name,value){
+ if(profileSaving)return;
  switch(name){
+  case 'profiles':showProfiles();return readProfiles();
+  case 'profile-add':return showProfiles('add');
+  case 'profile-edit':return showProfiles('edit',value);
+  case 'profile-remove':return showProfiles('remove',value);
+  case 'profile-switch':return changeProfile('switch',{id:value});
+  case 'profile-confirm':
+   if(profileMode==='remove'&&profileTarget===value)return changeProfile('remove',{id:value});
+   return;
+  case 'profile-save':{
+   const form=dialog.querySelector('#profile-form');
+   if(!form)return;
+   const values=new FormData(form);
+   return changeProfile(profileMode==='edit'?'rename':'add',
+     {id:profileTarget,name:values.get('name'),avatar:Number(values.get('avatar'))});
+  }
   case 'growth':openPanel('growth');return;
   case 'growth-calendar':case 'growth-date':case 'growth-retry':
   case 'peer-metric':case 'peer-edit':case 'peer-cancel':case 'peer-save':case 'peer-off':
@@ -1312,7 +1504,13 @@ async function action(name,value){
   case 'home':{
    if(lock)return;
    lock=true;
-   try{stopVoice();await journal.flush();resetView();await api('end')}finally{lock=false}
+   const owner=profile;
+   try{
+    stopVoice();
+    await Promise.allSettled([journal.flush(),saveQueue,...credits]);
+    if(profile!==owner)return;
+    resetView();await api('end',{tag:owner.historyTag});
+   }finally{lock=false}
    break;
   }
   case 'voice':
@@ -1347,14 +1545,22 @@ async function action(name,value){
   }
   case 'install':case 'settings':case 'help':case 'account':case 'eraseConfirm':openPanel(name);break;
   case 'google':if(loginReady)await loginReady().catch(loginError);break;
-  case 'logout':case 'erase':
+  case 'logout':case 'erase':{
+   const owner=profile;
    voiceAllowed=false;
-   if(name==='logout')await journal.flush();await api(name);notifyTabs();profile=null;resetView();ready=connect();await ready;toast(name==='erase'?'토키데이 학습 기록을 지웠어요.':'로그아웃했어요.');break;
+   if(name==='logout')await Promise.allSettled([journal.flush(),saveQueue,...credits]);
+   if(profile!==owner)return;
+   await api(name,{tag:owner.historyTag});
+   if(profile!==owner)return;
+   notifyTabs();profile=null;resetView();ready=connect();await ready;
+   toast(name==='erase'?'모든 프로필을 지웠어요.':'로그아웃했어요.');break;
+  }
   case 'close':shut();break;
   case 'buddy':
     if(busy||lock){toast('답이 오면 바꿀 수 있어요.');return}
     if(s.home){
-     const updated=await api('friend',{buddy:+value});
+     const owner=profile,updated=await api('friend',{buddy:+value});
+     if(owner!==profile)return;
      s.buddy=profile.buddy=updated.buddy;draw();renderPanel();
     }else await send(buddies[+value][1]+' 불러 줘',true);
     break;
@@ -1394,22 +1600,25 @@ document.addEventListener('focusout',e=>{if(e.target.closest('.hold'))releaseHol
 document.addEventListener('focusin',e=>{if(e.target.id==='words'&&Mic.active){stopVoice();problem='글로 이야기하는 동안 마이크는 꺼져 있어.';paint()}});
 document.addEventListener('submit',e=>{
  e.preventDefault();
+ if(e.target.id==='profile-form'){action('profile-save');return}
  if(e.target.id==='write'&&!busy)send(byId('words').value.trim());
 });
 document.addEventListener('click',e=>{
+ if(profileSaving)return;
  if(e.target===overlay){shut();return}
  const target=e.target.closest('button[data-do]');
  if(!target||target.disabled||(panel&&!dialog.contains(target)))return;
  action(...target.dataset.do.split(':')).catch(()=>toast('연결을 확인하고 다시 시도해 주세요.'));
 });
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&profileSaving){resumeMic=false;return}
  if(e.key==='Escape'){if(panel)shut();else if(journal.open)journal.toggle();else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
  if(e.key!=='Tab'||!panel)return;
  const els=dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),summary,iframe'),first=els[0],last=els[els.length-1];
  if(e.shiftKey&&[first,dialog].includes(document.activeElement)){e.preventDefault();last.focus()}
  else if(!e.shiftKey&&last===document.activeElement){e.preventDefault();first.focus()}
 });
-function rest(){journal.flush();stopVoice();stopAudio();voiceAllowed=false}
+function rest(){resumeMic=false;journal.flush();stopVoice();stopAudio();voiceAllowed=false}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rest();else if(panel==='growth')growth.refresh()});
 window.addEventListener('pagehide',rest);
 restoreLook();draw();

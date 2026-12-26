@@ -48,21 +48,29 @@ export function growthStore(db){
   const date=todayKey(now);
   join.run(owner,band,date,owner,date);
  }
- const membership=db.prepare('SELECT band FROM growth_opt_in WHERE owner=? AND since<=?');
+ // A family contributes at most one vote, even with multiple participating
+ // siblings. Standalone growth stores may still only have legacy learner IDs.
+ const hasProfiles=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='learner_profiles'").get();
+ const profileJoin=hasProfiles?'LEFT JOIN learner_profiles f ON f.learner=p.owner':'';
+ const household=hasProfiles?'coalesce(f.account,p.owner)':'p.owner';
+ const membership=db.prepare(`SELECT p.band,${household} AS family FROM growth_opt_in p ${profileJoin}
+  WHERE p.owner=? AND p.since<=?`);
  const cohort=`
   WITH daily AS (
-   SELECT d.owner, (${tally}) - CASE WHEN d.day=p.since THEN p.baseline ELSE 0 END AS n
+   SELECT d.owner,${household} AS family,(${tally}) - CASE WHEN d.day=p.since THEN p.baseline ELSE 0 END AS n
    FROM growth_opt_in p JOIN growth_days d ON d.owner=p.owner AND d.day>=p.since
-   WHERE p.band=? AND p.owner<>? AND d.day BETWEEN ? AND ?
+   ${profileJoin}
+   WHERE p.band=? AND ${household}<>? AND d.day BETWEEN ? AND ?
   ), weekly AS (
-   SELECT owner,sum(min(?,n)) AS points FROM daily WHERE n>0 GROUP BY owner
+   SELECT owner,family,sum(min(?,n)) AS points FROM daily WHERE n>0 GROUP BY owner,family
   )`;
  const comparison=db.prepare(`${cohort}
-  SELECT sum(points) AS points,count(*) AS participants FROM weekly HAVING count(*)>=?`);
+  SELECT sum(points) AS points,count(*) AS participants
+  FROM (SELECT avg(points) AS points FROM weekly GROUP BY family) HAVING count(*)>=?`);
  function peers(owner,today,start){
-  const band=membership.get(owner,today)?.band;
+  const {band,family}=membership.get(owner,today)??{};
   if(!band)return {band:null,state:'off',average:null};
-  const group=comparison.get(band,owner,start,today,goal,minPeers);
+  const group=comparison.get(band,family,start,today,goal,minPeers);
   if(!group)return {band,state:'waiting',average:null};
   const average=rounded(group.points,group.participants*week*goal);
   return {band,state:'ready',average};
@@ -74,18 +82,19 @@ export function growthStore(db){
  let totals;
  function courseComparison(owner,booksTotal,wordsTotal,now=Date.now()){
   const today=todayKey(now),start=iso(dayNumber(now)-week+1);
-  const band=membership.get(owner,today)?.band;
+  const {band,family}=membership.get(owner,today)??{};
   if(!band||![booksTotal,wordsTotal].every(n=>Number.isSafeInteger(n)&&n>0))return null;
   if(!totals){
    if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='english'").get())
-    return comparison.get(band,owner,start,today,goal,minPeers)?{books:0,words:0}:null;
+    return comparison.get(band,family,start,today,goal,minPeers)?{books:0,words:0}:null;
    totals=db.prepare(`${cohort}
-    SELECT count(*) AS participants,
-     sum(min(?,(SELECT count(DISTINCT key) FROM json_each(e.data,'$.read')))) AS books,
-     sum(min(?,(SELECT count(DISTINCT key) FROM json_each(e.data,'$.review')))) AS words
-    FROM weekly w LEFT JOIN english e ON e.owner=w.owner HAVING count(*)>=?`);
+    SELECT count(*) AS participants,sum(books) AS books,sum(words) AS words FROM (
+     SELECT avg(min(?,(SELECT count(DISTINCT key) FROM json_each(e.data,'$.read')))) AS books,
+      avg(min(?,(SELECT count(DISTINCT key) FROM json_each(e.data,'$.review')))) AS words
+     FROM weekly w LEFT JOIN english e ON e.owner=w.owner GROUP BY w.family
+    ) HAVING count(*)>=?`);
   }
-  const group=totals.get(band,owner,start,today,goal,booksTotal,wordsTotal,minPeers);
+  const group=totals.get(band,family,start,today,goal,booksTotal,wordsTotal,minPeers);
   if(!group)return null;
   return {books:rounded(group.books,group.participants*booksTotal),
    words:rounded(group.words,group.participants*wordsTotal)};

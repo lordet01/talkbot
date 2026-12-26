@@ -41,7 +41,7 @@ export function studyScreen({unit:u,study:d,samples='',gloss='',btn,esc,icon,pla
  const level=n=>'Lv. '+n;
  const primary=b('today',d.next==='test'?(d.active?'이어서 풀기':'레벨 찾기 시작'):names[d.next]+' 시작','go');
  const head=(title,tag='')=>'<div class="learn-head">'+(k==='hub'?bookIcon:b('hub','‹ 오늘의 영어','plain'))+'<strong>'+esc(title)+'</strong><span>'+esc(tag)+'</span>'+b('leave',icon('close')+'<span class="visually">대화로 돌아가기</span>','plain exit')+'</div>';
- const save=loggedIn?'진단 결과와 복습 일정, 읽은 쪽은 계정에 저장돼요.':'로그인 전에는 임시로 저장해요. 로그인하면 계정 기록으로 바뀌어요.';
+ const save=loggedIn?'진단 결과와 복습 일정, 읽은 쪽은 이 프로필에 저장돼요.':'로그인 전에는 임시로 저장해요. 로그인하면 계정 기록으로 바뀌어요.';
  const wrap=body=>'<section class="studio '+k+'" aria-label="오늘의 영어">'+(offer?'<p class="voice-offer">'+icon('volume')+esc(offer.text)+'</p>':'')+body+(active&&!['test','scene','check','vocab','phonics','feedback'].includes(k)?manual?voiceButton():btn('voice','마이크 끄기','learn-button'):'')+'</section>';
  if(k==='hub'){
   const plan=d.active?'지난번에 '+d.active.done+'문제까지 풀었어.':!d.result?'듣기부터 말하기까지 15문제. 중간에 쉬어도 돼.':

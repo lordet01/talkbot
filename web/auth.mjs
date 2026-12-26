@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { archive } from './history.mjs';
 import { courses } from './english.mjs';
 import { growthStore } from './growth.mjs';
+import { profileStore } from './profiles.mjs';
 
 const firebaseKeys=createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 const googleKeys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
@@ -73,6 +74,21 @@ export function accounts(path,secure) {
   'CREATE INDEX IF NOT EXISTS expires ON sessions(expires);');
  const name=secure?'__Host-dorani':'local_dorani';
  const guests=new Map(),challenges=new Map();
+ function atomic(write){
+   db.exec('BEGIN IMMEDIATE');
+   try{
+     const result=write();
+     db.exec('COMMIT');
+     return result;
+   }catch(error){
+     db.exec('ROLLBACK');
+     throw error;
+   }
+ }
+ const {login,select,erase:eraseFamily,profiles}=profileStore(db,atomic);
+ const session=db.prepare(`SELECT s.id,s.learner,s.expires,p.account,l.lang,l.buddy,l.turns
+   FROM sessions s JOIN learners l ON l.id=s.learner JOIN learner_profiles p ON p.learner=s.learner
+   WHERE s.id=? AND s.expires>?`);
  const prune=()=>{
    const now=Date.now();
    db.prepare('DELETE FROM sessions WHERE expires<=?').run(now);
@@ -87,27 +103,38 @@ export function accounts(path,secure) {
    const id=digest((req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'');
    const guest=guests.get(id);
    if(guest?.expires>Date.now())return {id,...guest};
-   return db.prepare('SELECT sessions.id,learner,lang,buddy,turns FROM sessions JOIN learners ON learners.id=sessions.learner WHERE sessions.id=? AND expires>?').get(id,Date.now());
+   return session.get(id,Date.now());
  }
- function create(res,learner){
+ function create(res,account){
    const token=random(),id=digest(token);
-   const ttl=learner?604800:7200,expires=Date.now()+ttl*1000;
-   if(learner){
-     db.prepare('INSERT OR IGNORE INTO learners(id,buddy) VALUES(?,?)').run(learner,TALKY);
-     db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(id,learner,expires);
+   const ttl=account?604800:7200,expires=Date.now()+ttl*1000;
+   if(account){
+     atomic(()=>db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(id,login(account),expires));
    }else{
      if(guests.size>=4000)guests.delete(guests.keys().next().value);
      guests.set(id,{lang:1,buddy:TALKY,turns:0,expires});
    }
    cookie(res,token,ttl);
-   return {id,learner,...(learner?db.prepare('SELECT lang,buddy,turns FROM learners WHERE id=?').get(learner):guests.get(id))};
+   return account?session.get(id,Date.now()):{id,...guests.get(id)};
+ }
+ profiles.switch=function(res,user,profileId){
+   const token=random(),id=digest(token);
+   const next=atomic(()=>{
+     select(user,profileId,id);
+     const row=session.get(id,Date.now());
+     if(!row)throw Object.assign(Error('SESSION'),{status:401});
+     return row;
+   });
+   challenges.delete(user.id);
+   cookie(res,token,Math.ceil((next.expires-Date.now())/1000));
+   return next;
  }
  function revoke(res,user,erase=false){
    cookie(res,'',0);
    if(!user)return;
    guests.delete(user.id);challenges.delete(user.id);
-   db.prepare('DELETE FROM sessions WHERE id=?').run(user.id);
-   if(erase&&user.learner)db.prepare('DELETE FROM learners WHERE id=?').run(user.learner);
+   if(erase&&user.learner)atomic(()=>eraseFamily(user));
+   else db.prepare('DELETE FROM sessions WHERE id=?').run(user.id);
  }
  function save(user,state,count){
    if(user.learner){
@@ -131,16 +158,11 @@ export function accounts(path,secure) {
  // must commit together, including when another device advances the course.
  function credit(user,kind,write){
    if(!user.learner||!kind)return write();
-   db.exec('BEGIN IMMEDIATE');
-   try{
+   return atomic(()=>{
      const result=write();
      growth.record(user.learner,kind);
-     db.exec('COMMIT');
      return result;
-   }catch(error){
-     db.exec('ROLLBACK');
-     throw error;
-   }
+   });
  }
- return {history:archive(db),course:courses(db,guests),support:supportStore(db,guests),growth,credit,read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
+ return {history:archive(db),course:courses(db,guests),support:supportStore(db,guests),profiles,growth,credit,read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
 }

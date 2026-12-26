@@ -54,11 +54,11 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
  }
  function status(){
   if(!profile()?.loggedIn)return '이번 대화만 표시';
-  if(!profile().historyEnabled)return '계정 저장 꺼짐';
+  if(!profile().historyEnabled)return '저장 꺼짐';
   if(live?.removed)return '저장 종료';
   if(live?.failed)return '저장 지연';
   if(live?.saving)return '저장 중';
-  return live?.sent?'계정에 저장됨':'계정 저장 켜짐';
+  return live?.sent?'저장됨':'저장 켜짐';
  }
  function updateStatus(){
   const node=panel.querySelector('.log-status');
@@ -112,6 +112,7 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
   const near=!old||atEnd(old);
   const scroll=old?.scrollTop||0;
   const rec=active(),user=profile(),archive=mode==='list',now=mode==='now';
+  const child=user?.profiles?.find(p=>p.id===user.activeProfile);
   const title=archive?'지난 대화':now?'지금 대화':day(rec.started);
   const nav=(live&&!now?btn('log:now','지금 대화','log-link'):'')+
     (!archive&&user?.loggedIn?btn('log:list','지난 대화','log-link'):'');
@@ -132,9 +133,9 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
    }
   }
   if(!user?.loggedIn)notice='<div class="log-note">로그인하면 새 대화가 시작돼요. 지금 기록은 먼저 내려받으세요.'+(user?.auth?btn('log:login','로그인','log-link'):'')+'</div>';
-  else if((now||archive)&&!user.historyEnabled&&!live?.removed)notice='<div class="log-note">지금부터 대화 글과 음성 인식문을 이 계정에 저장해요. 현재 대화도 포함해요.'+btn('log:on','저장 켜기','log-link')+'</div>';
-  else if(archive&&user.historyEnabled)foot='<span>계정 자동 저장 중</span>'+btn('log:off','저장 끄기','log-link');
-  panel.innerHTML='<div class="log-top"><div><strong>'+title+'</strong>'+(now?'<small class="log-status">'+status()+'</small>':'')+'</div>'+nav+
+  else if((now||archive)&&!user.historyEnabled&&!live?.removed)notice='<div class="log-note">지금부터 대화 글과 음성 인식문을 이 프로필에 저장해요. 현재 대화도 포함해요.'+btn('log:on','저장 켜기','log-link')+'</div>';
+  else if(archive&&user.historyEnabled)foot='<span>프로필에 저장 중</span>'+btn('log:off','저장 끄기','log-link');
+  panel.innerHTML='<div class="log-top"><div><strong>'+title+'</strong>'+(now||child?'<small class="log-status">'+(child?esc(child.name)+(now?' · ':''):'')+(now?status():'')+'</small>':'')+'</div>'+nav+
    btn('log:close',icon('close'),'log-close','aria-label="기록 접기"')+'</div>'+notice+
    '<div class="log-body" tabindex="0" role="'+(now?'log':'region')+'" aria-label="'+title+'">'+body+'</div>'+
    (foot?'<div class="log-foot">'+foot+'</div>':'');
@@ -177,7 +178,8 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
    const link=document.createElement('a');
    link.href=URL.createObjectURL(blob);
    const d=new Date(rec.started);
-   link.download='토키데이-'+[d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join('-')+'.'+op;
+   const child=profile()?.profiles?.find(p=>p.id===profile().activeProfile);
+   link.download='토키데이-'+(child?child.name+'-':'')+[d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join('-')+'.'+op;
    document.body.append(link);link.click();link.remove();
    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
    return;
@@ -197,7 +199,7 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
     if(user!==profile())return;
     user.historyEnabled=result.enabled;
     if(result.enabled)await flush();
-    if(user===profile()){render();toast(result.enabled?'계정에 대화 저장을 켰어요.':'자동 저장을 껐어요. 이전 기록은 유지돼요.')}
+    if(user===profile()){render();toast(result.enabled?'이 프로필의 대화 저장을 켰어요.':'자동 저장을 껐어요. 이전 기록은 유지돼요.')}
    }
   }catch(e){if(v===version)error(e)}
  }
@@ -208,7 +210,11 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
   e.stopPropagation();action(op,id).catch(error);
  });
  return {
-  add,flush,get open(){return !panel.hidden},
+  add,flush,async drain(){
+   const rec=live;
+   await flush(rec);
+   return !rec?.failed||rec.removed||!profile()?.historyEnabled;
+  },get open(){return !panel.hidden},
   toggle(){toggle(panel.hidden)},
   reset(){toggle(false);live=null},
   begin(data){

@@ -410,3 +410,54 @@
  html:not(.tablet) #app .live .answers{margin:0}
  html:not(.tablet) #app .live .try-game{min-height:38px}
 }
+
+/* Keep the start button central. On calls the learner replaces the wordmark. */
+html #app:not(.welcome) .brand.child-brand{min-width:0;padding:0;font-size:1rem}
+#app .child-brand .profile-chip{max-width:100%;font-weight:800;font-size:1.04rem;min-height:46px}
+#app .child-brand .profile-chip:hover{background:var(--foam)}
+#app .top .profile-face{width:35px;height:35px;transform:none}
+#app .top .profile-chevron{width:17px;height:17px;transform:none}
+#app.welcome .tools{min-width:0}
+#app.welcome .brand{flex:none}
+#app .tools .profile-chip{max-width:100%;min-width:0}
+#app .profile-chip .profile-name{min-width:0}
+#dialog .profile-link{background:#fff1d3;color:#745023}
+@media(max-width:550px){
+ html:not(.tablet) #app .top .profile-chip{min-height:41px;gap:4px;padding:3px 8px 3px 4px}
+ html:not(.tablet) #app .top .profile-face{width:32px;height:32px}
+ html:not(.tablet) #app:not(.welcome) .brand.child-brand .profile-name{display:block;font-size:.92rem}
+ html:not(.tablet) #app:not(.welcome) .brand.child-brand .profile-chevron{display:none}
+}
+@media(max-width:379px){
+ html:not(.tablet) #app:not(.welcome) .brand.child-brand .profile-name{display:none}
+ html:not(.tablet) #app:not(.welcome) .brand .profile-chip{padding:4px}
+ html:not(.tablet) #app.welcome .profile-chip .profile-chevron{display:none}
+}
+
+
+#history .log-top>div{min-width:0}
+#history .log-top .log-status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#dialog .growth-head h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:425px){
+ html:not(.tablet) #app:not(.welcome) .child-brand~.tools .finish{padding:0;min-width:41px;font-size:0}
+ html:not(.tablet) #app:not(.welcome) .child-brand~.tools .finish svg{font-size:19px}
+}
+
+
+#voice-profiles{
+ position:fixed;top:calc(var(--top) + 14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ z-index:5;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:12px;max-height:30vh;
+ width:max-content;max-width:calc(100% - 30px);overflow:auto;border-radius:23px;background:#fffaf0;
+ box-shadow:0 5px 22px #2a38273d;
+}
+#voice-profiles .profile-chip{box-shadow:0 2px 0 #e3ddcf;border:1px solid #e9e1cf;padding-left:10px}
+#voice-profiles .profile-chip:disabled{background:#d9f6ec;border-color:#86c7af;opacity:1}
+#voice-profiles b{color:var(--green)}
+#voice-profiles .profile-chevron{display:none}
+
+
+#toast.profile-notice{
+ top:calc(var(--top) + 14px + env(safe-area-inset-top));bottom:auto;
+ min-width:0;width:max-content;max-width:90%;padding:10px 16px;font-size:.96rem;
+ border-radius:20px;box-shadow:0 4px 14px #132d2e2e
+}

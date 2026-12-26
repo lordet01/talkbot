@@ -55,7 +55,7 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
  .replace('class="hero sheet pos0"','class="hero sheet pos5"')
  .replace(/<link rel="icon"[^>]*>/,'')
  .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" type="image/png" href="/icon-192.png">'+
-   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="stylesheet" href="/growth.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
+   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/profiles.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
    '<meta name="apple-mobile-web-app-title" content="토키데이"><meta name="mobile-web-app-capable" content="yes">'+
    '<meta name="author" content="myme.corp.ou"><link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">'+
    '<link rel="preload" href="/talky.webp" as="image"><link rel="preload" href="/media/Things.png" as="image"></head>')
@@ -72,7 +72,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth)\.(?:js|css)|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles)\.(?:js|css)|profile-command\.js|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -135,8 +135,14 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     users.growth.courseComparison(u.learner,course.booksTotal,course.wordsTotal,now):null;
    return {...stats,course,comparison};
  }
+ function registry(u){
+   const profiles=u.learner?users.profiles.list(u):[];
+   return {profiles,activeProfile:u.learner?users.profiles.active(u):null,
+    profileVersion:u.learner?digest(JSON.stringify(profiles)):null};
+ }
  function profile(u){
    return {loggedIn:!!u.learner,turns:u.turns,growth:badge(u),lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
+      ...registry(u),
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
  }
@@ -183,6 +189,30 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   }
   if(!u)throw failure(401,'SESSION');
   limit(u.id,75);
+  // A second tab can still be showing the preceding learner after a cookie
+  // rotation. Bind requests to the session that rendered the page.
+  if(u.learner&&(data.tag!==undefined||users.profiles.multiple(u))&&data.tag!==historyTag(u))
+    throw failure(401,'SESSION');
+  if(path.startsWith('/api/profiles/')){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   const op=path.slice('/api/profiles/'.length);
+   if(op==='list')return send(registry(u));
+   limit('profiles:'+u.account,30);
+   // Refuse an obsolete nickname or ordinal from a different device.
+   if(data.version!==undefined&&data.version!==registry(u).profileVersion)throw failure(409,'PROFILE_CHANGED');
+   if(op==='rename')users.profiles.rename(u,data);
+   else if(op==='remove'){
+    const learner=users.profiles.remove(u,data.id);
+    forget({learner},true);
+   }else if(op==='switch'||op==='add'){
+    const id=op==='add'?users.profiles.add(u,data):data.id;
+    const next=users.profiles.switch(res,u,id);
+    forget(u,false);
+    return send(profile(next));
+   }else throw failure(404,'NOT_FOUND');
+   return send(profile(u));
+  }
   if(path==='/api/growth'||path==='/api/growth/peers'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -211,7 +241,9 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   }
   if(path==='/api/logout'||path==='/api/erase'){
    const erase=path==='/api/erase'&&!!u.learner;
-   users.revoke(res,u,erase);forget(u,erase);
+   const owners=erase?users.profiles.owners(u):[];
+   users.revoke(res,u,erase);forget(u,false);
+   for(const learner of owners)forget({learner},true);
    return send({ok:true});
   }
   if(path==='/api/realtime/close'){
@@ -237,7 +269,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   const chat=conversations.get(u.id);
-  if(!chat||Date.now()-chat.at>900000)throw failure(409,'RESTART');
+  if(!chat||chat.owner!==u.learner||Date.now()-chat.at>900000)throw failure(409,'RESTART');
   if(path==='/api/growth/worksheet'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -289,7 +321,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   }
   if(path==='/api/realtime'){
     if(!u.learner||!auth||data.adult!==true)throw failure(403,'PARENT');
-    limit('rtc:'+u.learner,6);
+    limit('rtc:'+u.account,6);
     const offer=await rtc.open(u,chat,data.sdp,true);
     if(res.destroyed||conversations.get(u.id)!==chat){rtc.close(u,offer.id);throw failure(409,'STOPPED')}
     chat.at=Date.now();chat.answers=new Set();

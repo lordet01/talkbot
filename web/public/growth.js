@@ -1,4 +1,4 @@
-// Growth is scoped to the current Google account. Dates are server-supplied
+// Growth is scoped to the current learner. Dates are server-supplied
 // Korean calendar days; rendering them in UTC avoids moving a stamp abroad.
 const bands=['4-5','6-7','8-9','10-12'];
 const bandName=band=>bands.includes(band)?band.replace('-','~')+'세':'';
@@ -124,7 +124,7 @@ function peerCard(d,btn,edit,metric='week'){
   '<p class="peer-note">'+(state==='waiting'?bandName(band)+' 또래의 참여를 기다리고 있어요. 다른 계정이 10개 이상 참여하면 평균을 보여 드려요.':'보호자 설정에서 연령대를 선택하고 참여하면 또래 평균을 볼 수 있어요.')+'</p>';
  const form=`<fieldset><legend>보호자가 연령대를 선택해 주세요.</legend>
    <div class="growth-bands">${bands.map(v=>'<label><input type="radio" name="peer-band" value="'+v+'"'+(band===v?' checked':'')+'><span>'+bandName(v)+'</span></label>').join('')}</div>
-   <p>같은 연령대의 다른 계정 10개 이상이 참여할 때만 평균을 공개해요. 참여 후 모은 별과 현재까지의 책·카드 진도를 평균에 반영해요. 이름과 생일은 받지 않아요.</p>
+   <p>같은 연령대의 다른 계정 10개 이상이 참여할 때만 평균을 공개해요. 참여 후 모은 별과 현재까지의 책·카드 진도를 평균에 반영해요. 같은 계정의 형제자매는 비교에서 제외해요. 별명과 생일은 비교에 쓰지 않아요.</p>
    <label class="growth-agree"><input type="checkbox" name="peer-consent"><span>보호자로서 연령대 저장과 학습량 통계 참여에 동의해요.</span></label>
    <div class="growth-form-buttons">${btn('peer-cancel','취소','growth-secondary')}${btn('peer-save',band?'변경하기':'참여하기','growth-primary','disabled')}</div>
    ${band?btn('peer-off','참여 중단하고 연령대 삭제','growth-off'):''}
@@ -135,8 +135,8 @@ function peerCard(d,btn,edit,metric='week'){
   <p class="growth-warning" role="status" hidden></p>
  </section>`;
 }
-export function growthView({data:d,guest,failed,expanded=false,selected,edit=false,metric},btn,esc){
- const head=`<header class="growth-head"><img src="/icon-180.png" width="38" height="38" alt=""><h2 id="dialog-title">나의 성장</h2>
+export function growthView({data:d,guest,failed,child,expanded=false,selected,edit=false,metric},btn,esc){
+ const head=`<header class="growth-head"><img src="/icon-180.png" width="38" height="38" alt=""><h2 id="dialog-title">${child?esc(child)+'의 성장':'나의 성장'}</h2>
   ${d?'<small>'+dateName(d.today)+' 기준</small>':''}
   ${btn('close',close,'growth-close','aria-label="닫기"')}</header>`;
  let body;
@@ -153,7 +153,7 @@ export function growthView({data:d,guest,failed,expanded=false,selected,edit=fal
  <details class="growth-info"><summary>별과 출석은 어떻게 기록하나요?</summary>
   <p>한국 시간으로 하루에 한 번 직접 답하면 출석해요. 영어 대화와 문제에 참여할 때마다 별을 하나씩, 하루 최대 ${d.goal}개까지 모아요. 힌트 듣기와 건너뛰기는 별에 포함되지 않아요.</p>
   <p>읽은 책과 낱말·파닉스 카드는 같은 자료를 한 번만 세요. 확인 문제를 건너뛴 자료도 포함돼요. 출석과 영어 대화는 성장 기록을 시작한 날부터 세요.</p>
-  <p>최근 7일간 모은 별을 ${d.goal*7}개로 나눈 값이 목표 달성률이에요. 또래 평균에는 참여 설정 후 최근 7일 안에 별을 모은 같은 연령대의 다른 계정만 포함해요. 평균은 5%포인트 단위로 반올림해요. 보호자 설정에서 언제든 참여를 중단할 수 있어요.</p>
+  <p>최근 7일간 모은 별을 ${d.goal*7}개로 나눈 값이 목표 달성률이에요. 또래 평균에는 참여 설정 후 최근 7일 안에 별을 모은 같은 연령대의 다른 계정만 포함해요. 같은 계정에서 여러 아이가 참여하면 그 집의 평균을 한 번만 반영해요. 평균은 5%포인트 단위로 반올림해요. 보호자 설정에서 언제든 참여를 중단할 수 있어요.</p>
  </details>`;
  return '<div class="growth-view">'+head+body+'</div>';
 }
@@ -238,7 +238,10 @@ export function makeGrowth({api,profile,dialog,btn,esc,expired,updateBadge}){
   focus?.focus({preventScroll:true});
  }
  return {
-  init(){state={guest:!profile()?.loggedIn,request:0,expanded:false}},
+  init(){
+   const account=profile(),child=account?.profiles?.find(p=>p.id===account.activeProfile);
+   state={guest:!account?.loggedIn,child:child?.name,request:0,expanded:false};
+  },
   render,action,load,
   refresh(){if(state&&!state.edit)return load()},
   close(){state=null}
