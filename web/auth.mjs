@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { archive } from './history.mjs';
 import { courses } from './english.mjs';
+import { rewardsStore } from './rewards.mjs';
 import { growthStore } from './growth.mjs';
 import { profileStore } from './profiles.mjs';
 
@@ -154,6 +155,7 @@ export function accounts(path,secure) {
    return c?.expires>Date.now()?c.nonce:null;
  }
  const growth=growthStore(db);
+ const rewards=rewardsStore(db,atomic);
  // The existing course revision (or turn count) and its day of practice
  // must commit together, including when another device advances the course.
  function credit(user,kind,write){
@@ -164,5 +166,5 @@ export function accounts(path,secure) {
      return result;
    });
  }
- return {history:archive(db),course:courses(db,guests),support:supportStore(db,guests),profiles,growth,credit,read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
+ return {history:archive(db),course:courses(db,guests),support:supportStore(db,guests),profiles,growth,rewards,credit,read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
 }

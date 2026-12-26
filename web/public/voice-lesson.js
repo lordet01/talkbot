@@ -30,9 +30,10 @@ export function nextOffer(d,u,after='',alt=false){
  else if(!d.result)action=d.settled?'read':'test';
  else if(!d.read||d.book.page)action='read';
  else action=d.next;
- if(alt)action=({test:'read',read:'vocab',vocab:'scene',scene:'phonics',review:'read',phonics:'vocab',shelf:'vocab'})[typeof alt==='string'?alt:action];
+ if(alt)action=({picnic:'read',test:'read',read:'vocab',vocab:'scene',scene:'phonics',review:'read',phonics:'vocab',shelf:'vocab'})[typeof alt==='string'?alt:action];
  const b=d.book;
  const ask={
+  picnic:'토키랑 소풍 준비 놀이 할까? 그림을 같이 찾아보자!',
   test:d.active?.done?'지난번에 하던 영어 놀이, 이어서 해 볼까?':'너한테 딱 맞는 영어책을 골라 줄게. 먼저 그림을 보고 맞혀 볼까?',
   read:(u?.kind==='report'?'다 했어! ':'')+'《'+b.title+'》'+(b.page?' 이어서':' 같이')+' 읽어 볼까?',
   vocab:after==='read'?'이번엔 낱말 퀴즈 하나 해 볼까?':'나랑 영어 낱말을 맞혀 볼까?',

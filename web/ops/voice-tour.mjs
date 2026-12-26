@@ -14,6 +14,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mut
 const page=await browser.newPage({viewport:{width:390,height:844}});
 const failures=[];
 const coached=process.argv.includes('--coached');
+const picnic=process.argv.includes('--picnic');
 const signals=[],rows=[],submissions=[];
 if(coached)page.on('request',request=>{
  const path=new URL(request.url()).pathname;
@@ -90,7 +91,7 @@ try{
      if(msg.type!=='response.create')return;
      const {metadata,instructions}=msg.response;
      const id='r'+(++counter),response={id,metadata,status:'completed'};
-     const text=metadata?.narration?instructions.split('"').at(-2):metadata?.reaction?'Thanks for sharing!':window.practiceQuestions.shift()||'We can play together!';
+     const text=(metadata?.narration||metadata?.worksheet)?instructions.split('"').at(-2):metadata?.reaction?'Thanks for sharing!':window.practiceQuestions.shift()||'We can play together!';
      window.voiceLog.push(text);
      if(coached&&text.includes('사과 먹고 싶으면'))window.leadDelay=performance.now()-window.promptEnded;
      setTimeout(()=>{
@@ -123,7 +124,55 @@ try{
  await wait('.sample-panel');
  const clicks=await page.evaluate(()=>window.clicks);
  assert.match(await page.locator('.phrase').innerText(),/What would you like/);
- if(coached){
+ if(picnic){
+  await say('I want an apple.');
+  await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
+  await say('Under the tree.');
+  await page.locator('.phrase').filter({hasText:'Can I have a bite'}).waitFor();
+  await say('Yes, here you go!');
+  await wait('.voice-proposal');
+  assert.match(await page.locator('.voice-proposal').innerText(),/소풍 준비 놀이/);
+  await say('응');
+  await wait('.quiz');
+  for(let n=1;n<=3;n++){
+   await say(['apple','train','dog'][n-1]);
+   await page.locator('.picnic-strip').filter({hasText:n===3?'공원 도착':'소풍 준비'}).waitFor();
+   const p=await (await page.request.post(origin+'/api/session',{headers,data:{}})).json();
+   assert.equal(p.picnic.total,n);
+   if(n<3){await say('응');await wait('.quiz');}
+  }
+  if(process.env.PICNIC_SCREENSHOT){
+   await page.screenshot({path:process.env.PICNIC_SCREENSHOT,animations:'disabled'});
+   await page.setViewportSize({width:320,height:568});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.screenshot({path:process.env.PICNIC_SCREENSHOT.replace('.png','-320.png'),animations:'disabled'});
+   await page.setViewportSize({width:390,height:844});
+  }
+  assert.equal((await page.evaluate(()=>window.voiceLog)).filter(x=>x.includes('조각을 하나')).length,2);
+  assert.ok((await page.evaluate(()=>window.voiceLog)).some(x=>x.includes('모자나 목도리')));
+  await say('모자');
+  await page.waitForFunction(()=>window.voiceLog.some(s=>s.includes('모자 고마워')));
+  assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.wear,'hat');
+  await say('소풍놀이 하자');
+  await wait('.quiz');
+  await say('sun');
+  await page.locator('.discovery').filter({hasText:'sun'}).waitFor();
+  const capped=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
+  assert.equal(capped.total,3);
+  assert.equal(capped.today,3);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  await say('그만');
+  await wait('[data-do=start]');
+  const persisted=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
+  assert.equal(persisted.complete,1);
+  assert.equal(persisted.wear,'hat');
+  assert.equal(persisted.attempts,4);
+  await page.locator('[data-do=settings]').click();
+  await page.locator('[data-do="break:5"]').click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('talky-break')),'5');
+  assert.deepEqual(failures,[]);
+  console.log('Three spoken games award one scene and let the learner choose a hat without clicks.');
+ }else if(coached){
   const log=()=>page.evaluate(()=>window.voiceLog);
   const replies=()=>rows.filter(row=>row.role==='user').map(row=>row.text);
   const leads=async()=>(await log()).filter(s=>s.includes('이렇게 말해 볼까?'));
@@ -241,8 +290,8 @@ try{
  await page.locator('.phrase').filter({hasText:'Can I have a bite'}).waitFor();
  await say('Yes, here you go!');
  await wait('.voice-proposal');
- assert.match(await page.locator('.voice-proposal').innerText(),/읽어/);
- console.log('three picnic turns, sample, echo-safe handoff and a natural book offer');
+ assert.match(await page.locator('.voice-proposal').innerText(),/소풍 준비 놀이/);
+ console.log('three picnic turns, sample, echo-safe handoff and a natural game offer');
  await say('레벨 테스트 하자');
  for(let i=1;i<=15;i++){
   await page.waitForFunction(i=>document.querySelector('.studio.test .learn-head span')?.textContent===i+' / 15',i);

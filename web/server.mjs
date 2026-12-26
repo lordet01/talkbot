@@ -72,7 +72,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records)\.(?:js|css)|profile-command\.js|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records)\.(?:js|css)|profile-command\.js|picnic\.js|break\.js|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -141,7 +141,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     profileVersion:u.learner?digest(JSON.stringify(profiles)):null};
  }
  function profile(u){
-   return {loggedIn:!!u.learner,turns:u.turns,growth:badge(u),lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
+   return {loggedIn:!!u.learner,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
       ...registry(u),
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
@@ -273,23 +273,32 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const p=tune(u,saved);
    state.english=coach(p);
    const record=users.history.begin();
-   conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0});
-   return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
+   conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0,rewardEvents:new Map()});
+   return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   const chat=conversations.get(u.id);
   if(!chat||chat.owner!==u.learner||Date.now()-chat.at>900000)throw failure(409,'RESTART');
+  if(path==='/api/picnic/outfit'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   return send({picnic:users.rewards.choose(u.learner,data.wear)});
+  }
   if(path==='/api/growth/worksheet'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
    // The active transcript can be erased without resetting the worksheet.
    if(data.journal!==chat.worksheetId)throw failure(409,'RESTART');
    if(!Number.isSafeInteger(data.round)||data.round<1||!followUp(data.word,1))throw failure(400,'WORKSHEET');
+   const event=chat.worksheetId+':'+data.round;
+   let picnic=users.rewards.read(u.learner);
    if(data.round>chat.lastRound){
-    if(chat.state.lang===1)users.growth.record(u.learner,'word');
-    chat.lastRound=data.round;
+    if(chat.state.lang===1){
+     picnic=users.rewards.award(u.learner,event,Date.now(),()=>users.growth.record(u.learner,'word'));
+    }
+    chat.lastRound=data.round;chat.rewardEvents.set(data.round,picnic);
     chat.at=Date.now();
-   }
-   return send({growth:badge(u)});
+   }else if(chat.rewardEvents.has(data.round))picnic={...chat.rewardEvents.get(data.round),earned:false,duplicate:true};
+   return send({growth:badge(u),picnic});
   }
   if(path==='/api/support'){
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');

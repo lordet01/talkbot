@@ -461,3 +461,25 @@ html #app:not(.welcome) .brand.child-brand{min-width:0;padding:0;font-size:1rem}
  min-width:0;width:max-content;max-width:90%;padding:10px 16px;font-size:.96rem;
  border-radius:20px;box-shadow:0 4px 14px #132d2e2e
 }
+
+.picnic-progress{display:block;margin-top:6px;color:#11654c;font-weight:800}
+
+
+.picnic-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;padding:9px 12px;border-radius:17px;background:#fff1cd;color:#75501b;font-size:.82rem}
+.picnic-strip b{font-weight:800;text-align:right}
+.picnic-icons{display:flex;gap:3px}
+.picnic-piece{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 0 #e8cf9a;font-size:17px}
+.picnic-piece.current{background:#d6f4e4;outline:2px solid #63bc97}
+.picnic-piece.locked{filter:grayscale(1);opacity:.3}
+@media(max-width:380px){.picnic-strip{padding:7px;gap:4px}.picnic-piece{width:23px;height:23px;font-size:14px}.picnic-strip b{font-size:.75rem}}
+
+
+@media(max-width:550px){
+ #app .discovery{padding:5px 9px;gap:7px;margin-bottom:5px;font-size:.82rem;line-height:1.2;border-radius:14px}
+ #app .discovery .found-art{font-size:1.6rem}
+ #app .discovery .picnic-progress{margin-top:2px}
+ #app .picnic-strip{padding:5px 8px;margin:5px 0}
+}
+
+
+@media(max-width:380px){#app .discovery~.picnic-strip{display:none}}

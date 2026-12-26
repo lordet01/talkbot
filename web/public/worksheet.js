@@ -104,6 +104,12 @@ export class Workbook {
   this.offer=null;this.reward=null;this.last=card;
   this.round={card,mode:mode||this.kind(card),options:shuffle([card,...options]),misses:[],hint:false};
  }
+ startPicnic(index){
+  const words=['apple','train','dog','sun','umbrella','tree','cat','moon','car','rabbit','wave','ball'];
+  const card=cards.find(c=>c.labels[1]===words[index%words.length]);
+  this.start('picture',card);
+  this.round.direct=true;
+ }
  prompt(lang){
   const {mode,card}=this.round;
   const w=card.labels[lang];

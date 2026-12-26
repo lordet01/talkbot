@@ -148,7 +148,14 @@ test('switch closes only this device RTC, removal and erasure revoke all affecte
   await client.post('start');
   await client.post('realtime',offer);
  }
+ const journal=(await tablet.post('start')).journal;
+ const firstAward=await tablet.post('growth/worksheet',{journal,round:1,word:'apple'});
+ assert.equal(firstAward.picnic.total,1);
+ assert.equal(firstAward.picnic.earned,true);
+ assert.equal((await tablet.post('growth/worksheet',{journal,round:1,word:'apple'})).picnic.total,1);
  const next=await tablet.post('profiles/add',child);
+ assert.equal(next.picnic.total,0);
+ assert.equal((await phone.post('session')).picnic.total,1);
  assert.deepEqual(closed,['test-1']);
  await tablet.post('start');
  await tablet.post('realtime',offer);
