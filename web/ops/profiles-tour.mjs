@@ -3,7 +3,7 @@
 // Set PLAYWRIGHT_MODULE to playwright/index.mjs and PROFILE_OUT for screenshots.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdirSync,mkdtempSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {makeApp} from '../server.mjs';
@@ -122,7 +122,7 @@ try{
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
   const width=page.viewportSize().width;
   const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll(
-   '#tools,#dialog,.profiles-view,.profiles-body,.profile-list,#profile-form,.profile-avatars'
+   '#tools,#dialog,.records-card,.records-dates,.profiles-view,.profiles-body,.profile-list,#profile-form,.profile-avatars'
   )].filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1).map(el=>[el.id||el.className,el.scrollWidth,el.clientWidth]));
   await page.screenshot({path:join(out,name+'-'+width+'.png'),animations:'disabled'});
   assert.deepEqual(overflow,[],name+' horizontal overflow '+JSON.stringify(overflow));
@@ -143,7 +143,9 @@ try{
  const first=initial.profiles[0].id;
  assert.equal(initial.activeProfile,first);
  assert.ok((await post('history/preference',{tag:initial.historyTag,enabled:true})).enabled);
- await page.goto(origin);
+ await page.goto(origin+'/#records');
+ await page.locator('.records-owner').filter({hasText:'첫째'}).waitFor();
+ await control('close').click();
  await control('settings').click();
  await page.locator('.settings-view [data-do="profiles"]').click();
  await view.locator('[data-do="profile-add"]').click();
@@ -252,6 +254,35 @@ try{
  await another.locator('[data-do=history]').click();
  await another.locator('#history .log-status').filter({hasText:'첫째'}).waitFor();
  await control('voice').click();
+ await control('settings').click();
+ await control('records').click();
+ await page.locator('.records-data strong').first().waitFor();
+ assert.match(await page.locator('.records-data').innerText(),/학습자 발화\s*1회/);
+ await capture('records');
+ await control('records-days:1').click();
+ await page.locator('.records-data strong').first().waitFor();
+ for(const format of ['jsonl','csv']){
+  const [download]=await Promise.all([page.waitForEvent('download'),control('records-file:'+format).click()]);
+  assert.ok(download.suggestedFilename().endsWith('.'+format));
+  const file=readFileSync(await download.path(),'utf8');
+  assert.doesNotMatch(file,/하늘|strawberries|첫째|프로필로|family-qa/);
+  assert.match(file,/I want an apple/);
+  if(format==='jsonl'){
+   const rows=file.trim().split('\n').map(row=>JSON.parse(row));
+   assert.deepEqual(rows.map(r=>r.source),['prompt','transcript','guided']);
+   assert.ok(rows.every(r=>r.profile_id===first&&r.call_no===1));
+  }
+ }
+ await page.locator('#records-voice').uncheck();
+ await page.locator('.records-data').filter({hasText:'4줄'}).waitFor();
+ await control('records-opt').click();
+ await page.locator('.records-toggle').filter({hasText:'저장 켜기'}).waitFor();
+ assert.equal((await post('session')).historyEnabled,false);
+ await control('records-opt').click();
+ await page.locator('.records-toggle').filter({hasText:'저장 끄기'}).waitFor();
+ assert.equal((await post('session')).historyEnabled,true);
+ await control('close').click();
+ console.log('KST filters, profile-specific consent, voice-only JSONL and CSV downloads passed.');
  await control('growth').click();
  await page.locator('.growth-head h2').filter({hasText:'첫째'}).waitFor();
  await page.locator('.growth-streak').first().waitFor();
@@ -280,6 +311,40 @@ try{
  await score(only,1);
  assert.deepEqual(errors,[]);
  console.log('Typed ordinal, shared-cookie tab reset, rename and individual removal passed.');
+ await control('close').click();
+ await control('settings').click();
+ await control('records').click();
+ await page.locator('.records-toggle').filter({hasText:'저장 켜기'}).click();
+ await page.locator('.records-toggle').filter({hasText:'저장 끄기'}).waitFor();
+ await control('close').click();
+ // Simulate losing the acknowledgement after SQLite has committed, then
+ // dropping the next request. Neither a lost line nor a duplicate is OK.
+ let writes=0;
+ await page.route('**/api/history/append',async route=>{
+  writes++;
+  if(writes===1){await route.fetch();return route.abort()}
+  if(writes===2)return route.abort();
+  return route.continue();
+ });
+ await control('voice').click();
+ await control('allow').click();
+ await opened(4);
+ await say('I love green trains.');
+ await page.locator('.phrase').filter({hasText:'Thanks for sharing!'}).waitFor();
+ const opts={tag:only.historyTag,channel:'voice',format:'jsonl'};
+ await assert.doesNotReject(async()=>{
+  const end=Date.now()+9000;
+  while(Date.now()<end){
+   if(writes>=3&&(await post('history/analysis',opts)).voiceOutputs===2)return;
+   await page.waitForTimeout(300);
+  }
+  throw Error('Voice history retry timed out');
+ });
+ const recovered=(await post('history/export',opts)).content.trim().split('\n').map(line=>JSON.parse(line));
+ assert.deepEqual(recovered.map(r=>r.source),['prompt','transcript','realtime']);
+ assert.deepEqual(recovered.slice(1).map(r=>r.text),['I love green trains.','Thanks for sharing!']);
+ assert.deepEqual(errors,[]);
+ console.log('Realtime input and model output survived two network failures without duplicates.');
 }catch(e){
  if(page&&!page.isClosed()){
   console.log(errors,await page.locator('body').innerText());

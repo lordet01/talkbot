@@ -55,7 +55,7 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
  .replace('class="hero sheet pos0"','class="hero sheet pos5"')
  .replace(/<link rel="icon"[^>]*>/,'')
  .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" type="image/png" href="/icon-192.png">'+
-   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/profiles.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
+   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/profiles.css"><link rel="stylesheet" href="/records.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
    '<meta name="apple-mobile-web-app-title" content="토키데이"><meta name="mobile-web-app-capable" content="yes">'+
    '<meta name="author" content="myme.corp.ou"><link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">'+
    '<link rel="preload" href="/talky.webp" as="image"><link rel="preload" href="/media/Things.png" as="image"></head>')
@@ -72,7 +72,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles)\.(?:js|css)|profile-command\.js|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records)\.(?:js|css)|profile-command\.js|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -188,7 +188,9 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    return send(profile(u));
   }
   if(!u)throw failure(401,'SESSION');
-  limit(u.id,75);
+  if(path==='/api/history/export'&&u.learner)limit('exports:'+u.account,240);
+  else if(path==='/api/history/append'&&u.learner)limit('writes:'+u.account,180);
+  else limit(u.id,75);
   // A second tab can still be showing the preceding learner after a cookie
   // rotation. Bind requests to the session that rendered the page.
   if(u.learner&&(data.tag!==undefined||users.profiles.multiple(u))&&data.tag!==historyTag(u))
@@ -228,7 +230,13 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   if(path.startsWith('/api/history/')){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
-   return send(users.history.handle(u.learner,conversations.get(u.id),path.slice('/api/history/'.length),data));
+   const op=path.slice('/api/history/'.length);
+   if(op==='analysis'||op==='export'){
+    const active=users.profiles.active(u);
+    if(data.profileId!==undefined&&active!==data.profileId)throw failure(403,'PROFILE');
+    return send(users.history.report(u.learner,active,op,data));
+   }
+   return send(users.history.handle(u.learner,conversations.get(u.id),op,data));
   }
   if(path==='/api/google'){
    if(!auth)throw failure(503,'UNCONFIGURED');

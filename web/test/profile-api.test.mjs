@@ -193,3 +193,38 @@ test('a delayed tutor response cannot commit after a switch even when returning 
  assert.equal((await post('growth')).total,0);
  assert.equal((await post('session')).turns,0);
 });
+
+test('history reports require current tags and only export the logged-in profile',async t=>{
+ const {login}=await fixture(t);
+ const guest=await login(),a=await login('test-parent'),b=await login('other');
+ const format='jsonl';
+ for(const op of ['analysis','export']){
+  await guest.post('history/'+op,{format},403);
+  await a.post('history/'+op,{format,tag:undefined},401);
+  await b.post('history/'+op,{format,profileId:a.initial.activeProfile},403);
+ }
+ const chat=await a.post('start');
+ const row={seq:1,kind:'voice',source:'transcript',role:'user',text:'An apple!',lang:1,buddy:5,time:1,usedHint:true,responseMs:1240,callNo:1};
+ await a.post('history/append',{id:chat.journal,rows:[row]},403);
+ await a.post('history/preference',{enabled:true});
+ await a.post('history/append',{id:chat.journal,rows:[row]});
+ const result=await a.post('history/analysis',{channel:'voice'});
+ assert.equal(result.meanResponseMs,1240);
+ assert.equal(result.withHelp,1);
+ assert.equal(result.lines,1);
+ assert.equal((await b.post('history/analysis')).lines,0);
+ assert.equal((await b.post('history/export',{format})).content,'');
+ const {content}=await a.post('history/export',{format,from:result.today,to:result.today});
+ assert.equal(JSON.parse(content).text,'An apple!');
+ assert.doesNotMatch(content,/test-parent|첫째/);
+ const next=await a.post('profiles/add',child);
+ assert.equal((await a.post('history/analysis')).lines,0);
+ await a.post('history/export',{format,profileId:a.initial.activeProfile},403);
+ await a.post('history/export',{format,tag:a.initial.historyTag},401);
+ await a.post('profiles/switch',{id:a.initial.activeProfile});
+ await a.post('history/preference',{enabled:false});
+ assert.equal((await a.post('history/analysis')).voiceInputs,1);
+ await a.post('history/export',{format,profileId:next.activeProfile},403);
+ await a.post('history/remove',{id:chat.journal});
+ assert.equal((await a.post('history/export',{format})).count,0);
+});

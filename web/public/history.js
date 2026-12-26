@@ -62,17 +62,23 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
  }
  function updateStatus(){
   const node=panel.querySelector('.log-status');
-  if(node)node.textContent=status();
+  const account=profile(),child=account?.profiles?.find(p=>p.id===account.activeProfile);
+  if(node)node.textContent=(child?child.name+' · ':'')+status();
+ }
+ function canSave(rec){
+  return rec&&rec===live&&!rec.removed&&rec.participated&&profile()?.historyEnabled&&rec.tag===profile().historyTag;
  }
  function flush(rec=live){
-  if(!rec||rec.removed||rec.rows.length<2||!profile()?.historyEnabled||rec.tag!==profile().historyTag)return;
+  if(!canSave(rec))return;
   if(rec.saving)return rec.saving;
   if(rec.sent===rec.rows.length)return;
+  clearTimeout(rec.retry);
   rec.saving=(async()=>{
    while(rec===live&&!rec.removed&&profile()?.historyEnabled&&rec.sent<rec.rows.length){
-    const rows=rec.rows.slice(rec.sent,rec.sent+24);
+    const rows=rec.rows.slice(rec.sent,rec.sent+8);
+    rec.inFlight=rows.length;
     await call('append',{id:rec.id,rows});
-    rec.sent+=rows.length;rec.failed=false;
+    rec.sent+=rows.length;rec.failed=false;rec.attempt=0;
    }
   })().catch(err=>{
    if(rec!==live)return;
@@ -82,14 +88,32 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
    else{
     if(!rec.failed)toast('기록 저장이 지연돼요. 대화 기록에서 다시 시도해 주세요.');
     rec.failed=true;render();
+    if(!['RESTART','MESSAGE','BATCH'].includes(err.message)){
+     const delay=Math.min(30000,1000*2**Math.min(5,rec.attempt++));
+     rec.retry=setTimeout(()=>flush(rec),delay);
+    }
    }
   }).finally(()=>{rec.saving=null;updateStatus()});
   updateStatus();return rec.saving;
  }
- function add(role,text,kind='text',ko=''){
+ window.addEventListener('online',()=>flush());
+ function onHide(){
+  if(!canSave(live))return;
+  if(!live.saving)return flush();
+  // A pending fetch might have a newer tail behind it when the browser freezes.
+  // Resend the small overlap with identical sequence numbers. INSERT is idempotent.
+  if(live.sent+live.inFlight<live.rows.length){
+   const pending=live.rows.slice(live.sent,live.sent+16);
+   call('append',{id:live.id,rows:pending}).catch(()=>{});
+  }
+ }
+ function add(role,text,kind='text',ko='',meta={}){
   if(!live||!text?.trim())return;
   const {lang,buddy}=state;
-  live.rows.push({seq:live.rows.length+1,role,kind,lang,buddy,time:Date.now(),text:safe(text.trim()),ko:ko&&ko!==text?safe(ko):''});
+  if(role==='user')live.participated=true;
+  const source=meta.source??(kind==='quiz'?'worksheet':kind==='voice'?(role==='user'?'transcript':'realtime'):role==='user'?'typed':'screen');
+  live.rows.push({seq:live.rows.length+1,role,kind,lang,buddy,time:Date.now(),text:safe(text.trim()),ko:ko&&ko!==text?safe(ko):'',
+   source,callNo:live.callNo||null,usedHint:meta.usedHint??null,responseMs:meta.responseMs??null});
   const box=panel.querySelector('.log-body');
   if(mode==='now'&&box){
    pinned=atEnd(box);
@@ -210,16 +234,20 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
   e.stopPropagation();action(op,id).catch(error);
  });
  return {
-  add,flush,async drain(){
+  add,flush,onHide,
+  connected(){if(live)live.callNo=++live.calls},
+  disconnected(){if(live)live.callNo=null},
+  refresh(){if(!panel.hidden)render()},
+  async drain(){
    const rec=live;
    await flush(rec);
    return !rec?.failed||rec.removed||!profile()?.historyEnabled;
   },get open(){return !panel.hidden},
   toggle(){toggle(panel.hidden)},
-  reset(){toggle(false);live=null},
+  reset(){toggle(false);clearTimeout(live?.retry);live=null},
   begin(data){
    toggle(false);
-   live={id:data.journal,started:data.started,rows:[],sent:0,tag:data.historyTag};
+   live={id:data.journal,started:data.started,rows:[],sent:0,tag:data.historyTag,calls:0,attempt:0};
    add('assistant',data.line.text,'text',data.line.ko);
   }
  };

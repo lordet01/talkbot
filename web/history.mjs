@@ -1,3 +1,4 @@
+import {setupFeedback,feedback} from './feedback.mjs';
 import {isFriend} from './public/friends.js';
 import {randomUUID} from 'node:crypto';
 import {safetyRisk} from './public/safety.js';
@@ -6,6 +7,16 @@ function fail(status,message){throw Object.assign(Error(message),{status})}
 function clean(value,max){
  if(typeof value!=='string'||value.length>max)fail(400,'MESSAGE');
  return safetyRisk(value.normalize('NFKC'))?'[민감한 내용 생략]':value.trim();
+}
+const origins=new Set(['transcript','realtime','partial','prompt','lesson','book','guided','math','worksheet','screen','typed']);
+function facts(row){
+ const {source,callNo=null,usedHint=null,responseMs=null}=row;
+ if(source!==undefined&&!origins.has(source))fail(400,'SOURCE');
+ if(callNo!==null&&(!Number.isSafeInteger(callNo)||callNo<1||callNo>5000))fail(400,'CALL');
+ if(usedHint!==null&&typeof usedHint!=='boolean')fail(400,'HELP');
+ if(responseMs!==null&&(!Number.isInteger(responseMs)||responseMs<0||responseMs>120000))fail(400,'WAIT');
+ if((usedHint!==null||responseMs!==null)&&(row.role!=='user'||row.kind!=='voice'))fail(400,'MESSAGE');
+ return [source??'legacy',callNo,usedHint===null?null:Number(usedHint),responseMs];
 }
 function validate(row){
  if(!row||!Number.isInteger(row.seq)||row.seq<1||row.seq>5000||
@@ -34,6 +45,9 @@ export function archive(db){
    buddy INTEGER NOT NULL, time INTEGER NOT NULL, text TEXT NOT NULL, ko TEXT NOT NULL,
    PRIMARY KEY(journal,seq)
  );`);
+ setupFeedback(db);
+ const report=feedback(db);
+ const saveFact=db.prepare('INSERT INTO journal_facts(journal,seq,received,source,call_no,help,wait_ms) VALUES(?,?,?,?,?,?,?)');
  const enabled=owner=>!!owner&&!!db.prepare('SELECT 1 FROM history_opt_in WHERE owner=?').get(owner);
  const owns=db.prepare('SELECT started FROM journals WHERE owner=? AND id=?');
  const insert=db.prepare('INSERT INTO journal_lines VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(journal,seq) DO NOTHING');
@@ -61,17 +75,21 @@ export function archive(db){
    if(!enabled(owner))fail(403,'DISABLED');
    if(!chat||chat.owner!==owner||chat.journal!==id||Date.now()-chat.at>900000)fail(409,'RESTART');
    if(!Array.isArray(data.rows)||!data.rows.length||data.rows.length>24)fail(400,'BATCH');
-   const rows=data.rows.map(validate);
+   const rows=data.rows.map(row=>({line:validate(row),meta:facts(row)}));
+   const received=Date.now();
    db.exec('BEGIN IMMEDIATE');
    try{
     if(!chat.created){
      db.prepare('INSERT INTO journals(id,owner,started) VALUES(?,?,?)').run(id,owner,chat.started);
     }else if(!owns.get(owner,id))fail(404,'MISSING');
-    for(const row of rows)insert.run(id,...row);
+    for(const {line,meta} of rows){
+     if(insert.run(id,...line).changes)saveFact.run(id,line[0],received,...meta);
+    }
     db.exec('COMMIT');
     chat.created=true;
    }catch(err){db.exec('ROLLBACK');throw err}
-   return {ok:true};
+   chat.at=received;
+   return {ok:true,received};
   }
   const entry=owns.get(owner,id);
   if(!entry)fail(404,'MISSING');
@@ -86,5 +104,5 @@ export function archive(db){
   }
   fail(404,'NOT_FOUND');
  }
- return {enabled,handle,begin:()=>({journal:randomUUID(),started:Date.now()})};
+ return {enabled,handle,report,begin:()=>({journal:randomUUID(),started:Date.now()})};
 }

@@ -4,6 +4,7 @@ import {TALKY,picnicVoice,friends as roster} from './friends.js';
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
 import {profileChip,profileView} from './profiles.js';
 import {profileIntent} from './profile-command.js';
+import {recordsCard,mountRecords} from './records.js';
 import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
 import {spokenHelp,waitForAnswer,asksForTime,asksForModel} from './spoken-help.js';
@@ -143,6 +144,7 @@ function settings(){
  return `<div class="settings-view">
   ${accountBlock()}
   ${activeChild()?btn('profiles','우리 집 프로필 · '+esc(activeChild().name),'pill log-settings profile-link'):''}
+  ${profile?.loggedIn?btn('records',icon('bubble')+'대화 저장과 분석 · '+(profile.historyEnabled?'저장 중':'꺼짐'),'pill log-settings'):''}
   ${btn('growth',icon('twinkle')+'나의 성장 · 진도와 출석','pill log-settings growth-link')}
   ${btn('learn',bookIcon+'오늘의 영어 · 레벨 진단과 책장','pill log-settings')}
   ${install.mobile&&!install.standalone()?btn('install','<img width="32" height="32" src="/icon-180.png" alt="">홈 화면에 추가','pill install-entry'):''}
@@ -315,8 +317,9 @@ async function showLogin(){
 async function signIn(credential){
  if(panel!=='account')return;
  profile=await api('google',{credential});notifyTabs();
- const resume=resumeAfterLogin,showGrowth=resumeGrowth,round=book.round;
+ const resume=resumeAfterLogin,showGrowth=resumeGrowth,showRecords=recordsAfterLogin,round=book.round;
  resumeAfterLogin=false;resetView();
+ if(showRecords){openPanel('records');return}
  if(showGrowth){openPanel('growth');return}
  if(resume){
    await start();stopAudio();
@@ -343,7 +346,8 @@ function voiceInfo(){
  <p>연결하면 선생님이 먼저 영어 놀이를 제안해요. “응”, “다른 거”, “그냥 얘기하자”라고 답하세요. 책을 읽다가 “잠깐만”, “이어서 읽어 줘”라고 해도 돼요.</p>
  <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
 }
-const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
+let recordAction,recordsAfterLogin=false;
+const sheets={records:['대화 저장과 분석',()=>recordsCard(activeChild()?.name,profile.historyEnabled,btn,esc)],settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
  voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 Google 계정에 연결된 모든 아이의 프로필, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
@@ -357,6 +361,7 @@ function renderPanel(){
  const badge=panel==='install'?'<div class="app-badge"><img width="80" height="80" src="/icon-180.png" alt=""></div>':'';
  dialog.innerHTML=`<div class="dialog-head">${badge}<h2 id="dialog-title">${title}</h2>${btn('close',icon('close'),'round',captionLabel('닫기'))}</div>`+body();
  if(focus)dialog.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true});
+ if(panel==='records')recordAction=mountRecords({root:dialog.querySelector('.records-card'),owner:profile,current:()=>profile,api,journal,expired:refreshAccount});
  if(panel==='account')showLogin();
 }
 function openPanel(which){
@@ -372,8 +377,9 @@ function openPanel(which){
  if(which==='growth')growth.load();
 }
 function shut(){
- resumeAfterLogin=resumeGrowth=false;
+ resumeAfterLogin=resumeGrowth=recordsAfterLogin=false;
  if(panel==='growth')growth.close();
+ if(panel==='records')recordAction=null;
  if(!panel)return;
  if(panel==='install')install.later();
  byId('app').removeAttribute('inert');byId('tablet-bar').removeAttribute('inert');
@@ -445,7 +451,7 @@ function teach(result){
  }else phrase=['좋아, 계속 얘기하자.','Okay, let’s keep talking!','うん、お話ししよう！','好，我们继续聊吧！'][s.lang];
  draw();
  face.react(cueFor('',phrase,result));
- journal.add('assistant',phrase,'quiz');
+ journal.add('assistant',phrase,Mic.listening?'voice':'quiz','',{source:'worksheet'});
  Mic.reply(phrase);
 }
 function practice(value,cmd){
@@ -625,19 +631,26 @@ function warmConversation(){
 function firstQuestion(){
  proposal=null;paused=false;draw();
  const text=line.clip===0?'같이 소풍 가자! 어려우면 도와줘, 라고 해. 뭐가 먹고 싶어? What would you like?':line.text;
- sayTeacher(text);
+ sayTeacher(text,false,false,'prompt');
+}
+function learnerSpeech(word,e){
+ const elapsed=prompt&&e.speechAt-prompt.at;
+ const measured=prompt&&!prompt.exam&&!prompt.used&&Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=120000;
+ journal.add('user',word,'voice','',{usedHint:prompt&&!prompt.exam&&!prompt.used?!!prompt.assisted:null,
+  responseMs:measured?Math.round(elapsed):null});
 }
 function earlyResponse(word,e){
  const p=prompt;
  if(!p||unit||proposal||book.round||!warmConversation()||safetyRisk(word)||supportive(word))return false;
  const next=picnicNext(p.question,word);
  if(!next||support.seen>=2)return false;
+ learnerSpeech(word,e);
  observe(word,e);
  Mic.localAnswer(e.itemIds,false);
- journal.add('user',word,'voice');heard=word;
+ heard=word;
  stopAudio();guide='';spokenLine='';thinking=false;
  line={...next,buddy:s.buddy,lang:1,clip:null,examples:[],phase:'chat'};
- journal.add('assistant',line.text,'voice',line.ko);
+ journal.add('assistant',line.text,'voice',line.ko,{source:'guided'});
  draw();face.react('joy');sayTeacher(line.text);
  progress(true,null,line.text,e.itemIds[0]);
  return true;
@@ -723,7 +736,7 @@ function stopVoice(){
  stopReading();
  voiceCue=null;
  const was=Mic.active,typing=document.activeElement===byId('words');
- Mic.stop();thinking=false;
+ journal.disconnected();Mic.stop();thinking=false;
  face.disconnect();
  if(was&&line&&!s.home){
    draw();
@@ -800,12 +813,12 @@ function suggest(after='',alternative=false){
  if(!choice)return;
  proposal={...choice,after};
  draw();
- sayTeacher(proposal.text);
+ sayTeacher(proposal.text,false,false,'prompt');
 }
 function afterLesson(u){
  return u?.review?'review':u?.kind==='scene'?'scene':u?.mode;
 }
-async function sayTeacher(text,continuous=false,slow=false){
+async function sayTeacher(text,continuous=false,slow=false,source=null){
  if(!text||!Mic.listening||panel||document.hidden)return;
  stopAudio();
  if(profileGreeting){text='프로필을 바꿨어. '+(profile.historyEnabled?'이 프로필은 대화를 저장해. ':'')+text;profileGreeting=false}
@@ -814,6 +827,7 @@ async function sayTeacher(text,continuous=false,slow=false){
  const completed=await Mic.narrate(text,slow);
  if(narrator!==task||task.call!==Mic.id||task.unit!==unit)return;
  narrator=null;playing='';updatePlayer();paint();
+ if(completed&&source&&unit?.kind!=='test')journal.add('assistant',text,'voice','',{source});
  if(completed)readyToAnswer();
  if(!completed){
   if(!document.hidden&&!paused&&!panel)toast('다시 듣고 싶으면 “다시”라고 말해 줘.');
@@ -836,7 +850,7 @@ function playLesson({continuous=false,slow=false,translate=false}={}){
   audio.play().catch(()=>{
    if(story!==task)return;
    stopAudio();
-   if(Mic.listening)sayTeacher(task.unit.en,continuous);
+   if(Mic.listening)sayTeacher(task.unit.en,continuous,false,'book');
    else toast('책 소리를 불러오지 못했어. 다시 듣기를 눌러 줘.');
   });
   return;
@@ -844,7 +858,7 @@ function playLesson({continuous=false,slow=false,translate=false}={}){
  if(Mic.listening){
   const prompt=unit?read&&!translate?unit.en:spokenCard(unit):line?.text;
   const notice=unit?.notice?unit.notice+' ':'';
-  return sayTeacher(notice+prompt,continuous&&read,slow);
+  return sayTeacher(notice+prompt,continuous&&read,slow,unit?(read?'book':'lesson'):null);
  }
  if(Mic.active||read)return;
  speakLocally(unit?speakCard():line?.text,'study','en-AU',false,slow);
@@ -883,12 +897,13 @@ async function handleLessonVoice(word,e,cmd){
  if(act==='offerAgain'){paused=false;sayTeacher(proposal.text);return true}
  if(act==='alternative'){suggest(proposal.after,proposal.action);return true}
  if(act==='decline'){
+  if(proposal&&unit?.kind!=='test')learnerSpeech(word,e);
   stopAudio();proposal=null;paused=false;
   if(unit&&!(await studyAction('leave',{},false,true)))return true;
   if(!Mic.listening)return true;
   line={lang:s.lang,buddy:s.buddy,phase:'chat',clip:null,text:'What shall we talk about?',ko:'무슨 얘기 할까?',examples:[]};
   guide='The learner prefers free conversation. You asked what to talk about. Follow their lead.';
-  draw();sayTeacher('좋아. 무슨 얘기 할까?');return true;
+  draw();sayTeacher('좋아. 무슨 얘기 할까?',false,false,'prompt');return true;
  }
  if(act==='nextOffer'){
   const after=afterLesson(unit);
@@ -896,6 +911,7 @@ async function handleLessonVoice(word,e,cmd){
   return true;
  }
  if(request){
+  if((act==='answer'||act==='discuss'||proposal)&&unit?.kind!=='test')learnerSpeech(word,e);
   proposal=null;paused=false;
   await routeStudy(request,word,e);return true;
  }
@@ -925,6 +941,7 @@ async function voiceEvent(e){
    problem=({IDLE:'잠깐 쉬자. 다시 누르면 이어갈게!',LIMIT:'10분 동안 이야기했어. 잠깐 쉬자!',CALL_LIMIT:'잠시 쉬었다가 다시 시작해 주세요.',PARENT:'보호자 계정으로 로그인해 주세요.',DEVICE:'마이크 권한을 확인해 주세요.',PLAYBACK:'이 브라우저에서 소리를 재생할 수 없어요.',UNSUPPORTED:'이 기기에서는 글로 이야기해 주세요.'})[e.reason]||'음성 연결이 끊겼어요. 한 번 더 누르거나 글로 답해 주세요.';
    break;
   case 'ready':
+   journal.connected();
    beforeSpeech=null;problem='';s.hint=0;
    if(book.round)teach('start');
    else if(unit){
@@ -991,7 +1008,7 @@ async function voiceEvent(e){
     recap=null;
     if(earlyResponse(word,e))return;
     if(await handleLessonVoice(word,e,cmd))return;
-    journal.add('user',word,'voice');
+    learnerSpeech(word,e);
     if(narrator)stopAudio();
     stopReading();
     let solved=arithmetic(word,s.lang,line?.math);
@@ -1006,7 +1023,7 @@ async function voiceEvent(e){
       Mic.localAnswer(e.itemIds,solved.math.kind==='ask');
       stopAudio();thinking=false;spokenLine='';heard=word;book.leave();s.hint=0;
       setLine({...solved,lang:s.lang,buddy:s.buddy,phase:'chat'});
-      journal.add('assistant',line.text,'voice',line.ko);
+      journal.add('assistant',line.text,'voice',line.ko,{source:'math'});
       draw();face.react('gentle');
       progress(solved.math.kind==='result'&&!cmd,solved.math);readMath();return;
     }
@@ -1078,7 +1095,7 @@ async function voiceEvent(e){
   case 'response.done':
    thinking=false;
    if(spokenLine&&['completed','incomplete'].includes(e.response?.status)){
-    journal.add('assistant',spokenLine,'voice');progress(true,null,spokenLine,e.answerId);
+    journal.add('assistant',spokenLine,'voice','',{source:e.response.status==='completed'?'realtime':'partial'});progress(true,null,spokenLine,e.answerId);
    }
    if(recap?.id&&e.response?.id===recap.id){
     if(e.response.status==='completed')recap.done=true;else recap=null;
@@ -1130,6 +1147,7 @@ audio.addEventListener('ended',()=>{
  if(!audio.ended)return;
  if(lessonTrack?.media){handOff(lessonTrack);return}
  const finished=story;
+ if(finished?.call&&finished.call===Mic.id&&finished.unit===unit)journal.add('assistant',unit.en,'voice','',{source:'book'});
  stopAudio();readyToAnswer();
  if(finished?.continuous&&finished.unit===unit&&finished.call===Mic.id&&
     !s.home&&!panel&&!document.hidden&&!paused)studyAction('forward',{},true);
@@ -1194,7 +1212,7 @@ async function routeStudy({action,id},input,e){
    }
    if(!e)return send(input,false,true);
    if(!Mic.active||Mic.id!==call)return;
-   journal.add('user',input,'voice');heard=input;
+   heard=input;
    thinking=true;recap={call,after};
    Mic.reply(null,1,'The question was '+JSON.stringify(line.text)+' Acknowledge the reply, then wait.',true,'',e.uncertainNumber?undefined:e.itemIds[0]);
    guide='';draw();return;
@@ -1466,6 +1484,8 @@ async function handleProfile(intent,voice,text){
 async function action(name,value){
  if(profileSaving)return;
  switch(name){
+  case 'records':if(profile?.loggedIn)openPanel('records');return;
+  case 'records-days':case 'records-file':case 'records-opt':if(panel==='records')return recordAction(name,value);return;
   case 'profiles':showProfiles();return readProfiles();
   case 'profile-add':return showProfiles('add');
   case 'profile-edit':return showProfiles('edit',value);
@@ -1507,8 +1527,9 @@ async function action(name,value){
    const owner=profile;
    try{
     stopVoice();
-    await Promise.allSettled([journal.flush(),saveQueue,...credits]);
+    const [saved]=await Promise.allSettled([journal.drain(),saveQueue,...credits]);
     if(profile!==owner)return;
+    if(saved.status!=='fulfilled'||!saved.value){toast('아직 저장하지 못했어. 대화 기록에서 다시 시도해 줘.');return}
     resetView();await api('end',{tag:owner.historyTag});
    }finally{lock=false}
    break;
@@ -1618,10 +1639,16 @@ document.addEventListener('keydown',e=>{
  if(e.shiftKey&&[first,dialog].includes(document.activeElement)){e.preventDefault();last.focus()}
  else if(!e.shiftKey&&last===document.activeElement){e.preventDefault();first.focus()}
 });
-function rest(){resumeMic=false;journal.flush();stopVoice();stopAudio();voiceAllowed=false}
+function rest(){resumeMic=false;journal.onHide();stopVoice();stopAudio();voiceAllowed=false}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rest();else if(panel==='growth')growth.refresh()});
 window.addEventListener('pagehide',rest);
 restoreLook();draw();
-if(install.recommend()&&!panel&&s.home)openPanel('install');
+const recordsLink=location.hash==='#records';
+if(!recordsLink&&install.recommend()&&!panel&&s.home)openPanel('install');
 ready=connect().catch(()=>{profile=null;toast('연결이 느려요. 시작할 때 다시 연결할게요.')});
+if(recordsLink)ready.then(()=>{
+ if(!profile||panel||!s.home||lock)return;
+ recordsAfterLogin=!profile.loggedIn;
+ openPanel(profile.loggedIn?'records':'account');
+});
 })();
