@@ -20,7 +20,11 @@
 
 ## 토키의 소풍 놀이
 
-실시간 대화 중 토키의 놀이 제안에 “응”이라고 하거나 “소풍놀이 하자”라고 말한다. 그림 찾기 참여로 아이별 소풍 조각을 모으고 첫 장면을 완성하면 모자와 목도리를 음성으로 고를 수 있다. **설정 → 함께 쉬기 알림**에서 보호자가 음성 대화 중 휴식 알림을 선택한다. [소풍 놀이의 범위와 사용법](../docs/talkyday/picnic.md)을 참고한다.
+실시간 대화 중 토키의 놀이 제안에 “응”이라고 하거나 “소풍놀이 하자”라고 말한다. 소풍 바구니, 동물 소리, 숨바꼭질, 이야기, 소리 탐험 등 열두 놀이를 말로 진행한다. 놀이 참여로 아이별 소풍 조각을 모으고 첫 장면을 완성하면 모자와 목도리를 음성으로 고를 수 있다. **설정 → 함께 쉬기 알림**에서 보호자가 음성 대화 중 휴식 알림을 선택한다. **관심사 반영**을 켜면 명시적으로 표현한 고정 주제만 저장해 일부 놀이를 추천한다. **나의 성장 → 보호자 주간 요약**에서 최근 7일 참여를 볼 수 있다. [소풍 놀이의 범위와 사용법](../docs/talkyday/picnic.md)을 참고한다.
+
+## 보호자에게 드리는 하루 편지
+
+**설정 → 토키의 하루 편지**에서 현재 아이의 날짜별 자동 편지를 볼 수 있다. 활동 기록과 해당 날짜에 완료한 진단 자료를 사용하며, 표준화된 또래 영어 능력 점수는 제공하지 않는다. 비교에 동의한 충분한 가정이 있을 때만 앱 활동량을 참고로 표시한다. [편지의 작성 근거와 한계](../docs/talkyday/letters.md)를 참고한다.
 
 ## 나의 성장
 
@@ -110,8 +114,16 @@ Firebase 전용 프로젝트 `dorani-talkbot-7fa3`의 Google 제공자가 활성
 서버 경로는 `~/works/dorani`다. 공개 접점은 터널과 연결되는 app 한 개다. 호스트의 13500 포트는 루프백에서만 열린다. 텍스트용 tutor는 토키데이 내부 Docker 네트워크에만 연결된다. GPU와 기존 서비스는 사용하지 않는다.
 
 - 신규 설치는 프로젝트 루트에서 `sh web/ops/bootstrap.sh`로 진행한다. 이미 설치된 서버에서는 초기화하지 않는다.
-- 앱 배포는 `sh web/ops/deploy.sh`로 진행한다. 허용된 파일만 전송하고 새 태그로 이미지 빌드 후 웹 컨테이너를 교체한다. DB와 터널을 유지한다. 도메인 변경 후 이 명령으로 새 출처를 반영할 수 있다.
-- 서버 작업 폴더에서 `docker compose -p dorani ps`로 상태를 확인한다. `cat public-origin`은 마지막으로 배포 시 확인한 주소다. `docker compose -p dorani-edge -f web/ops/edge.yml logs`에서 현재 터널 주소를 확인한다.
+- 앱 배포는 `sh web/ops/deploy.sh`로 진행한다. 허용된 파일만 전송하고 새 태그로 이미지 빌드 후 웹 컨테이너를 교체한다. DB와 터널을 유지한다. 고정 주소로 전환한 뒤에는 서버의 `.env`에 저장된 `https://talkyday.xyz`를 유지한다.
+- 서버 작업 폴더에서 `docker compose -p dorani ps`로 앱 상태를, `cat public-origin`으로 마지막 배포 주소를 확인한다. 임시 터널의 로그는 `docker compose -p dorani-edge -f web/ops/edge.yml logs`, 고정 터널의 로그는 `docker compose -p dorani-fixed -f web/ops/talkyday.yml logs`로 조회한다.
 - 장애 시 서버의 `.env`에서 `RELEASE`를 이전 태그로 되돌리고 `docker compose -p dorani up -d --no-deps app`을 실행한다. DB 마이그레이션은 별도로 검토한다.
 
-[Firebase Google 로그인](https://firebase.google.com/docs/auth/web/google-signin) · [ID 토큰 검증](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Quick Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) · [대화 모델](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) · [Realtime 연결](https://developers.openai.com/api/reference/resources/realtime/subresources/calls/methods/create/) · [Realtime 음성 모델](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)
+### talkyday.xyz 전환 절차
+
+1. 등록과 소유권 확인을 마친 도메인을 Cloudflare DNS에 연결한다. 같은 계정에서 원격 관리 터널을 만들고 공개 호스트 `talkyday.xyz`를 Docker 내부의 `http://app:3400`으로 연결한다. Host 헤더는 그대로 전달한다. 인증서 발급 후 HTTPS 리디렉션을 켠다.
+2. Firebase 프로젝트 `dorani-talkbot-7fa3`의 Authentication 승인 도메인에 `talkyday.xyz`를 추가한다. 기존 주소는 전환 검증까지 유지한다.
+3. 서버 `~/works/dorani/tunnel.token`에 터널 토큰만 저장한다. 서버 배포 계정 소유, 권한 0600으로 관리한다. `web/ops/talkyday.yml`과 `web/ops/switch-domain.sh`는 서버 작업 폴더의 같은 상대 경로에 배치한다.
+4. 서버 `~/works/dorani`에서 `sh web/ops/switch-domain.sh`를 실행한다. 새 주소의 HTTPS 상태 확인 후 기존 앱 이미지와 DB를 유지한 채 앱을 재시작한다. 첫 화면과 익명 세션을 검증하고 성공 시 임시 터널을 정지한다. 검증에 실패하면 이전 주소로 앱 설정을 복원한다.
+5. 새 주소에서 Google 재로그인과 기존 프로필 조회를 확인한다. Firebase에서 이전 임시 주소를 삭제하고 사용 안내의 접속 링크를 변경한다. 이전 주소의 쿠키는 새 도메인에서 사용할 수 없다.
+
+[Firebase Google 로그인](https://firebase.google.com/docs/auth/web/google-signin) · [ID 토큰 검증](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) · [대화 모델](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) · [Realtime 연결](https://developers.openai.com/api/reference/resources/realtime/subresources/calls/methods/create/) · [Realtime 음성 모델](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)

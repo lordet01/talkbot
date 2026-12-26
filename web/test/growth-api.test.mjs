@@ -177,6 +177,11 @@ test('credit only assessed or advanced lesson responses, including the last plac
  assert.equal(task.growth.count,1);
  const end=await a.act('answer',{mode:'choice',input:task.unit.choices[0]});
  assert.equal(end.unit.kind,'report');
+ const letter=await a.post('letter',{tag:a.tag});
+ assert.ok(letter.assessment);
+ for(const [skill,evidence] of Object.entries(letter.assessment.evidence))
+  for(const key of ['independent','attempted','helped'])assert.equal(evidence[key],end.study.result.evidence[skill][key]);
+ assert.match(letter.text,/오늘의 진단 참고/);
  assert.equal(end.growth.count,2);
  assert.equal((await a.read()).course.level,end.study.result.level);
  await a.act('scene');

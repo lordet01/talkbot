@@ -62,7 +62,7 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
 
  .replace('<script src="app.js"></script>','<script type="module" src="/live.js"></script>');
 const types={'.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2',
- '.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.m4a':'audio/mp4','.txt':'text/plain','.webmanifest':'application/manifest+json'};
+ '.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.m4a':'audio/mp4','.txt':'text/plain','.webmanifest':'application/manifest+json'};
 const failure=(status,message)=>Object.assign(Error(message),{status});
 function response(res,status,data){
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});
@@ -72,13 +72,13 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records)\.(?:js|css)|profile-command\.js|picnic\.js|break\.js|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records)\.(?:js|css)|profile-command\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
  const content=readFileSync(url);
  res.setHeader('Content-Type',types[extname(path)]);
- if(/^\/(media|fonts)\//.test(path))res.setHeader('Cache-Control','public, max-age=86400');
+ if(path==='/picnic-scenes.jpg'||/^\/(media|fonts)\//.test(path))res.setHeader('Cache-Control','public, max-age=86400');
  const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
  if(range){
    const start=Number(range[1]),end=Math.min(range[2]?Number(range[2]):content.length-1,content.length-1);
@@ -116,6 +116,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const now=Date.now();
    for(const [k,v] of conversations)if(now-v.at>900000)conversations.delete(k);
    for(const [k,v] of limits)if(v.until<now)limits.delete(k);
+   users.rewards.prune(now);
  },60000).unref();
  function limit(key,max){
    const now=Date.now();
@@ -133,7 +134,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const stats=users.growth.read(u.learner,now);
    const comparison=stats.peer.state==='ready'?
     users.growth.courseComparison(u.learner,course.booksTotal,course.wordsTotal,now):null;
-   return {...stats,course,comparison};
+   return {...stats,course,comparison,weekly:users.rewards.weekly(u.learner,now)};
  }
  function registry(u){
    const profiles=u.learner?users.profiles.list(u):[];
@@ -215,6 +216,11 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    }else throw failure(404,'NOT_FOUND');
    return send(profile(u));
   }
+  if(path==='/api/letter'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   return send(users.letters.read(u.learner,data.date));
+  }
   if(path==='/api/growth'||path==='/api/growth/peers'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -276,24 +282,35 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0,rewardEvents:new Map()});
    return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
+  if(path==='/api/picnic/preferences'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   return send({picnic:users.rewards.setPersonal(u.learner,data.enabled)});
+  }
   const chat=conversations.get(u.id);
   if(!chat||chat.owner!==u.learner||Date.now()-chat.at>900000)throw failure(409,'RESTART');
+  if(path==='/api/picnic/interest'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   return send({picnic:users.rewards.noteInterest(u.learner,data.topic)});
+  }
   if(path==='/api/picnic/outfit'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
    return send({picnic:users.rewards.choose(u.learner,data.wear)});
   }
-  if(path==='/api/growth/worksheet'){
+  if(path==='/api/growth/worksheet'||path==='/api/picnic/complete'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
    // The active transcript can be erased without resetting the worksheet.
    if(data.journal!==chat.worksheetId)throw failure(409,'RESTART');
-   if(!Number.isSafeInteger(data.round)||data.round<1||!followUp(data.word,1))throw failure(400,'WORKSHEET');
+   if(!Number.isSafeInteger(data.round)||data.round<1||data.round>999999||path==='/api/growth/worksheet'&&!followUp(data.word,1))throw failure(400,'WORKSHEET');
+   if(path==='/api/picnic/complete'&&typeof data.game!=='string')throw failure(400,'GAME');
    const event=chat.worksheetId+':'+data.round;
    let picnic=users.rewards.read(u.learner);
    if(data.round>chat.lastRound){
     if(chat.state.lang===1){
-     picnic=users.rewards.award(u.learner,event,Date.now(),()=>users.growth.record(u.learner,'word'));
+     picnic=users.rewards.award(u.learner,event,Date.now(),()=>users.growth.record(u.learner,path==='/api/picnic/complete'?'play':'word'),path==='/api/picnic/complete'?data.game:null,path==='/api/picnic/complete'?(data.learned??null):null);
     }
     chat.lastRound=data.round;chat.rewardEvents.set(data.round,picnic);
     chat.at=Date.now();
@@ -320,7 +337,12 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const next=data.action==='talk'?bridge(p,chat.task):null;
    const result=lessonEvent(p,chat.task,next?{action:'leave'}:data);
    const kind=lessonCredit(data,chat.task,p,result);
-   const updated=users.credit(u,kind,()=>users.course.save(u,rev,result.profile));
+   const updated=users.credit(u,kind,()=>{
+    const saved=users.course.save(u,rev,result.profile);
+    if(u.learner&&chat.task?.kind==='test'&&['answer','skip'].includes(data.action)&&result.unit?.kind==='report'&&result.profile.result)
+     users.letters.recordPlacement(u.learner,result.profile.result);
+    return saved;
+   });
    chat.rev=updated;chat.task=result.task;chat.at=Date.now();
    chat.state.english=coach(result.profile,result.task);
    const card=result.unit;

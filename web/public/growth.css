@@ -151,3 +151,13 @@
  .growth-bands span{font-size:.84em}
  .growth-hero{gap:7px}
 }
+
+.weekly-card{border:1px solid #e6dfd0;border-radius:24px;background:#fffaf1;padding:18px;color:#284841}
+.weekly-card .growth-row>span{font-size:.82rem;color:#787366;font-weight:700}
+.weekly-card h3{font-size:1.14rem;margin:0}
+.weekly-counters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0}
+.weekly-counters div{display:grid;text-align:center;gap:4px;padding:9px 2px;border-radius:14px;background:#e9f8f0}
+.weekly-counters strong{font:400 1.24rem/1.1 Jua,sans-serif;color:#096b55}
+.weekly-counters small{font-size:.74rem;color:#5e7168}
+.weekly-card p,.weekly-card>small{font-size:.84rem;line-height:1.5;color:#5c6b63;margin:7px 0 0}
+@media(max-width:380px){.weekly-card{padding:13px}.weekly-counters{gap:3px}.weekly-counters strong{font-size:1.08rem}}

@@ -135,6 +135,20 @@ function peerCard(d,btn,edit,metric='week'){
   <p class="growth-warning" role="status" hidden></p>
  </section>`;
 }
+const weeklyLabels={basket:'소풍 바구니',toy:'장난감 여행',animal:'동물 소리',clothes:'비 오는 날',color:'색깔 배달',hide:'숨바꼭질',story:'한 쪽 이야기',sound:'소리 탐험',shop:'토키의 가게',feelings:'표정 놀이',home:'집 안 탐험',review:'낱말 복습'};
+const interestLabels={food:'음식',vehicles:'탈것',animals:'동물',outside:'바깥놀이',colors:'색깔',feelings:'표정'};
+const weeklyTips={food:'식사할 때 사과를 가리키며 “apple”을 같이 말해 보세요.',vehicles:'밖에서 기차나 차를 보고 영어 이름을 같이 말해 보세요.',animals:'동물 그림을 보며 “dog” 또는 “cat”을 같이 말해 보세요.',outside:'산책하면서 나무를 보고 “tree”를 같이 말해 보세요.',colors:'주변에서 파란 물건을 찾아 “blue”를 같이 말해 보세요.',feelings:'함께 웃으며 “happy”라고 말해 보세요.'};
+function weeklyCard(w){
+ if(!w)return '';
+ const items=(w.activities||[]).filter(x=>weeklyLabels[x.game]).map(x=>weeklyLabels[x.game]+' '+n(x.count)+'회').join(' · ');
+ return '<section class="weekly-card"><div class="growth-row"><h3>보호자 주간 요약</h3><span>최근 7일</span></div>'+
+  '<div class="weekly-counters"><div><strong>'+n(w.days)+'일</strong><small>참여</small></div><div><strong>'+n(w.talk)+'회</strong><small>영어 대화</small></div><div><strong>'+n(w.games)+'회</strong><small>소풍 놀이</small></div><div><strong>'+n(w.pieces)+'개</strong><small>소풍 조각</small></div></div>'+
+  (w.word||w.book||w.test?'<p>낱말·파닉스 '+n(w.word)+'회 · 독서 내용 확인 '+n(w.book)+'회 · 진단 '+n(w.test)+'회</p>':'')+
+  (items?'<p>함께 한 놀이 · '+items+'</p>':'<p>이번 주 소풍 놀이 기록이 아직 없어요.</p>')+
+  (w.interest&&interestLabels[w.interest]?'<p>관심 주제 · '+interestLabels[w.interest]+'</p>':'')+
+  '<p class="weekly-tip">집에서 함께 · '+(weeklyTips[w.interest]||'그림책에서 좋아하는 것을 가리키며 영어로 함께 말해 보세요.')+'</p>'+
+  '<small>한국 시간 기준이에요. 횟수는 참여 기록이며 영어 실력 점수는 아니에요.</small></section>';
+}
 export function growthView({data:d,guest,failed,child,expanded=false,selected,edit=false,metric},btn,esc){
  const head=`<header class="growth-head"><img src="/icon-180.png" width="38" height="38" alt=""><h2 id="dialog-title">${child?esc(child)+'의 성장':'나의 성장'}</h2>
   ${d?'<small>'+dateName(d.today)+' 기준</small>':''}
@@ -148,6 +162,7 @@ export function growthView({data:d,guest,failed,child,expanded=false,selected,ed
   ${attendance(d,btn,expanded,selected)}
   ${goalCard(d)}
   ${courseCard(d,esc)}
+  ${weeklyCard(d.weekly)}
   ${peerCard(d,btn,edit,metric)}
  </div>
  <details class="growth-info"><summary>별과 출석은 어떻게 기록하나요?</summary>

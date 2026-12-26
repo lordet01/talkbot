@@ -483,3 +483,53 @@ html #app:not(.welcome) .brand.child-brand{min-width:0;padding:0;font-size:1rem}
 
 
 @media(max-width:380px){#app .discovery~.picnic-strip{display:none}}
+
+/* Six original painted scene panels use a single texture atlas. */
+.picnic-piece{background-image:url('/picnic-scenes.jpg');background-size:300% 200%;background-position:var(--scene-x) var(--scene-y);font-size:0}
+.picnic-art{background-image:url('/picnic-scenes.jpg');background-size:300% 200%;background-position:var(--scene-x) var(--scene-y);border-radius:18px;aspect-ratio:1.4;width:100%;box-shadow:inset 0 0 0 2px #ffffffaa}
+.picnic-art.large{height:104px;aspect-ratio:auto}
+#app .picnic-wear{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;transform-origin:50% 36%;animation:wear-appear .6s cubic-bezier(.2,.8,.2,1) both}
+#app .picnic-wear.scarf{transform-origin:50% 68%}
+@keyframes wear-appear{0%{opacity:0;transform:translateY(-3%) rotate(-7deg) scale(.9)}65%{opacity:1;transform:translateY(1%) rotate(2deg) scale(1.03)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#app .picnic-wear{animation:none}}
+
+
+#app .picnic-game .speech{min-width:0}
+.picnic-stage{position:relative;overflow:hidden;border-radius:19px;min-height:124px;background:#e8f6e8}
+.picnic-stage>.picnic-art{position:absolute;inset:0;height:100%;opacity:.53;filter:saturate(.84)}
+.picnic-stage-text{position:relative;padding:13px 16px;color:#173e34;text-shadow:0 1px 8px #fff}
+.picnic-stage-text span{display:inline-block;background:#fffdf0db;border-radius:20px;padding:4px 8px;font-size:.8rem;font-weight:800}
+#app .picnic-stage-text .phrase{margin:7px 0 0;font-size:clamp(1.13rem,2.2vw,1.8rem);line-height:1.25}
+.picnic-options{display:flex;gap:10px;margin-top:10px}
+.picnic-option{position:relative;display:flex;flex:1;align-items:center;justify-content:center;gap:8px;min-height:75px;padding:6px;border:2px solid #cbe2d2;background:#fffefa;border-radius:19px;color:#17473b;font-weight:900}
+.picnic-option:hover,.picnic-option:focus-visible{background:#e5f8ef;border-color:#55ad8a}
+.picnic-number{position:absolute;top:5px;left:8px;color:#38806a;font-size:.8rem}
+.picnic-option-art{font-size:2rem;line-height:1}
+.picnic-option-label{font-size:1rem}
+.picnic-tip{margin:7px 3px 0;color:#536a61;font-weight:700;font-size:.86rem}
+.picnic-result{position:relative;overflow:hidden;border-radius:18px;margin:0 0 8px}
+.picnic-result>.picnic-art{opacity:.8}
+.picnic-result>div:last-child{position:absolute;inset:auto 0 0;padding:7px 12px;background:linear-gradient(transparent,#163f34df);color:white;text-shadow:0 1px 3px #234;display:grid;gap:2px}
+.picnic-result b{font-size:1rem}.picnic-result span{font-size:.8rem}
+@media(max-width:550px){.picnic-stage{min-height:90px}.picnic-stage-text{padding:8px 10px}.picnic-options{gap:6px;margin-top:6px}.picnic-option{min-height:59px}.picnic-option-art{font-size:1.5rem}.picnic-option-label{font-size:.87rem}.picnic-result>.picnic-art.large{height:66px}.picnic-tip{margin:3px;font-size:.8rem}}
+
+
+/* Keep the painted artwork's proportions when the banner is wide. */
+.picnic-art{background-size:300% auto}
+.picnic-piece.current{background-image:url('/picnic-scenes.jpg')}
+
+
+.overlay[data-panel=letters] #dialog{width:min(100%,560px);background:#fffaf1}
+.letter-card{display:grid;gap:14px}
+.letter-owner{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:#e4f6ed;color:#174f41}
+.letter-owner>span{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#fff;color:#168363;font-size:1.6rem}
+.letter-owner strong,.letter-owner small{display:block}.letter-owner small{margin-top:3px;color:#52736a}
+.letter-picker{display:flex;align-items:center;gap:6px}
+.letter-picker input{min-width:0;flex:1;background:white;border:1px solid #d8d1c1;border-radius:12px;min-height:44px;padding:4px;font:inherit;color:#204b40}
+.letter-nav{background:#f2ecdd;border-radius:13px;min-height:44px;padding:7px 10px;font-size:.86rem;font-weight:800;color:#305c50}
+.letter-nav:disabled{opacity:.4}
+.letter-paper{background:#fff;border:1px solid #eee4d2;border-radius:19px;padding:20px 22px;color:#314d43;line-height:1.75;font-size:.94rem;white-space:pre-line}
+#dialog .letter-paper p{margin:0 0 1em;font-size:inherit;line-height:inherit;white-space:pre-line}
+#dialog .letter-paper p:last-child{margin-bottom:0}
+#dialog .letter-foot{font-size:.78rem;color:#69776e;line-height:1.5;margin:0}
+@media(max-width:380px){.letter-picker{gap:3px}.letter-nav{padding:5px;font-size:.75rem}.letter-picker input{font-size:.8rem}.letter-paper{padding:16px}}

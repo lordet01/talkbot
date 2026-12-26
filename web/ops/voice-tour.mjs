@@ -15,6 +15,8 @@ const page=await browser.newPage({viewport:{width:390,height:844}});
 const failures=[];
 const coached=process.argv.includes('--coached');
 const picnic=process.argv.includes('--picnic');
+const allGames=process.argv.includes('--all-games');
+const gameEdges=process.argv.includes('--game-edges');
 const signals=[],rows=[],submissions=[];
 if(coached)page.on('request',request=>{
  const path=new URL(request.url()).pathname;
@@ -120,11 +122,133 @@ try{
  };
  const wait=selector=>page.locator(selector).first().waitFor();
  await page.goto(origin);
+ if(allGames){
+  await page.locator('[data-do=settings]').click();
+  await page.locator('[data-do=personal]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-do=personal]')?.getAttribute('aria-pressed')==='true');
+  assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.personal,true);
+  await page.locator('[data-do=close]').first().click();
+ }
  for(const k of ['start','voice','allow'])await page.locator('[data-do="'+k+'"]').first().click();
  await wait('.sample-panel');
  const clicks=await page.evaluate(()=>window.clicks);
  assert.match(await page.locator('.phrase').innerText(),/What would you like/);
- if(picnic){
+ if(gameEdges){
+  await say('소풍바구니');
+  const game=page.locator('.picnic-game[data-game=basket]');
+  await game.waitFor();
+  await say('잠깐만');
+  await game.locator('.picnic-tip').filter({hasText:'천천히'}).waitFor();
+  await say('계속');
+  await game.locator('.picnic-tip').filter({hasText:'말하거나'}).waitFor();
+  await say('도와줘');
+  await page.waitForFunction(()=>window.voiceLog.some(s=>s.includes('사과면 apple')));
+  let status=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
+  assert.equal(status.attempts,0);
+  await say('아무말');
+  assert.equal(await game.count(),1);
+  await say('나는 바나나가 좋아');
+  await game.locator('.picnic-stage-text span').filter({hasText:'2 /'}).waitFor();
+  await say('넣어');
+  await page.locator('.picnic-result').waitFor();
+  status=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
+  assert.equal(status.lastWord,'banana');
+  await say('소풍복습');
+  await page.locator('.picnic-game[data-game=review]').waitFor();
+  assert.match(await page.locator('.picnic-stage-text').innerText(),/banana/);
+  await say('안할래');
+  assert.equal(await page.locator('.picnic-game').count(),0);
+  status=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
+  assert.equal(status.attempts,1);
+  await say('동물소리놀이');
+  await page.locator('.picnic-game[data-game=animal]').waitFor();
+  await say('cat');
+  await say('cat');
+  assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.attempts,1);
+  await say('dog');
+  await page.locator('.picnic-result').waitFor();
+  assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.attempts,2);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+  console.log('Spoken pause, resume, hint, unclear input, Korean choice, individualized review and refusal passed.');
+ }else if(allGames){
+  await say('I like dogs.');
+  await page.locator('.phrase').filter({hasText:'We can play together!'}).waitFor();
+  await page.waitForFunction(async()=>{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-Dorani':'web'},body:'{}'});return (await r.json()).picnic.interest==='animals'});
+  const trials=[
+   ['소풍바구니','basket',['apple','put it in']],
+   ['장난감여행','toy',['train','park']],
+   ['동물소리놀이','animal',['dog']],
+   ['비오는날놀이','clothes',['umbrella']],
+   ['색깔놀이','color',['red']],
+   ['숨바꼭질','hide',['under the tree']],
+   ['한쪽이야기','story',['cat']],
+   ['소리탐험','sound',['sun']],
+   ['토키의가게','shop',['banana','please']],
+   ['표정놀이','feelings',['happy']],
+   ['집안탐험','home',['찾았어']],
+   ['소풍복습','review',['happy']]
+  ];
+  for(const [command,id,answers] of trials){
+   await say(command);
+   const game=page.locator('.picnic-game[data-game="'+id+'"]');
+   await game.waitFor();
+   if(process.env.GAME_SCREENSHOT&&id==='hide')await page.screenshot({path:process.env.GAME_SCREENSHOT,animations:'disabled'});
+   for(const [i,answer] of answers.entries()){
+    await say(answer);
+    if(i<answers.length-1)await game.locator('.picnic-stage-text span').filter({hasText:(i+2)+' /'}).waitFor();
+   }
+   await page.locator('.picnic-result').waitFor();
+  }
+  const status=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
+  assert.equal(status.total,3);
+  assert.equal(status.attempts,12);
+  assert.equal(status.interest,'animals');
+  const report=await (await page.request.post(origin+'/api/growth',{headers,data:{tag}})).json();
+  assert.equal(report.weekly.pieces,3);
+  assert.equal(report.weekly.games,12);
+  assert.ok(report.weekly.activities.length);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  await say('그만');await wait('[data-do=start]');
+  await page.locator('[data-do=settings]').click();
+  await page.locator('.settings-view [data-do=growth]').click();
+  await page.locator('.weekly-card').filter({hasText:'보호자 주간 요약'}).waitFor();
+  assert.match(await page.locator('.weekly-card').innerText(),/동물/);
+  if(process.env.WEEK_SCREENSHOT){
+   await page.screenshot({path:process.env.WEEK_SCREENSHOT,animations:'disabled'});
+   await page.setViewportSize({width:320,height:568});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.screenshot({path:process.env.WEEK_SCREENSHOT.replace('.png','-320.png'),animations:'disabled'});
+   await page.setViewportSize({width:390,height:844});
+  }
+  await page.locator('[data-do=close]').first().click();
+  await page.locator('[data-do=settings]').click();
+  await page.locator('.settings-view [data-do=letters]').click();
+  const letter=page.locator('.letter-paper');
+  await letter.getByText(/소풍 놀이 12회/).waitFor();
+  assert.match(await letter.innerText(),/보호자님께/);
+  assert.match(await letter.innerText(),/표준 자료가 없어/);
+  assert.match(await letter.innerText(),/진단하는 자료로 사용하지 말아/);
+  if(process.env.LETTER_SCREENSHOT){
+   await page.screenshot({path:process.env.LETTER_SCREENSHOT,animations:'disabled'});
+   await page.setViewportSize({width:320,height:568});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.screenshot({path:process.env.LETTER_SCREENSHOT.replace('.png','-320.png'),animations:'disabled'});
+   await page.setViewportSize({width:390,height:844});
+  }
+  await page.locator('[data-do=letter-prev]').click();
+  await letter.getByText(/토키데이에 남은 활동 기록이 없어요/).waitFor();
+  await page.locator('[data-do=letter-next]').click();
+  await letter.getByText(/소풍 놀이 12회/).waitFor();
+  await page.locator('[data-do=close]').first().click();
+  await page.locator('[data-do=settings]').click();
+  await page.locator('[data-do=personal]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-do=personal]')?.getAttribute('aria-pressed')==='false');
+  const disabled=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
+  assert.equal(disabled.personal,false);assert.equal(disabled.interest,null);
+  assert.deepEqual(failures,[]);
+  console.log('All 12 game modes, spoken completion, consented interest, weekly report and withdrawal passed.');
+ }else if(picnic){
   await say('I want an apple.');
   await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
   await say('Under the tree.');
@@ -133,13 +257,17 @@ try{
   await wait('.voice-proposal');
   assert.match(await page.locator('.voice-proposal').innerText(),/소풍 준비 놀이/);
   await say('응');
-  await wait('.quiz');
+  await wait('.picnic-game');
   for(let n=1;n<=3;n++){
-   await say(['apple','train','dog'][n-1]);
+   const answers=[['apple','put it in'],['train','park'],['dog']][n-1];
+   for(const [i,answer] of answers.entries()){
+    await say(answer);
+    if(i<answers.length-1)await page.locator('.picnic-stage-text span').filter({hasText:(i+2)+' /'}).waitFor();
+   }
    await page.locator('.picnic-strip').filter({hasText:n===3?'공원 도착':'소풍 준비'}).waitFor();
    const p=await (await page.request.post(origin+'/api/session',{headers,data:{}})).json();
    assert.equal(p.picnic.total,n);
-   if(n<3){await say('응');await wait('.quiz');}
+   if(n<3){await say('응');await wait('.picnic-game');}
   }
   if(process.env.PICNIC_SCREENSHOT){
    await page.screenshot({path:process.env.PICNIC_SCREENSHOT,animations:'disabled'});
@@ -153,10 +281,17 @@ try{
   await say('모자');
   await page.waitForFunction(()=>window.voiceLog.some(s=>s.includes('모자 고마워')));
   assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.wear,'hat');
+  if(process.env.PICNIC_SCREENSHOT)await page.screenshot({path:process.env.PICNIC_SCREENSHOT.replace('.png','-hat.png'),animations:'disabled'});
+  await say('목도리');
+  await page.waitForFunction(()=>window.voiceLog.some(s=>s.includes('목도리 고마워')));
+  assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.wear,'scarf');
+  if(process.env.PICNIC_SCREENSHOT)await page.screenshot({path:process.env.PICNIC_SCREENSHOT.replace('.png','-scarf.png'),animations:'disabled'});
+  await say('모자');
+  await page.waitForFunction(async()=>{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-Dorani':'web'},body:'{}'});return (await r.json()).picnic.wear==='hat'});
   await say('소풍놀이 하자');
-  await wait('.quiz');
-  await say('sun');
-  await page.locator('.discovery').filter({hasText:'sun'}).waitFor();
+  await wait('.picnic-game');
+  await say('umbrella');
+  await page.locator('.picnic-result').filter({hasText:'비 오는 날'}).waitFor();
   const capped=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
   assert.equal(capped.total,3);
   assert.equal(capped.today,3);

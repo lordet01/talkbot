@@ -5,7 +5,9 @@ import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
 import {profileChip,profileView} from './profiles.js';
 import {profileIntent} from './profile-command.js';
 import {breakDue} from './break.js';
-import {picnicStrip} from './picnic.js';
+import {picnicStrip,picnicScene,outfitMarkup} from './picnic.js';
+import {chooseGame,beginGame,gameView,gameInput,gameChoose,gameRequest,interestFromText} from './picnic-games.js';
+import {letterCard,mountLetter} from './letters.js';
 import {recordsCard,mountRecords} from './records.js';
 import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
@@ -20,7 +22,7 @@ import {lessonIntent,nextOffer,needsConfirmation} from './voice-lesson.js';
 import {spokenCard} from './spoken-card.js';
 import {studyScreen,studyCommand,bookIcon} from './study.js';
 let book=new Workbook();
-let picnicAgain=false;
+let picnicAgain=false,picnicGame=null,picnicResult=null,picnicTimer=null,picnicPaused=false;
 (() => {
 const byId = id => document.getElementById(id);
 const languages = [
@@ -97,6 +99,12 @@ function drawBuddy(){
  if(hero.children.length===1)hero.prepend(document.createElement('div'));
  hero.firstElementChild.className='scenery sheet pos'+s.buddy;
  hero.lastElementChild.className='hero sheet pos'+s.buddy;
+ const figure=hero.lastElementChild,wear=s.buddy===TALKY?profile?.picnic?.wear||'':'';
+ if(figure.dataset.wear!==wear){
+  figure.querySelector('.picnic-wear')?.remove();
+  figure.dataset.wear=wear;
+  if(wear)figure.insertAdjacentHTML('beforeend',outfitMarkup(wear));
+ }
  face.select(s.buddy);
  hero.setAttribute('aria-label',current()[2]+' '+current()[1]);
 }
@@ -147,6 +155,9 @@ function settings(){
  return `<div class="settings-view">
   ${accountBlock()}
   ${activeChild()?btn('profiles','우리 집 프로필 · '+esc(activeChild().name),'pill log-settings profile-link'):''}
+  ${profile?.loggedIn?btn('personal',profile.picnic?.personal?'관심사 반영 켜짐':'관심사 반영 켜기','pill log-settings','aria-pressed="'+!!profile.picnic?.personal+'"'):''}
+  ${profile?.loggedIn?'<small>켜면 “강아지가 좋아”처럼 명확하게 말한 주제만 이 아이의 놀이 추천에 사용해요. 끄면 저장한 관심 주제를 지워요.</small>':''}
+  ${profile?.loggedIn?btn('letters','✉ 토키의 하루 편지','pill log-settings'):''}
   ${profile?.loggedIn?btn('records',icon('bubble')+'대화 저장과 분석 · '+(profile.historyEnabled?'저장 중':'꺼짐'),'pill log-settings'):''}
   ${btn('growth',icon('twinkle')+'나의 성장 · 진도와 출석','pill log-settings growth-link')}
   ${btn('learn',bookIcon+'오늘의 영어 · 레벨 진단과 책장','pill log-settings')}
@@ -214,11 +225,11 @@ function updateBadge(data,celebrate=true){
   toast(data.count===1?'오늘도 출석! 첫 별을 모았어.':'오늘의 별을 다 모았어!');
  }
 }
-async function creditWorksheet(word){
+async function creditWorksheet(word,game=null,learned=null){
  const owner=profile;
  if(s.lang!==1||!owner?.loggedIn||!worksheetId)return;
  try{
-  const data=await api('growth/worksheet',{tag:owner.historyTag,journal:worksheetId,round:++worksheetRound,word});
+  const data=await api(game?'picnic/complete':'growth/worksheet',{tag:owner.historyTag,journal:worksheetId,round:++worksheetRound,word,game,learned});
   if(profile!==owner)return;
   owner.picnic=data.picnic;updateBadge(data.growth);
   return data.picnic;
@@ -251,7 +262,7 @@ function api(path,data={}){
   return Promise.allSettled([...credits]).then(()=>request(path,data));
  }
  const pending=request(path,data);
- if(path==='realtime/progress'||path==='growth/worksheet'||path==='history/preference'){
+ if(path==='realtime/progress'||path==='growth/worksheet'||path==='picnic/complete'||path==='history/preference'){
   credits.add(pending);
   const done=()=>credits.delete(pending);
   pending.then(done,done);
@@ -355,8 +366,8 @@ function voiceInfo(){
  <p>연결하면 선생님이 먼저 영어 놀이를 제안해요. “응”, “다른 거”, “그냥 얘기하자”라고 답하세요. 책을 읽다가 “잠깐만”, “이어서 읽어 줘”라고 해도 돼요.</p>
  <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}${btn('typing','글로 이야기하기','tertiary')}</div></div>`;
 }
-let recordAction,recordsAfterLogin=false;
-const sheets={records:['대화 저장과 분석',()=>recordsCard(activeChild()?.name,profile.historyEnabled,btn,esc)],settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
+let recordAction,letterAction,recordsAfterLogin=false;
+const sheets={letters:['토키의 하루 편지',()=>letterCard(activeChild()?.name,btn,esc)],records:['대화 저장과 분석',()=>recordsCard(activeChild()?.name,profile.historyEnabled,btn,esc)],settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
  voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 Google 계정에 연결된 모든 아이의 프로필, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
@@ -370,6 +381,7 @@ function renderPanel(){
  const badge=panel==='install'?'<div class="app-badge"><img width="80" height="80" src="/icon-180.png" alt=""></div>':'';
  dialog.innerHTML=`<div class="dialog-head">${badge}<h2 id="dialog-title">${title}</h2>${btn('close',icon('close'),'round',captionLabel('닫기'))}</div>`+body();
  if(focus)dialog.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true});
+ if(panel==='letters')letterAction=mountLetter({root:dialog.querySelector('.letter-card'),owner:profile,current:()=>profile,api,expired:refreshAccount});
  if(panel==='records')recordAction=mountRecords({root:dialog.querySelector('.records-card'),owner:profile,current:()=>profile,api,journal,expired:refreshAccount});
  if(panel==='account')showLogin();
 }
@@ -389,6 +401,7 @@ function shut(){
  resumeAfterLogin=resumeGrowth=recordsAfterLogin=false;
  if(panel==='growth')growth.close();
  if(panel==='records')recordAction=null;
+ if(panel==='letters')letterAction=null;
  if(!panel)return;
  if(panel==='install')install.later();
  byId('app').removeAttribute('inert');byId('tablet-bar').removeAttribute('inert');
@@ -482,7 +495,7 @@ function practice(value,cmd){
 // a hint is never a submitted answer or a transcript.
 let support=initialSupport(),clips=[],prompt=null,lessonTrack=null,cancelWait=()=>{},saveQueue=Promise.resolve();
 function preparePrompt(){
- const owner=s.home||proposal||book.round||recap?null:unit||line;
+ const owner=s.home||proposal||book.round||recap||picnicGame?null:unit||line;
  if(prompt?.owner===owner&&owner){if(lessonTrack)endSample();return}
  cancelWait();
  if(lessonTrack)endSample();
@@ -651,7 +664,15 @@ function firstQuestion(){
  const text=line.clip===0?'같이 소풍 가자! 어려우면 도와줘, 라고 해. 뭐가 먹고 싶어? What would you like?':line.text;
  sayTeacher(text,false,false,'prompt');
 }
+function noteInterest(word){
+ const owner=profile,topic=interestFromText(word);
+ if(!owner?.loggedIn||!owner.picnic?.personal||!topic)return;
+ api('picnic/interest',{tag:owner.historyTag,topic}).then(data=>{
+  if(profile===owner&&owner.picnic?.personal){owner.picnic.personal=data.picnic.personal;owner.picnic.interest=data.picnic.interest;}
+ }).catch(()=>{});
+}
 function learnerSpeech(word,e){
+ noteInterest(word);
  const elapsed=prompt&&e.speechAt-prompt.at;
  const measured=prompt&&!prompt.exam&&!prompt.used&&Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=120000;
  journal.add('user',word,'voice','',{usedHint:prompt&&!prompt.exam&&!prompt.used?!!prompt.assisted:null,
@@ -674,7 +695,99 @@ function earlyResponse(word,e){
  return true;
 }
 
+
+function renderPicnicGame(){
+ const view=gameView(picnicGame);
+ if(!view)return '';
+ const options=view.options.map((option,index)=>btn('picnic-pick:'+index,
+  '<span class="picnic-number">'+(index+1)+'</span><span class="picnic-option-art" aria-hidden="true">'+esc(option.icon)+'</span><span class="picnic-option-label">'+esc(option.ko)+'</span>',
+  'picnic-option','aria-label="'+(index+1)+'번 '+esc(option.ko)+'"')).join('');
+ return '<div class="talk-view live quiz picnic-game" data-game="'+esc(view.id)+'"><div class="speech">'+
+  '<div class="scene-top"><span class="place">'+icon('bubble')+esc(view.title)+'</span>'+btn('picnic-leave','다음에 할래','captions')+'</div>'+
+  '<div class="picnic-stage">'+picnicScene(profile?.picnic)+'<div class="picnic-stage-text"><span>토키와 함께 · '+(view.step+1)+' / '+view.total+'</span>'+
+  '<h1 class="phrase">'+esc(view.prompt)+'</h1></div></div>'+
+  '<div class="picnic-options">'+options+'</div><p class="picnic-tip">'+(picnicPaused?'천천히 생각해도 돼. “계속”이라고 말해 줘.':'말하거나 그림을 눌러 줘.')+'</p>'+
+  '</div><div class="answers">'+answerForm+voiceButton()+'</div></div>';
+}
+function renderPicnicResult(){
+ const result=picnicResult;
+ if(!result)return '';
+ return '<div class="picnic-result">'+picnicScene({...profile?.picnic,complete:result.sceneIndex,completedScene:null},true)+'<div><b>'+esc(result.title)+'</b><span>'+esc(result.label)+'</span></div></div>';
+}
+async function askPicnic(prefix=''){
+ const current=picnicGame,view=gameView(current),call=Mic.id;
+ clearTimeout(picnicTimer);
+ if(!view||!Mic.listening||picnicPaused)return;
+ const labels=view.options.length===1?'':view.options.map((o,i)=>(i?'두 번째 ':'첫 번째 ')+o.ko+'. ').join('');
+ await sayTeacher(prefix+view.intro+' '+view.prompt+' '+labels,false,false,'worksheet');
+ if(current!==picnicGame||call!==Mic.id||!Mic.listening||picnicPaused||panel||document.hidden)return;
+ picnicTimer=setTimeout(()=>{
+  if(current!==picnicGame||call!==Mic.id||!Mic.listening||picnicPaused||panel||document.hidden||Mic.receiving||Mic.pending||Mic.speaking||playing)return;
+  sayTeacher(view.help,false,false,'worksheet');
+ },7000);
+}
+async function startPicnic(id){
+ if(!profile?.loggedIn||!Mic.listening||busy)return;
+ clearTimeout(picnicTimer);stopAudio();proposal=null;recap=null;unit=null;guide='';
+ picnicAgain=false;picnicResult=null;picnicPaused=false;book=new Workbook();
+ picnicGame=beginGame(id||chooseGame(profile.picnic?.attempts||0,profile.picnic?.interest),profile.picnic?.lastWord);
+ if(!picnicGame)return;
+ draw();face.react('curious');await askPicnic();
+}
+async function handlePicnic(result,e){
+ const state=picnicGame,view=gameView(state),call=Mic.id,owner=profile;
+ if(!view||!result)return;
+ clearTimeout(picnicTimer);
+ if(e)Mic.localAnswer(e.itemIds,false);
+ if(result.kind==='leave'){
+  picnicGame=null;picnicPaused=false;picnicAgain=false;
+  line={...line,clip:null,phase:'chat',text:'What shall we talk about?',ko:'무슨 이야기를 할까?',examples:[]};
+  draw();return sayTeacher('좋아, 다른 이야기를 하자.',false,false,'worksheet');
+ }
+ if(result.kind==='pause'){
+  picnicPaused=true;stopAudio();draw();
+  return sayTeacher('천천히 생각해도 돼. 이어서 하려면 계속이라고 말해 줘.');
+ }
+ if(picnicPaused){
+  if(result.kind==='resume'){picnicPaused=false;draw();return askPicnic()}
+  return;
+ }
+ if(result.kind==='resume'||result.kind==='repeat'){draw();return askPicnic()}
+ if(result.kind==='hint'||result.kind==='unknown'){
+  return sayTeacher(result.kind==='hint'?view.help:'잘 못 들었어. '+view.help,false,false,'worksheet');
+ }
+ if(e)learnerSpeech(e.transcript,e);
+ else if(result.kind!=='unknown')journal.add('user',view.options[result.index]?.ko||'그림 선택','quiz');
+ if(result.kind==='retry'||result.kind==='show'){
+  picnicGame=result.state;face.react('gentle');draw();
+  return sayTeacher(result.say,false,false,'worksheet');
+ }
+ if(result.kind==='next'){
+  picnicGame=result.state;face.react('joy');draw();
+  await askPicnic(result.say+' ');return;
+ }
+ if(result.kind!=='done')return;
+ // Freeze this activity while crediting the one completed interaction.
+ picnicGame=null;picnicPaused=false;busy=true;stopAudio();paint();
+ const receipt=await creditWorksheet(result.word,result.id,result.learned);
+ if(owner!==profile||call!==Mic.id||s.home){busy=false;return}
+ busy=false;
+ let phrase=result.say;
+ if(receipt?.earned){
+  phrase+=receipt.completedScene?(receipt.complete===1?' 소풍 그림이 완성됐어! 모자나 목도리를 골라 줄래?':' 소풍 그림이 완성됐어! 함께 해줘서 고마워.'):' 소풍 그림 조각을 하나 모았어!';
+  picnicAgain=receipt.today<receipt.limit&&!receipt.completedScene;
+  if(picnicAgain)phrase+=' 다른 놀이도 해 볼까?';
+ }
+ line={...line,clip:null,phase:'chat',text:'What shall we do next?',ko:'다음엔 뭘 하고 놀까?',examples:[]};
+ picnicResult={title:view.title,sceneIndex:receipt?.completedScene?Math.max(0,receipt.complete-1):receipt?.complete||0,
+  label:receipt?.completedScene?receipt.completedScene+' 그림 완성!':receipt?.earned?'소풍 그림 조각을 모았어!':'함께 놀아서 즐거웠어!'};
+ draw();face.react('joy');journal.add('assistant',phrase,'voice','',{source:'worksheet'});
+ if(Mic.listening)Mic.reply(phrase);
+}
+
+
 function conversation(){
+ if(picnicGame)return renderPicnicGame();
  if(book.round)return worksheet();
  if(proposal)return `<div class="talk-view live no-audio">
   <div class="speech"><div class="scene-top"><span class="place">${bookIcon}${current()[1]} · 오늘의 영어</span></div>
@@ -701,7 +814,7 @@ function conversation(){
   <div class="speech">
    <div class="scene-top">${top}${controls}</div>
    <div class="prompt">
-    ${book.reward?discovery():''}
+    ${picnicResult?renderPicnicResult():book.reward?discovery():''}
     ${heading}
     ${translated?'<p class="meaning">'+esc(gloss)+'</p>':''}
     ${profile?.picnic?picnicStrip(profile.picnic):''}
@@ -726,7 +839,7 @@ function draw(){
  talk.innerHTML=s.home?home():unit?studyScreen({unit,study,samples:renderGuide(prompt,esc,icon),gloss:prompt?.ko,btn,esc,icon,playButton,voiceButton,answerForm,loggedIn:profile.loggedIn,active:Mic.active,offer:proposal,manual:s.manual}):conversation();
  if(!window.ResizeObserver)frameFace();
  if(!s.home&&oldWords&&byId('words'))byId('words').value=oldWords;
- byId('announcement').textContent=s.home?current()[3]:proposal?proposal.text:unit?unit.en||'오늘의 영어':book.round?book.prompt(s.lang):line.text;
+ byId('announcement').textContent=s.home?current()[3]:proposal?proposal.text:unit?unit.en||'오늘의 영어':picnicGame?gameView(picnicGame)?.prompt:book.round?book.prompt(s.lang):line.text;
  updatePlayer();paint();allowThinking();
 }
 function paint(){
@@ -748,6 +861,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, .sample, .sample-more, .sample-help, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
+ clearTimeout(picnicTimer);picnicTimer=null;
  picnicAgain=false;
  clearInterval(breakTimer);breakTimer=null;
  profileGreeting=false;hideVoiceProfiles();
@@ -952,7 +1066,7 @@ async function handleLessonVoice(word,e,cmd){
 
 async function voiceEvent(e){
  if(profileSaving&&e.type==='conversation.item.input_audio_transcription.completed')return;
- if(e.type.startsWith('response.')&&(unit||book.round||e.worksheet))return;
+ if(e.type.startsWith('response.')&&(unit||book.round||picnicGame||e.worksheet))return;
  switch(e.type){
   case 'attention':
    if(e.active)voiceCue=null;
@@ -974,7 +1088,8 @@ async function voiceEvent(e){
     announced=true;sayTeacher('잠깐 쉬었다가 또 놀까? 보호자와 함께 쉬는 시간을 정해 줘.');
    },1000);
    beforeSpeech=null;problem='';s.hint=0;
-   if(book.round)teach('start');
+   if(picnicGame){picnicPaused=false;draw();askPicnic()}
+   else if(book.round)teach('start');
    else if(unit){
     draw();
     if(['hub','shelf','report'].includes(unit.kind))suggest();
@@ -1019,6 +1134,11 @@ async function voiceEvent(e){
      }catch(err){if(owner===profile&&call===Mic.id)sayTeacher(err.message==='LOCKED'?'먼저 소풍 그림을 함께 완성해 보자!':'조금 뒤에 다시 골라 줄래?')}
      return;
     }
+    const namedGame=gameRequest(word);
+    if(namedGame){
+     Mic.localAnswer(e.itemIds,false);proposal=null;
+     await routeStudy({action:'picnic',id:namedGame},word,e);return;
+    }
     if(/^(?:토키야[, ]*)?(?:소풍|소풍놀이|소풍준비)(?:\s*(?:하자|할래|해줘))?[.!? ]*$/i.test(word)){
      Mic.localAnswer(e.itemIds,false);proposal=null;
      await routeStudy({action:'picnic'},word,e);return;
@@ -1044,6 +1164,14 @@ async function voiceEvent(e){
       if(stats)sayTeacher(spokenGrowth(stats,intent));
      }
      return;
+    }
+    if(picnicGame){
+     if(safetyRisk(word)||supportive(word)){
+      clearTimeout(picnicTimer);picnicGame=null;picnicResult=null;
+      Mic.localAnswer(e.itemIds,false);await send(word);return;
+     }
+     const unclearNumber=e.uncertainNumber&&/^(?:1|2|일|이|하나|둘|one|two)$/i.test(word.trim());
+     await handlePicnic(unclearNumber?{kind:'unknown'}:gameInput(picnicGame,word),e);return;
     }
     if(picnicAgain){
      picnicAgain=false;
@@ -1218,7 +1346,7 @@ function resetView(){
  worksheetId=null;
  unit=null;study=null;rev=null;guide='';proposal=null;recap=null;paused=false;
  journal.reset();
- book=new Workbook();
+ book=new Workbook();picnicGame=null;picnicResult=null;picnicPaused=false;clearTimeout(picnicTimer);
  voiceAllowed=false;
  sending++;busy=false;problem='';heard='';
  shut();stopVoice();stopAudio();line=null;
@@ -1263,8 +1391,7 @@ function speakCard(){
 async function routeStudy({action,id},input,e){
  if(action==='picnic'){
   if(!profile?.loggedIn||!Mic.listening)return;
-  unit=null;guide='';book.startPicnic(profile.picnic?.attempts||0);
-  return teach('start');
+  return startPicnic(id);
  }
  if(action==='discuss'){
    if(busy)return;
@@ -1347,6 +1474,10 @@ async function send(value,setting=false,observed=false){
 
  const words=byId('words');
  if(!value.trim())return;
+ if(!setting&&picnicGame){
+  if(words)words.value='';
+  return handlePicnic(gameInput(picnicGame,value),null);
+ }
  const childRequest=!setting&&profileIntent(value,profile?.profiles,profile?.activeProfile);
  if(childRequest){
   if(words)words.value='';
@@ -1549,6 +1680,8 @@ async function handleProfile(intent,voice,text){
 async function action(name,value){
  if(profileSaving)return;
  switch(name){
+  case 'letters':if(profile?.loggedIn)openPanel('letters');return;
+  case 'letter-prev':case 'letter-next':if(panel==='letters')return letterAction(name);return;
   case 'records':if(profile?.loggedIn)openPanel('records');return;
   case 'records-days':case 'records-file':case 'records-opt':if(panel==='records')return recordAction(name,value);return;
   case 'profiles':showProfiles();return readProfiles();
@@ -1566,6 +1699,16 @@ async function action(name,value){
    return changeProfile(profileMode==='edit'?'rename':'add',
      {id:profileTarget,name:values.get('name'),avatar:Number(values.get('avatar'))});
   }
+  case 'personal':{
+   if(!profile?.loggedIn)return;
+   const owner=profile;
+   const data=await api('picnic/preferences',{tag:owner.historyTag,enabled:!owner.picnic?.personal});
+   if(profile===owner){owner.picnic=data.picnic;if(panel==='settings')renderPanel();toast(data.picnic.personal?'관심사 반영을 켰어요.':'관심 주제를 지웠어요.')}
+   return;
+  }
+  case 'picnic-pick':if(picnicGame)return handlePicnic(gameChoose(picnicGame,Number(value)),null);return;
+  case 'picnic-hint':if(picnicGame)return handlePicnic({kind:'hint'},null);return;
+  case 'picnic-leave':if(picnicGame)return handlePicnic({kind:'leave'},null);return;
   case 'growth':openPanel('growth');return;
   case 'growth-calendar':case 'growth-date':case 'growth-retry':
   case 'peer-metric':case 'peer-edit':case 'peer-cancel':case 'peer-save':case 'peer-off':

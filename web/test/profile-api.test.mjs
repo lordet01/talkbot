@@ -235,3 +235,56 @@ test('history reports require current tags and only export the logged-in profile
  await a.post('history/remove',{id:chat.journal});
  assert.equal((await a.post('history/export',{format})).count,0);
 });
+
+test('weekly summary and optional interests remain private to the selected child',async t=>{
+ const {login}=await fixture(t),a=await login('feedback-family'),other=await login('feedback-other');
+ const first=a.initial.activeProfile;
+ assert.equal(a.initial.picnic.personal,false);
+ await a.post('picnic/interest',{topic:'animals'},409);
+ await a.post('picnic/preferences',{enabled:true});
+ const chat=await a.post('start');
+ await a.post('picnic/interest',{topic:'animals'});
+ await a.post('picnic/interest',{topic:'animals'});
+ const session=await a.post('session');
+ assert.equal(session.picnic.interest,'animals');
+ assert.equal((await other.post('session')).picnic.interest,null);
+ const piece=await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal',learned:'dog'});
+ assert.equal(piece.picnic.earned,true);
+ assert.equal(piece.picnic.lastWord,'dog');
+ assert.equal((await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal'})).picnic.earned,false);
+ const report=await a.post('growth');
+ assert.deepEqual(report.weekly.activities,[{game:'animal',count:1}]);
+ assert.equal(report.weekly.pieces,1);
+ assert.equal(report.weekly.interest,'animals');
+ const sibling=await a.post('profiles/add',{name:'하늘',avatar:2});
+ assert.equal(sibling.picnic.personal,false);
+ assert.equal(sibling.picnic.interest,null);
+ assert.equal((await a.post('growth')).weekly.activities.length,0);
+ await a.post('profiles/switch',{id:first});
+ assert.equal((await a.post('session')).picnic.interest,'animals');
+ await a.post('picnic/preferences',{enabled:false});
+ assert.equal((await a.post('session')).picnic.interest,null);
+ assert.equal((await a.post('growth')).weekly.interest,null);
+ await a.post('start');
+ await a.post('picnic/interest',{topic:'animals'},403);
+ await a.post('picnic/preferences',{enabled:true});
+ assert.equal((await a.post('session')).picnic.interest,null);
+});
+
+test('daily letters are session- and profile-scoped, and reject future dates',async t=>{
+ const {login}=await fixture(t),a=await login('letters-parent'),b=await login('other-letters'),guest=await login();
+ const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+ await guest.post('letter',{date:today},403);
+ await a.post('letter',{date:today,tag:'stale'},401);
+ await a.post('letter',{date:'2099-01-01'},400);
+ const chat=await a.post('start');
+ await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal',learned:'dog'});
+ const result=await a.post('letter',{date:today});
+ assert.equal(result.gameCount,1);assert.match(result.text,/동물 소리/);
+ assert.equal((await b.post('letter',{date:today})).gameCount,0);
+ const first=a.initial.activeProfile;
+ await a.post('profiles/add',{name:'둘째',avatar:2});
+ assert.equal((await a.post('letter',{date:today})).gameCount,0);
+ await a.post('profiles/switch',{id:first});
+ assert.equal((await a.post('letter',{date:today})).gameCount,1);
+});
