@@ -162,8 +162,8 @@ export const Mic=(()=>{
   if(phrase)c.queue.response={metadata:{worksheet:'1'},
    instructions:'As the same friendly language teacher, say exactly this line in its original language, with no additions. Then wait for the child. '+JSON.stringify(phrase)};
   else if(reactOnly)c.queue.response={metadata:{reaction:'1'},instructions:[
-   'You are the same gentle English tutor. Reply with ONLY one friendly English phrase using a concrete word from what the learner just said. Model natural grammar for a preschooler. No invented actions, gestures, commentary, role changes, advice or personal details. No questions. No other activity. Up to six words, then stop.',
-   'When offered a snack, thank the speaker for sharing. Respect a refusal. For example, for “I can roll it” say “Let’s roll it together!” For “My cat is white” say “A lovely white cat!” If unclear just say “Thanks for telling me.”',
+   'You are the same gentle English tutor. Reply with ONLY one friendly English phrase about the learner’s idea. Model natural grammar for a preschooler. No invented actions, gestures, commentary, role changes, advice or personal details. No questions. No other activity. Up to six words, then stop.',
+   'After “Can I have a bite?”, if the learner agrees or offers food say exactly “Thank you for sharing!” If they decline say “That’s okay!” For “I can roll it” say “Let’s roll it together!” For “My cat is white” say “A lovely white cat!” If unclear just say “Thanks for telling me.”',
    guide
   ].join(' ')};
   else c.queue.response={instructions:[

@@ -1,4 +1,5 @@
 import {studyCommand} from './study.js';
+import {asksToRepeat} from './speech-gate.js';
 
 const normal=s=>s.normalize('NFKC').trim().toLowerCase().replace(/[\s.,!?…。！？'’~“”]/gu,'').replace(/^(?:토키야|토키데이야|토키선생님|talky)/,'');
 const yes=/^(?:응+|어|웅|그래|네+|넵|좋아|좋지|좋아요|해볼래|할래|하자|시작|시작해줘|같이하자|읽어줘|들려줘|가자|계속|이어서하자|yes|yeah|yep|okay|ok|sure|letsgo|letsdoit|please)(?:응|하자|할래|좋아|요|시작|시작하자|해줘|읽어줘|please)?$/;
@@ -57,12 +58,17 @@ export function lessonIntent(text,u,offer,paused=false){
  const t=normal(text);
  if(!t)return null;
  if(pause.test(t)&&(offer||u))return {action:'pause'};
+ if(asksToRepeat(text))return {action:offer?'offerAgain':'replay'};
  if(repeat.test(t)||slow.test(t)||paused&&goOn.test(t)){
   if(offer)return {action:'offerAgain'};
   if(u)return {action:slow.test(t)?'slow':paused&&u.kind==='read'?'continuous':'replay'};
  }
  if(/^(?:그냥얘기하자|그냥대화하자|그냥이야기하자|자유대화|대화만하자|수업그만|공부그만|퀴즈그만|책그만|justtalk)$/.test(t))return {action:'decline'};
  if(offer){
+  // The recognizer may drop "동물" from "동물 소리 놀이". In the picnic
+  // invitation only, check the learner's choice before changing to phonics.
+  if(offer.action==='picnic'&&/^소리놀이(?:해줘|하자|할래)?$/.test(t))return {action:'clarifySound'};
+  if(offer.action==='picnic'&&offer.id==='animal'&&/^(?:동물|동물이요|동물로)$/.test(t))return {action:'picnic',id:'animal'};
   if(t==='다른책')return {action:'shelf'};
   if(other.test(t))return {action:'alternative'};
   if(no.test(t)||/^(?:아니|아뇨|싫어|안할래|다음에|그만할래|그건싫어|noidont|idontwant|notnow)/.test(t))return {action:'decline'};

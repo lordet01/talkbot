@@ -11,6 +11,23 @@ import {sessionFor} from '../realtime.mjs';
 const fresh={review:{due:0},book:{id:'red-ball',title:'Roll, Ball!',page:0}};
 const placed={...fresh,result:{level:0},next:'vocab'};
 const prompt=(d,u,after)=>nextOffer(d,u,after);
+test('an ambiguous sound game in a picnic invitation needs confirmation, phonics stays available',()=>{
+ const ask={action:'picnic',id:'animal'};
+ assert.equal(lessonIntent('소리놀이하자.',null,{action:'picnic'}).action,'clarifySound');
+ assert.deepEqual(lessonIntent('응',null,ask),ask);
+ assert.deepEqual(lessonIntent('동물',null,ask),ask);
+ assert.equal(lessonIntent('아니요',null,ask).action,'decline');
+ assert.equal(lessonIntent('파닉스 하자',null,ask).action,'phonics');
+ assert.equal(lessonIntent('소리 놀이 하자',null,null).action,'phonics');
+});
+test('a request to repeat is never treated as a quiz answer or a new conversation turn',()=>{
+ const phrase='Can you say it again?';
+ for(const u of [null,{kind:'test'},{kind:'read'},{kind:'feedback'}]){
+  assert.equal(lessonIntent(phrase,u)?.action,'replay');
+ }
+ assert.equal(lessonIntent(phrase,null,prompt(fresh)).action,'offerAgain');
+ assert.equal(lessonIntent('I can say it again.',null),null);
+});
 test('opening invitation respects diagnosis, in-progress exams, reading position and due words',()=>{
  const first=prompt(fresh);
  assert.equal(first.action,'test');

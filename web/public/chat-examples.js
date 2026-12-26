@@ -48,6 +48,7 @@ const prompts=[
  [/^what (?:shall|should|can|do) we pack(?: for (?:our|the) picnic)?$/, '뭘 챙길까?', 'Let’s pack some fruit.', '과일을 챙기자.', 'How about some juice?', '주스는 어때?'],
  [/^(?:what is your favorite food|(?:what|which) foods? do you (?:like|love)(?: best)?|what do you like to eat)$/, '뭐 먹는 게 좋아?', 'I like rice.', '밥이 좋아.', 'I love noodles!', '국수가 정말 좋아!'],
  [/^what (?:do you want to|would you like to|shall we|should we) eat(?: for (?:breakfast|lunch|dinner))?$/, '뭐 먹고 싶어?', 'I want some rice.', '밥 먹고 싶어.', 'Noodles, please!', '국수 주세요!'],
+ [/^what (?:else )?(?:can|could|should|shall) we (?:eat|have for (?:breakfast|lunch|dinner|a snack))$/, '우리 뭘 먹어 볼까?', 'Some bread!', '빵!', 'I’d like an apple.', '사과를 먹고 싶어.'],
  [/^what did you (?:eat|have)(?: today| for (?:breakfast|lunch|dinner|a snack))?$/, '뭘 먹었어?', 'I had some rice.', '밥을 먹었어.', 'I had some bread.', '빵을 먹었어.'],
  [/^(?:what is your favorite drink|what do you like to drink)$/, '어떤 음료를 좋아해?', 'I like milk.', '우유가 좋아.', 'I like juice.', '주스가 좋아.'],
  [/^(?:what (?:is your favorite (?:ice cream )?flavor|flavor(?: of ice cream)? (?:do you (?:like|want)|would you like))|which flavor)$/, '무슨 맛이 좋아?', 'I like strawberry.', '딸기 맛이 좋아.', 'I like chocolate.', '초콜릿 맛이 좋아.'],
@@ -63,6 +64,8 @@ const prompts=[
  [/^who (?:can (?:join|come with) us|is coming(?: with us)?)$/, '누가 함께 갈까?', 'My friend!', '내 친구!', 'My mum!', '우리 엄마!'],
  [/^who wants a bite$/, '누가 한입 먹을래?', 'I do!', '나!', 'My friend does!', '내 친구!'],
  [/^what can (?:dogs|puppies|cats|kittens) do$/, '어떤 걸 할 수 있을까?', 'They can run.', '달릴 수 있어.', 'They can jump.', '점프할 수 있어.'],
+ [/^what can (?:a|the|your) (?:dog|puppy|cat|kitten) do(?: next)?$/, '무엇을 할 수 있을까?', 'It can run.', '달릴 수 있어.', 'It can jump.', '점프할 수 있어.'],
+ [/^what does (?:the|your) (?:dog|puppy|cat|kitten) like(?: best)?$/, '뭘 좋아하니?', 'A soft toy.', '부드러운 인형.', 'A little ball.', '작은 공.'],
  [/^what do (?:dogs|puppies|cats|kittens) like to do$/, '뭘 하는 걸 좋아할까?', 'They like to run.', '달리기를 좋아해.', 'They like to play.', '놀기를 좋아해.'],
  [/^what is (?:it|(?:the|your) (?:dog|puppy|cat|kitten|rabbit|bunny)) doing$/, '뭐 하고 있어?', 'It’s running.', '달리고 있어.', 'It’s playing.', '놀고 있어.'],
  [/^what does (?:it|(?:the|your) (?:dog|puppy|cat|kitten|rabbit|bunny)) do(?: next)?$/, '뭐 하는지 말해 볼래?', 'It runs.', '달려.', 'It hides.', '숨어.'],
@@ -75,7 +78,16 @@ const prompts=[
  [/^where does (?:it|(?:the|a|your|our) (?:cat|kitten|dog|puppy|bunny|rabbit|pet)) (?:like to )?(?:sleep|nap)(?: at night)?$/, '어디에서 잠을 잘까?', 'In a little bed.', '작은 침대에서.', 'On a soft blanket.', '폭신한 담요 위에서.'],
  [/^where does (?:it|(?:the|your) (?:cat|kitten|dog|puppy|bunny|rabbit)) (?:like to )?hide$/, '어디에 숨을까?', 'Under a chair.', '의자 아래에.', 'Behind the sofa.', '소파 뒤에.'],
  [/^what does (?:it|(?:the|your) (?:cat|kitten|dog|puppy)) (?:like to )?play with$/, '뭘 가지고 놀까?', 'A little ball!', '작은 공!', 'A soft toy.', '부드러운 인형.'],
- [/^what (?:sound|noise) does (?:a|the|your) (?:dog|puppy) make$/, '강아지는 어떤 소리를 내?', 'Woof, woof!', '멍멍!', 'It barks!', '멍멍 짖어!'],
+ [/^what (?:(?:sound|noise) does (?:a|the|your) (?:dog|puppy) make|does (?:a|the|your) (?:dog|puppy) say)$/, '강아지는 어떤 소리를 내?', 'Woof, woof!', '멍멍!', 'It barks!', '멍멍 짖어!'],
+ [/^does (?:it|(?:the|your) (?:dog|puppy)) chase (?:a|the|your) ball$/, '공을 쫓아가니?', 'Yes, it does.', '응, 쫓아가.', 'No, it doesn’t.', '아니, 안 쫓아가.'],
+ [/^does (?:it|(?:the|your) (?:dog|puppy)) (?:catch|fetch) (?:a|the|your) ball$/, '공을 잡니?', 'Yes, it does.', '응, 잡아.', 'No, it doesn’t.', '아니, 안 잡아.'],
+ [/^does (?:it|(?:the|your) (?:dog|puppy|cat|kitten)) (?:like|love) (?:it|that|bananas|apples|balls|toys|(?:a|the|your) ball|to (?:run|jump|play|swim))$/, '좋아하니?', 'Yes, it does!', '응, 좋아해!', 'No, it doesn’t.', '아니, 별로 안 좋아해.'],
+ [/^does (?:it|(?:the|your) (?:dog|puppy)) bark(?: loudly| a lot| at (?:you|me|(?:the|a) (?:tree|ball|cat|bird)))?$/, '강아지가 짖니?', 'Yes, it does!', '응, 짖어!', 'No, it doesn’t.', '아니, 안 짖어.'],
+ [/^can (?:it|(?:the|your) (?:dog|puppy|cat|kitten)) (?:run|jump|play|swim|bark|catch (?:it|the ball))(?: fast| high| too)?$/, '할 수 있니?', 'Yes, it can.', '응, 할 수 있어.', 'No, it can’t.', '아니, 아직 못 해.'],
+ [/^what (?:can|does) (?:a|the|your) doctor do(?: there)?$/, '의사 선생님은 어떤 일을 하실까?', 'Help people.', '사람들을 도와줘.', 'Listen to my heart.', '내 심장 소리를 들어 봐.'],
+ [/^how (?:can|do) (?:they|you) help(?: people| a friend)?$/, '어떻게 도와줄까?', 'By listening.', '이야기를 들어 줘.', 'By being kind.', '친절하게 대해 줘.'],
+ [/^who (?:needs|wants) (?:your |our |some )?help(?: here| there)?$/, '누가 도움이 필요해?', 'My teddy!', '내 곰 인형!', 'My friend!', '내 친구!'],
+ [/^what does (?:teddy|your teddy|the teddy) need$/, '곰돌이에게 뭐가 필요할까?', 'A big hug!', '따뜻한 포옹!', 'A soft blanket.', '포근한 담요.'],
  [/^what (?:sound|noise) does (?:a|the|your) (?:cat|kitten) make$/, '고양이는 어떤 소리를 내?', 'Meow!', '야옹!', 'It purrs.', '가르랑거려.'],
  [/^what do (?:cats|kittens) (?:like to )?eat$/, '고양이는 뭘 먹어?', 'They eat fish.', '생선을 먹어.', 'They eat cat food.', '고양이 사료를 먹어.'],
  [/^what do (?:dogs|puppies) (?:like to )?eat$/, '강아지는 뭘 먹어?', 'They eat dog food.', '강아지 사료를 먹어.', 'They eat meat.', '고기를 먹어.'],
@@ -244,6 +256,10 @@ function match(text){
   .replace(/[“”",]/g,'').replace(/[—–:]/g,' ').replace(/\s+/g,' ').trim()
   .replace(/\b(what|how|where)s\b/g,'$1 is').replace(/\b(col|fav|flav)our/g,'$1or');
  if(!q)return;
+ if(/\bwet sand\b/.test(turn)&&q==='what changes')
+  return ['젖은 모래는 뭐가 달라질까?', 'It gets darker.', '색이 진해져.', 'It sticks together.', '서로 달라붙어.'];
+ if(/\b(?:hospital|clinic)\b/.test(turn)&&/^who (?:works|helps)(?: there| here| (?:at|in) (?:the|a|your) (?:hospital|clinic))$/.test(q))
+  return ['누가 그곳에서 일할까?', 'A doctor.', '의사 선생님.', 'A nurse.', '간호사 선생님.'];
  const authored=prompts.find(([pattern])=>pattern.test(q));
  if(authored)return authored.slice(1);
  if(q.includes(' or '))return choice(q);

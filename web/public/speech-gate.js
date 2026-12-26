@@ -2,6 +2,10 @@
 const supported=/[\p{Script=Hangul}\p{Script=Latin}\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u;
 const letter=/\p{L}/u;
 const normal=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\d]/gu,'');
+// The guide teaches this phrase. Match the whole command, not a mention of it.
+export function asksToRepeat(text){
+ return /^(?:talky|토키야)?(?:(?:can|could|would)you)?(?:please)?(?:say(?:it|that)again|repeat(?:it|that)?)(?:please)?$/.test(normal(text));
+}
 const boilerplate=/시청해\s*주셔서|구독과?\s*좋아요|자막\s*(?:제공|제작)|thank(?:s| you) for watching|like and subscribe|ご視聴ありがとう|感谢观看/i;
 export function foreignScript(text){
  for(const char of text.normalize('NFKC')){

@@ -59,3 +59,52 @@ test('review uses the last supported learning word, with a sensible fallback',()
  assert.match(gameView(beginGame('review')).prompt,/Apple/);
  assert.match(gameView(beginGame('review','untrusted')).prompt,/Apple/);
 });
+
+test('deferring a home search never completes the game, by voice, ordinal or tap',()=>{
+ const home=beginGame('home');
+ for(const answer of ['나중에','두 번째','아직 못 찾았어','못 찾았어요','아니','no','not yet','later','second'])
+  assert.equal(gameInput(home,answer).kind,'leave',answer);
+ assert.equal(gameChoose(home,1).kind,'leave');
+ assert.equal(gameInput(home,'찾았어요').kind,'done');
+ assert.equal(gameInput(home,'I found it!').kind,'done');
+});
+
+test('the spoken review introduction fits non-fruit words and the prompt names the actual target',()=>{
+ for(const word of ['train','dog','cat','umbrella','red','sun','happy']){
+  const view=gameView(beginGame('review',word));
+  assert.doesNotMatch(view.intro,/과일/);
+  assert.ok(view.prompt.includes(word));
+  assert.equal(gameInput(beginGame('review',word),word).kind,'done');
+ }
+});
+
+test('interests require a positive statement about the topic itself',()=>{
+ for(const text of ['I like cartoons','I like training','I love playing cards','I like catching balls','I like scarves','I like hot dogs','Do I like cats','I don’t like trains','I dislike cats','I like dogs and trains','강아지가 안 좋아','강아지가 좋아요?'])
+  assert.equal(interestFromText(text),null,text);
+ for(const [text,topic] of [['I like cars.','vehicles'],['I like buses','vehicles'],['I LOVE cats','animals'],['I like strawberries','food'],['My favorite color is blue','colors'],['공룡이 좋아요','animals']])
+  assert.equal(interestFromText(text),topic,text);
+});
+
+test('spoken game titles and invitations both work, without matching unrelated speech',()=>{
+ for(const game of games){
+  assert.equal(gameRequest(game.title),game.id,game.title);
+  assert.equal(gameRequest('토키야, '+game.title+' 하자!'),game.id,game.title);
+ }
+ assert.equal(gameRequest('숨바꼭질 놀이 하자'),'hide');
+ assert.equal(gameRequest('소풍 바구니 놀이 하자'),'basket');
+ assert.equal(gameRequest('어제 소풍 바구니 놀이 했어'),null);
+});
+
+test('speaking each printed option matches tapping it, including polite Korean and short sentences',()=>{
+ for(const game of games)for(const [step,question] of game.steps.entries()){
+  const state={...beginGame(game.id),step};
+  for(const [i,option] of question.options.entries()){
+   const tap=gameChoose(state,i);
+   for(const text of [option.ko,option.en,option.ko+'요'])
+    assert.deepEqual(gameInput(state,text),tap,game.id+' '+text);
+  }
+ }
+ assert.equal(gameInput(beginGame('animal'),"It's a dog!").kind,'done');
+ assert.equal(gameInput(beginGame('animal'),"It's not a dog.").kind,'unknown');
+ assert.equal(gameInput(beginGame('hide'),'It is under the tree.').kind,'done');
+});

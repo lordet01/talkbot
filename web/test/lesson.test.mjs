@@ -1,6 +1,53 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {begin,turn,view} from '../lesson.mjs';
+import {guideFor} from '../public/guide.js';
+
+test('a short confirmation can keep the last pet topic, but a new idea takes priority',async()=>{
+ const make=()=>({...begin(),step:3,english:{level:0},reply:{text:'Does your dog like it?',study:true,examples:[]}});
+ const model=async()=>({text:'What else might happen on a sunny afternoon?',한국어뜻:'오후에는 무슨 일이 일어날까?',example:'It rains.'});
+ for(const [input,topic] of [['Yes, it does!',/puppy/],['No, it doesn’t.',/puppy/],['A hospital!',/hospital/i]]){
+  const s=make();
+  await turn(s,input,model);
+  assert.match(view(s).text,topic);
+  assert.equal(guideFor(null,view(s)).clarify,false);
+ }
+});
+
+test('a beginner can answer a related question even when the model has no bilingual cue',async()=>{
+ const model=async()=>({text:'What might the puppy discover?',한국어뜻:'강아지가 무엇을 발견할까?',example:'A ball.'});
+ for(const level of [0,3]){
+  const state={...begin(),step:3,english:{level},reply:{text:'Who could join our picnic?',study:true,examples:[]}};
+  await turn(state,'My puppy can come with us.',model);
+  const question=view(state);
+  if(level===0){
+   assert.match(question.text,/puppy/);
+   assert.equal(guideFor(null,question).clarify,false);
+  }else assert.equal(question.text,(await model()).text);
+ }
+});
+
+test('a learner asking to hear the question again keeps the same turn without credit',async()=>{
+ const s={...begin(),step:3,reply:{text:'Who needs help?',study:true,examples:[]}};
+ const before=structuredClone(s);
+ let calls=0;
+ for(const input of ['Can you say it again?', 'Could you repeat that, please?', 'Talky, say that again.']){
+  assert.deepEqual(await turn(s,input,async()=>{calls++}),{action:'play'});
+  assert.deepEqual(s,before);
+ }
+ assert.equal(calls,0);
+});
+
+test('reject a Korean ant gloss for a puppy and keep the animal in the conversation',async()=>{
+ const s={...begin(),step:3,reply:{text:'Who could join our picnic?',study:true,examples:[]}};
+ const reply=await turn(s,'My puppy can come with us.',async()=>({
+  text:'Great! What does your puppy say?',한국어뜻:'좋아! 네 개미가 뭐라고 말해?',example:'Woof!'
+ }));
+ assert.equal(reply.action,'answer');
+ assert.match(view(s).text,/puppy|dog/i);
+ assert.match(view(s).ko,/강아지/);
+ assert.doesNotMatch(view(s).ko,/개미/);
+});
 
 test('Korean recast, actual answer, no double credit, switching speakers',async()=>{
  const s=begin();

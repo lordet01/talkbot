@@ -11,6 +11,7 @@ import {letterCard,mountLetter} from './letters.js';
 import {recordsCard,mountRecords} from './records.js';
 import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
+import {asksToRepeat} from './speech-gate.js';
 import {spokenHelp,waitForAnswer,asksForTime,asksForModel} from './spoken-help.js';
 import { Workbook } from './worksheet.js';
 import { safetyRisk,supportive } from './safety.js';
@@ -255,11 +256,15 @@ function restoreLook(){
  applyLook();
 }
 // Keep the old call open just long enough to finish crediting its last answer.
-const credits=new Set();
+const credits=new Set(),closingCalls=new Set();
 function api(path,data={}){
- if(path==='realtime/close'&&credits.size){
-  // Tracks stop immediately. Finish the preceding credit before closing its server call.
-  return Promise.allSettled([...credits]).then(()=>request(path,data));
+ if(path==='realtime/close'){
+  // Stop tracks immediately, credit the last answer, then close under the old session.
+  const closing=credits.size?Promise.allSettled([...credits]).then(()=>request(path,data)):request(path,data);
+  closingCalls.add(closing);
+  const done=()=>closingCalls.delete(closing);
+  closing.then(done,done);
+  return closing;
  }
  const pending=request(path,data);
  if(path==='realtime/progress'||path==='growth/worksheet'||path==='picnic/complete'||path==='history/preference'){
@@ -1032,6 +1037,11 @@ async function handleLessonVoice(word,e,cmd){
   stopAudio();paused=true;problem='잠깐 쉴게. “계속”이라고 말해 줘.';paint();return true;
  }
  if(act==='offerAgain'){paused=false;sayTeacher(proposal.text);return true}
+ if(act==='clarifySound'){
+  paused=false;
+  proposal={...proposal,id:'animal',text:'동물 소리 놀이 할까? 영어 소리 놀이가 좋으면 파닉스라고 말해 줘.'};
+  draw();sayTeacher(proposal.text,false,false,'prompt');return true;
+ }
  if(act==='alternative'){suggest(proposal.after,proposal.action);return true}
  if(act==='decline'){
   if(proposal&&unit?.kind!=='test')learnerSpeech(word,e);
@@ -1170,7 +1180,7 @@ async function voiceEvent(e){
       clearTimeout(picnicTimer);picnicGame=null;picnicResult=null;
       Mic.localAnswer(e.itemIds,false);await send(word);return;
      }
-     const unclearNumber=e.uncertainNumber&&/^(?:1|2|일|이|하나|둘|one|two)$/i.test(word.trim());
+     const unclearNumber=needsConfirmation(word,e.uncertainNumber);
      await handlePicnic(unclearNumber?{kind:'unknown'}:gameInput(picnicGame,word),e);return;
     }
     if(picnicAgain){
@@ -1497,7 +1507,7 @@ async function send(value,setting=false,observed=false){
    return routeStudy(request,value);
   }
  }
- if(!setting&&!observed&&!cmd&&!unit&&!book.round)observe(value);
+ if(!setting&&!observed&&!cmd&&!unit&&!book.round&&!asksToRepeat(value))observe(value);
  unit=null;guide='';
  const ticket=++sending;
  if(fromForm){words.value='';words.blur()}
@@ -1541,7 +1551,7 @@ async function send(value,setting=false,observed=false){
    if(cue)face.react(cue);
   }
   if(replay&&!book.round&&line.math)readMath();
-  if(replay&&!book.round&&(line.study||line.care))speakLocally(line.text);
+  if(replay&&!book.round&&(line.study||line.care||data.action==='play'&&s.lang===1&&!line.math&&line.clip===null))speakLocally(line.text);
   if(replay&&!book.round&&line.clip!==null&&!panel&&!document.hidden)play(data.action==='slow'?'slow':'line');
  }catch(e){
   if(ticket!==sending)return;
@@ -1611,6 +1621,9 @@ async function changeProfile(op,fields,byVoice=false){
    if(!saved)throw Error('HISTORY');
    if(call!==Mic.id)resumeMic=false;
    stopVoice();
+   // Switching rotates the session cookie. A late close would no longer be authorized.
+   await Promise.allSettled([...closingCalls]);
+   if(profile!==owner)return;
   }
   const next=await api('profiles/'+op,{...fields,tag:owner.historyTag,version:owner.profileVersion});
   if(profile!==owner)return;

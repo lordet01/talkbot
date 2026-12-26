@@ -3,7 +3,8 @@ import {safetyRisk} from './public/safety.js';
 import {arithmetic,mathLine} from './public/arithmetic.js';
 import voice from '../sites/talkbot-mini/dist/speech.js';
 import { topicFor, topicLine } from './topics.mjs';
-import {foreignScript} from './public/speech-gate.js';
+import {foreignScript,asksToRepeat} from './public/speech-gate.js';
+import {guideFor} from './public/guide.js';
 import {teacherPlan,supportive,recover,followIdea} from './tutor.mjs';
 
 const languages = ['Korean', 'English', 'Japanese', 'Simplified Chinese'];
@@ -93,6 +94,7 @@ export async function turn(s,raw,generate) {
    useCalculation(s,calculation);
    return {action:'calculation',count:calculation.math.kind==='result'};
  }
+ if(asksToRepeat(text))return {action:'play'};
  const cmd=voice.command(text);
  const action=cmd?.action;
  if(cmd?.buddy!=null)s.buddy=cmd.buddy;
@@ -180,6 +182,7 @@ const pairs=[
  [/\b(?:tedd(?:y|ies)|bears?)\b/i,/곰|테디/],
  [/\b(?:rabbits?|bunny|bunnies)\b/i,/토끼/],
  [/\b(?:dogs?|puppy|puppies)\b/i,/강아지|멍멍|개(?:가|는|를|도|의|\s|$)/],
+ [/\bants?\b/i,/개미/],
  [/\b(?:cats?|kittens?)\b/i,/고양이|야옹/],
  [/\bdoctors?\b/i,/의사/],
  [/\bhospitals?\b/i,/병원/],
@@ -201,12 +204,20 @@ async function converse(s,text,generate){
  if(!before.math&&history.at(-1)?.content!==before.text)history.push({role:'assistant',content:before.text});
  const directive=s.lang===1?' The text MUST end in a single question mark. Ask about the last thing the learner mentioned. Example: child "I like cats." text "Cats! What do cats eat?" Use their newest idea, never an unrelated colour question. Do not add facts.':'';
  const messages=[{role:'system',content:prompt(s)+' '+teacherPlan(s)+directive},...history,{role:'user',content:text}];
+ const beginner=s.lang===1&&before.study&&s.english?.level===0;
+ // A short confirmation does not name its subject. Only reuse the immediately
+ // preceding question for these replies, and only through the authored bank.
+ const answerOnly=/^(?:yes|no)[, ]+(?:it|i|they) (?:does|can|is|do|are)(?:n['’]t)?[.! ]*$/i.test(text);
+ const related=()=>followIdea(text,before,history)||(beginner&&answerOnly?followIdea(before.text,before,history):undefined);
  try{
    const response=await generate(messages,schema);
    if(!fields.every(k=>typeof response[k]==='string'&&response[k].trim()&&response[k].length<=155&&!banned.test(response[k])&&!safetyRisk(response[k])))throw Error('invalid');
    let line=response.text.trim();
    if(!languageOk(line,s.lang))throw Error('language');
    if(s.lang===1&&mismatchedGloss(line,response.한국어뜻))throw Error('gloss');
+   // For a first reader, prefer a supported question about their own idea
+   // over a prompt whose only cue is to ask the tutor to repeat it.
+   if(beginner&&guideFor(null,{text:line,lang:1})?.clarify&&related())throw Error('missing cue');
    if(s.lang===1&&(line.split(/\s+/).length>14||line===before.text||
       (line.match(/\?/g)||[]).length>1||/\b(?:idiot|stupid|dumb|wrong answer|shut up|password|your full name)\b/i.test(line)))throw Error('teaching');
    if(s.lang===1&&(/\b(?:what|which) colou?r\b/i.test(line)&&
@@ -224,7 +235,7 @@ async function converse(s,text,generate){
    return true;
  }catch{
    if(s.lang===1){
-    const chosen=followIdea(text,before,history);
+    const chosen=related();
     if(chosen){
      s.reply={...chosen,curated:true};s.last=null;s.step=3;
      s.history=[...messages.slice(1),{role:'assistant',content:chosen.text}].slice(-6);

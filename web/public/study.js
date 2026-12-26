@@ -1,3 +1,4 @@
+import {asksToRepeat} from './speech-gate.js';
 const skills={listening:'듣기',vocab:'어휘',phonics:'파닉스',speaking:'말하기',reading:'읽기'};
 const names={test:'영어 레벨 찾기',vocab:'낱말 놀이',phonics:'소리 놀이',scene:'역할놀이',read:'함께 읽기',check:'이야기 퀴즈',feedback:'한 문장 더',care:'쉬어 가기'};
 export const bookIcon='<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 6C8 3 5 3 2 4v15c3-1 6-1 10 1 4-2 7-2 10-1V4c-3-1-6-1-10 2Zm0 0v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
@@ -17,6 +18,7 @@ export function studyCommand(text,u){
  if(/^(영어)?블랙뷰티(읽어줘|읽자|읽기)$/.test(t))return {action:'read',id:'black-beauty'};
  if(/^(영어)?(원서|앨리스)(읽어줘|읽자|읽기)$/.test(t))return {action:'read',id:'alice-size'};
  if(!u)return null;
+ if(asksToRepeat(text))return {action:'replay'};
  if(/^(그냥얘기하자|그냥대화하자|대화로|일상대화|자유대화|수업끝|나가기)$/.test(t))return {action:'leave'};
  if(u.kind==='read'){
   if(/^(다음(장|쪽|페이지)?|next(page)?)$/.test(t))return {action:'forward'};

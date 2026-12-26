@@ -29,7 +29,7 @@ export function sessionFor(state){
   ].join('\n'),
   audio:{
    input:{noise_reduction:{type:'far_field'},transcription:{model:'gpt-4o-transcribe',
-    prompt:'A Korean learner speaks Korean, English, Japanese or Mandarin. Transcribe only the foreground speaker verbatim, including short answers. Do not translate. Ignore background speech and noise. 한국어 산수에서 더하기, 빼기, 곱하기, 나누기 앞뒤의 수는 한자어 수사(영, 일, 이, 삼, 사, 오, 육, 칠, 팔, 구, 십)로 받아쓰세요. 들리지 않은 숫자를 추측하거나 답을 계산하지 마세요.'},
+    prompt:'Transcribe only the foreground learner talking with their language tutor. Keep short English replies in English, including yes, no, and polite offers. The learner may switch between English, Korean, Japanese and Mandarin. Keep each phrase in its spoken language. Ignore background voices, music and echoes. Never translate, complete an answer or guess numbers. 한국어 계산 질문은 연산 기호와 수를 들리는 그대로 받아쓰세요. 계산하지 마세요.'},
     turn_detection:{type:'server_vad',threshold:0.72,prefix_padding_ms:480,silence_duration_ms:520,create_response:false,interrupt_response:false}},
    output:{voice}
   }

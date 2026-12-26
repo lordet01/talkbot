@@ -17,6 +17,23 @@ function pair(q){
  return samples;
 }
 
+test('follow-up questions observed in live story conversations offer relevant answers',()=>{
+ for(const [question,expected] of [
+  ['Great! What does your puppy say?',/woof|bark/i],
+  ['Does the dog chase the ball?',/does/i],
+  ['Woof! Does your puppy bark at the tree?',/does/i],
+  ['Great! Does your dog like it?',/does/i],
+  ['Does your puppy like bananas?',/does/i],
+  ['Yummy! What else can we eat?',/bread|apple/i],
+  ['A clinic! Who needs help there?',/teddy|friend/i],
+  ['A hospital! Who helps there?',/doctor|nurse/i],
+  ['Who works at the clinic?',/doctor|nurse/i],
+  ['A clinic! Who needs help?',/teddy|friend/i]
+ ])for(const row of pair(question))assert.match(row.en,expected);
+ assert.deepEqual(chatExamples('A shop! Who helps there?'),[]);
+ assert.deepEqual(chatExamples('Does your dog like it or hate it?'),[]);
+});
+
 test('both samples actually advance all branches of the picnic in English',async()=>{
  const queue=[begin()];
  while(queue.length){

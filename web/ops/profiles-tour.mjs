@@ -96,6 +96,11 @@ try{
  page=await context.newPage();
  page.setDefaultTimeout(10000);
  await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+ // A slow close must not be sent with the cookie of the next profile.
+ await page.route('**/api/realtime/close',async route=>{
+  await page.waitForTimeout(240);
+  await route.continue();
+ });
  page.on('pageerror',e=>errors.push(e.message));
  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
  page.on('request',r=>{
