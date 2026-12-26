@@ -7,11 +7,14 @@ export function studyCommand(text,u){
   ['test',/^(영어)?(레벨(테스트|찾기|진단)|실력테스트|진단)(해줘|하자|시작)?$|^leveltest$/],
   ['hub',/^(오늘의?영어|영어공부|영어수업|영어놀이)(하자|시작)?$/],
   ['shelf',/^(영어)?(책장|도서관)(보여줘|열어줘)?$/],
-  ['vocab',/^(영어)?(단어복습|낱말놀이|단어공부|단어연습|어휘연습)(해줘|하자)?$/],
+  ['review',/^(?:영어)?(?:단어|낱말|오늘|어제|지난번|다시)?복습(?:해줘|할래|하자|해보자|시작)?$|^(?:review|letsreview)$/],
+  ['vocab',/^(영어)?(단어퀴즈|낱말퀴즈|단어놀이|단어맞히기|낱말놀이|단어공부|단어연습|어휘연습)(내줘|해줘|하자|할래)?$|^wordquiz$/],
   ['phonics',/^(파닉스|소리놀이|phonics)(해줘|하자|연습)?$/],
   ['scene',/^(영어)?(역할놀이|역할극|roleplay)(해줘|하자)?$/],
   ['read',/^(영어)?책(읽어줘|읽자|읽기|보자)$|^readmeabook$/]
  ])if(pattern.test(t))return {action};
+ if(/^(?:readmeastory|readabook|readmeabookplease|책읽어주세요|영어책읽어주세요)$/.test(t))return {action:'read'};
+ if(/^(영어)?블랙뷰티(읽어줘|읽자|읽기)$/.test(t))return {action:'read',id:'black-beauty'};
  if(/^(영어)?(원서|앨리스)(읽어줘|읽자|읽기)$/.test(t))return {action:'read',id:'alice-size'};
  if(!u)return null;
  if(/^(그냥얘기하자|그냥대화하자|대화로|일상대화|자유대화|수업끝|나가기)$/.test(t))return {action:'leave'};
@@ -29,7 +32,7 @@ export function studyCommand(text,u){
  }
  return null;
 }
-export function studyScreen({unit:u,study:d,btn,esc,icon,playButton,voiceButton,answerForm,loggedIn,active}){
+export function studyScreen({unit:u,study:d,btn,esc,icon,playButton,voiceButton,answerForm,loggedIn,active,offer,manual}){
  const {kind:k,progress:g}=u;
  const b=(action,text,style='')=>btn('study:'+action,text,'learn-button '+style);
  const row=content=>'<div class="learn-row">'+content+'</div>';
@@ -39,14 +42,14 @@ export function studyScreen({unit:u,study:d,btn,esc,icon,playButton,voiceButton,
  const primary=b('today',d.next==='test'?(d.active?'이어서 풀기':'레벨 찾기 시작'):names[d.next]+' 시작','go');
  const head=(title,tag='')=>'<div class="learn-head">'+(k==='hub'?bookIcon:b('hub','‹ 오늘의 영어','plain'))+'<strong>'+esc(title)+'</strong><span>'+esc(tag)+'</span>'+b('leave',icon('close')+'<span class="visually">대화로 돌아가기</span>','plain exit')+'</div>';
  const save=loggedIn?'진단 결과와 복습 일정, 읽은 쪽은 계정에 저장돼요.':'로그인 전에는 임시로 저장해요. 로그인하면 계정 기록으로 바뀌어요.';
- const wrap=body=>'<section class="studio '+k+'" aria-label="오늘의 영어">'+body+(active&&!['test','scene','check','vocab','phonics','feedback'].includes(k)?btn('voice','마이크 끄기','learn-button'):'')+'</section>';
+ const wrap=body=>'<section class="studio '+k+'" aria-label="오늘의 영어">'+(offer?'<p class="voice-offer">'+icon('volume')+esc(offer.text)+'</p>':'')+body+(active&&!['test','scene','check','vocab','phonics','feedback'].includes(k)?manual?voiceButton():btn('voice','마이크 끄기','learn-button'):'')+'</section>';
  if(k==='hub'){
   const plan=d.active?'지난번에 '+d.active.done+'문제까지 풀었어.':!d.result?'듣기부터 말하기까지 15문제. 중간에 쉬어도 돼.':
    '오늘의 책 · '+d.book.title+'　복습 '+d.review.due+'개';
   return wrap(head('오늘의 영어',d.result?level(d.result.level)+' · '+d.stage:'')+
    '<div class="learn-feature"><div>'+h(d.next==='test'?'나한테 맞는 영어 찾기':skills[d.result.focus]+'부터 차근차근')+note(plan)+'</div>'+primary+'</div>'+
    '<div class="learn-menu">'+b('shelf',bookIcon+'영어 책장')+b('vocab','낱말 놀이')+b('phonics','파닉스')+b('scene','역할놀이')+'</div>'+
-   row((d.result?b('report','내 진단 결과','plain'):'')+note(save)));
+   row((d.attempts?b('review','낱말 복습','plain'):'')+(d.result?b('report','내 진단 결과','plain'):'')+note(save)));
  }
  if(k==='report'){
   const r=d.result;
@@ -66,7 +69,7 @@ export function studyScreen({unit:u,study:d,btn,esc,icon,playButton,voiceButton,
    '<div class="learn-books">'+u.books.map((v,i)=>btn('reader:'+v.id,
    '<small>'+(i?'':'오늘의 책　')+level(v.level)+' · '+(v.source.includes('발췌')?'원서 발췌':'창작')+' · '+(v.page?v.page+1+'쪽부터':v.finished?'다시 읽기':v.length+'쪽')+'</small><strong lang="en">'+esc(v.title)+'</strong><span>'+esc(v.ko)+'</span>','learn-book')).join('')+'</div>');
  const test=k==='test',read=k==='read',feedback=k==='feedback'||u.final;
- const title=test?skills[u.skill]:u.title||u.word||names[k];
+ const title=u.review?'낱말 복습':test?skills[u.skill]:u.title||u.word||names[k];
  const tag=g?(g.done+(test||k==='scene'&&!u.final?1:0))+' / '+g.total:'';
  const meter=g?'<div class="learn-meter"><i style="width:'+((g.done+(test||k==='scene'&&!u.final?1:0))*100/g.total)+'%"></i></div>':'';
  const replay=u.say?playButton('study','다시 듣기','learn-button'):'';

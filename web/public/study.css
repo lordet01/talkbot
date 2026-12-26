@@ -88,3 +88,9 @@
  .learn-feature{display:block}
  .learn-feature .go{margin-top:8px}
 }
+
+.voice-offer{display:flex;align-items:center;justify-content:center;gap:8px;background:#ffeecc;color:var(--dark);margin:5px 0 8px;border-radius:20px;padding:12px 14px;font-weight:800;font-size:1.13rem;word-break:keep-all;line-height:1.32}
+.voice-offer .ico{color:var(--green);flex:none}
+#app .live .voice-proposal{font-size:clamp(1.35rem,2.2vw,2.1rem);line-height:1.32;word-break:keep-all}
+#app .studio .voice-wrap{margin-top:12px}
+#app .studio .learn-input .voice-wrap{margin-top:0}

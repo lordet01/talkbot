@@ -1,0 +1,242 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Mic} from '../public/mic.js';
+
+// No microphone, sockets or timers outside this fixture. The data channel is
+// ordered, but model completion and playout are independent state transitions.
+async function fixture(t,manual=false){
+ const sent=[],events=[],apiCalls=[];
+ const dc={readyState:'open',close(){this.readyState='closed'},send(data){sent.push(JSON.parse(data))}};
+ const track={stop(){}};
+ let clock=1000;
+ const originals=new Map();
+ function stub(key,value){
+  originals.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+  Object.defineProperty(globalThis,key,{configurable:true,value});
+ }
+ t.mock.timers.enable({apis:['setTimeout']});
+ t.after(()=>{
+  Mic.stop();
+  for(const [key,original] of originals)if(original)Object.defineProperty(globalThis,key,original);else delete globalThis[key];
+ });
+ stub('window',globalThis);
+ stub('document',{body:{append(){}},createElement:()=>({remove(){},pause(){},setAttribute(){}})});
+ stub('navigator',{mediaDevices:{getUserMedia:async()=>({getAudioTracks:()=>[track],getTracks:()=>[track]})}});
+ stub('performance',{now:()=>clock});
+ stub('RTCPeerConnection',class {
+  addTrack(){}
+  createDataChannel(){return dc}
+  async createOffer(){return {sdp:'offer'}}
+  async setLocalDescription(){}
+  async setRemoteDescription(){dc.onopen()}
+  close(){}
+ });
+ await Mic.start(async path=>{apiCalls.push(path);return {id:'same-call',sdp:'answer'}},e=>events.push(e),manual);
+ const emit=(type,data={})=>dc.onmessage({data:JSON.stringify({type,...data})});
+ emit('session.created',{session:{instructions:'Talky, an Australian rabbit. Sydney accent. Last question: Unrelated history.'}});
+ function create(id,metadata=sent.at(-1)?.response?.metadata){
+  emit('response.created',{response:{id,metadata}});
+ }
+ function audio(action,id){emit('output_audio_buffer.'+action,{response_id:id})}
+ function done(id,status='completed'){emit('response.done',{response:{id,status}})}
+ function transcript(id,text){emit('response.output_audio_transcript.done',{response_id:id,transcript:text})}
+ function hear(item_id,transcript){
+  emit('input_audio_buffer.speech_started',{item_id});emit('input_audio_buffer.speech_stopped',{item_id});
+  emit('conversation.item.input_audio_transcription.completed',{item_id,transcript});
+ }
+ function tick(ms){clock+=ms;t.mock.timers.tick(ms)}
+ return {dc,sent,track,events,apiCalls,emit,create,audio,done,transcript,hear,tick};
+}
+async function unsettled(promise){
+ const pending=Symbol();
+ assert.equal(await Promise.race([promise,Promise.resolve(pending)]),pending);
+}
+
+test('narration reuses the current voice without conversation input or history, and waits for audio drain',async t=>{
+ assert.equal(await Mic.narrate('Hello!'),false);
+ const {sent,events,track,apiCalls,create,audio,done,transcript}=await fixture(t);
+ for(const invalid of ['','  ',undefined,'مرحبا'])assert.equal(await Mic.narrate(invalid),false);
+ const text='“Can you see it?” 토끼가 물었어요.';
+ const result=Mic.narrate(text);
+ assert.deepEqual(apiCalls,['realtime']);
+ assert.equal(Mic.id,'same-call');
+ assert.equal(sent.length,1);
+ const {type,response}=sent[0];
+ assert.equal(type,'response.create');
+ assert.equal(response.conversation,'none');
+ assert.deepEqual(response.input,[]);
+ assert.equal(response.audio,undefined);
+ assert.equal(response.voice,undefined);
+ assert.equal(response.metadata.worksheet,'1');
+ assert.ok(response.metadata.narration);
+ assert.ok(response.instructions.includes(JSON.stringify(text)));
+ assert.match(response.instructions,/Sydney/);
+ assert.match(response.instructions,/bilingual/);
+ assert.match(response.instructions,/no translation/i);
+ assert.doesNotMatch(response.instructions,/Unrelated history/);
+ create('page');
+ audio('started','page');
+ assert.ok(Mic.speaking&&track.enabled);
+ transcript('page',text);
+ done('page');
+ await unsettled(result);
+ audio('stopped','other');
+ await unsettled(result);
+ assert.ok(Mic.speaking);
+ audio('stopped','page');
+ assert.equal(await result,true);
+ assert.equal(Mic.speaking,false);
+ assert.equal(events.some(e=>e.type.startsWith('response.')),false);
+ assert.equal(events.filter(e=>e.type==='output_audio_buffer.stopped').length,1);
+ assert.equal(sent.length,1);
+});
+
+test('matching model completion is mandatory even if playout ends first',async t=>{
+ const {create,audio,done}=await fixture(t);
+ const result=Mic.narrate('It is blue.');
+ create('page');audio('started','page');audio('stopped','page');
+ done('another');await unsettled(result);
+ done('page');
+ assert.equal(await result,true);
+});
+
+test('cancelled, incomplete, failed, cleared or blocked audio cannot complete a page',async t=>{
+ const {create,audio,done,transcript,sent,events}=await fixture(t);
+ for(const id of ['cancelled','incomplete','failed','cleared','blocked']){
+  const result=Mic.narrate('A red ball.');
+  create(id);audio('started',id);
+  if(id==='blocked')transcript(id,'อะไรครับ');
+  else if(id==='cleared')audio('cleared',id);
+  else done(id,id);
+  audio('stopped',id);done(id);
+  assert.equal(await result,false,id);
+  assert.equal(Mic.speaking,false);
+  assert.ok(Mic.listening);
+ }
+ assert.equal(events.filter(e=>e.type==='blocked').length,1);
+ assert.equal(sent.some(e=>e.type==='conversation.item.delete'),false);
+ assert.equal(sent.filter(e=>e.type==='response.create').length,5);
+});
+
+test('rapid requests cancel by ID and late events never finish or silence a newer page',async t=>{
+ const {create,audio,done,transcript,sent,events}=await fixture(t);
+ const first=Mic.narrate('One.');
+ const meta=sent.at(-1).response.metadata;
+ const second=Mic.narrate('Two.');
+ const meta2=sent.at(-1).response.metadata;
+ assert.equal(await first,false);
+ assert.notEqual(meta.narration,meta2.narration);
+ create('old',meta);
+ assert.deepEqual(sent.at(-1),{type:'response.cancel',response_id:'old'});
+ create('new',meta2);audio('started','new');
+ transcript('old','مرحبا');audio('cleared','old');audio('stopped','old');done('old');
+ assert.ok(Mic.speaking);
+ await unsettled(second);
+ const third=Mic.narrate('Three.');
+ assert.equal(await second,false);
+ assert.deepEqual(sent.slice(-3,-1),[{type:'response.cancel',response_id:'new'},{type:'output_audio_buffer.clear'}]);
+ create('final');audio('started','final');done('final');
+ done('new');audio('stopped','new');
+ await unsettled(third);
+ audio('stopped','final');
+ assert.equal(await third,true);
+ assert.equal(sent.filter(e=>e.type==='response.create').length,3);
+ assert.equal(events.some(e=>e.type==='blocked'),false);
+});
+
+test('local answers, hold-to-talk, stopping a call and disconnects settle outstanding reads',async t=>{
+ const {create,audio,done,track,dc}=await fixture(t,true);
+ const local=Mic.narrate('One.');
+ create('one');audio('started','one');done('one');
+ Mic.localAnswer(['answer'],false);
+ assert.equal(await local,false);
+ const held=Mic.narrate('Two.');
+ create('two');audio('started','two');
+ Mic.hold(true);
+ assert.equal(await held,false);
+ assert.equal(await Mic.narrate('While speaking'),false);
+ assert.equal(track.enabled,true);
+ Mic.hold(false);
+ assert.equal(track.enabled,false);
+ const disconnected=Mic.narrate('Three.');
+ dc.onclose();
+ assert.equal(await disconnected,false);
+ assert.equal(Mic.active,false);
+});
+test('stop resolves outstanding narration and cannot be undone by late events',async t=>{
+ const {create,audio,done}=await fixture(t);
+ const result=Mic.narrate('Hello.');
+ create('hello');audio('started','hello');
+ Mic.stop();
+ done('hello');audio('stopped','hello');
+ assert.equal(await result,false);
+ assert.equal(Mic.speaking,false);
+});
+
+test('missing start, drain, correlation, or completion times out safely, then normal reading resumes',async t=>{
+ const {tick,create,audio,done,events}=await fixture(t);
+ for(const id of ['no-start','no-stop','no-done','no-id']){
+  const result=Mic.narrate(id);
+  if(id!=='no-id')create(id);
+  if(id!=='no-start')audio('started',id);
+  if(id!=='no-stop')audio('stopped',id);
+  if(id!=='no-done')done(id);
+  tick(30000);
+  assert.equal(await result,false);
+  assert.equal(Mic.speaking,false);
+  assert.ok(Mic.listening);
+ }
+ const next=Mic.narrate('Another line.');
+ create('next');audio('started','next');done('next');audio('stopped','next');
+ assert.equal(await next,true);
+ tick(91000);
+ assert.equal(Mic.active,false);
+ assert.equal(events.at(-1).reason,'IDLE');
+});
+
+test('a normal conversation can interrupt reading and a page can interrupt conversation',async t=>{
+ const {create,audio,done,transcript,sent,events}=await fixture(t);
+ Mic.reply(null,1);create('chat');audio('started','chat');
+ const result=Mic.narrate('A green bus.');
+ create('page');audio('started','page');
+ done('chat','cancelled');audio('cleared','chat');
+ assert.ok(Mic.speaking);
+ Mic.reply(null,1);
+ assert.equal(await result,false);
+ create('chat2');audio('started','chat2');
+ done('page');audio('stopped','page');transcript('page','Never show this.');
+ transcript('chat2','A bus?');done('chat2');audio('stopped','chat2');
+ assert.equal(sent.filter(e=>e.type==='response.create').length,3);
+ assert.deepEqual(events.filter(e=>e.transcript).map(e=>e.transcript),['A bus?']);
+ assert.ok(Mic.listening&&!Mic.speaking);
+});
+
+test('local clips gate speaker echoes through the tail without muting the microphone',async t=>{
+ const {track,events,hear,tick,sent}=await fixture(t);
+ Mic.clipEcho('Where is my sock?');
+ assert.ok(track.enabled);
+ hear('clip','Where is my sock?');
+ Mic.clipEcho('');
+ tick(300);hear('tail','my sock');
+ tick(150);hear('child','In my hat!');
+ assert.deepEqual(sent.map(e=>e.item_id),['clip','tail']);
+ assert.deepEqual(events.filter(e=>!!e.transcript).map(e=>e.transcript),['In my hat!']);
+ assert.ok(track.enabled);
+});
+
+test('a missing chat cancellation acknowledgement cannot strand later speech or trigger duplicate responses',async t=>{
+ const {create,audio,done,tick,sent,events,transcript}=await fixture(t);
+ Mic.reply(null,1);create('chat');audio('started','chat');
+ const result=Mic.narrate('A tiny rabbit.');
+ create('page');audio('started','page');done('page');audio('stopped','page');
+ assert.equal(await result,true);
+ Mic.reply(null,1);
+ tick(5000);
+ assert.equal(sent.filter(e=>e.type==='response.create').length,3);
+ create('actual');audio('started','actual');
+ done('chat','cancelled');audio('cleared','chat');
+ assert.equal(Mic.speaking,true);
+ transcript('actual','What colour?');done('actual');audio('stopped','actual');
+ assert.equal(events.filter(e=>e.transcript).length,1);
+ assert.equal(sent.filter(e=>e.type==='response.create').length,3);
+});

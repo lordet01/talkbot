@@ -284,6 +284,12 @@ function selectCard(profile,mode,now){
  const level=cap(base+(misses?-1:ready?1:0));
  // Never unlock harder material simply by running out of beginner items.
  const fresh=banks[mode].filter(c=>c.level<=level&&!rows?.[c.id]);
+ // A book is an opportunity to reuse a familiar word. Keep due reviews
+ // first and do not exceed the learner's level just to match a story.
+ if(mode==='vocab'&&profile.storyWords?.length){
+  const related=fresh.filter(c=>profile.storyWords.includes(c.word));
+  if(related.length)return related.sort((a,b)=>b.level-a.level)[0];
+ }
  if(!fresh.length){
   // Voluntary extra practice must not advance the next due date.
   return recent.filter(c=>c.level<=level)
@@ -298,14 +304,27 @@ function selectCard(profile,mode,now){
 
 export function nextPractice(profile,mode,now=Date.now()){
  if(mode!=='vocab'&&mode!=='phonics')throw new RangeError('Unknown practice mode');
- const entry=selectCard(profile,mode,now);
- const {id,level,word,options}=entry;
+ return exercise(profile,selectCard(profile,mode,now),now);
+}
+
+// An explicit request spans both skills. Only completed exercises count,
+// even if a book or conversation changed the learner's last word.
+export function nextReview(profile,now=Date.now()){
+ const entry=overdue(profile,now)[0]||
+  visited(profile).reverse().sort((a,b)=>profile.review[b.id].last-profile.review[a.id].last)[0]||
+  selectCard({level:0},'vocab',now);
+ return exercise(profile,entry,now);
+}
+
+function exercise(profile,entry,now){
+ const {id,mode,level,word,options}=entry;
  const {example,followUp}=words.get(word);
  const review=profile.review?.[id];
  // Deterministic for an unchanged exercise, rotating the correct position
  // with attempts. Reconnects should not reorder a child's active choices.
  const seed=Array.from(id).reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0);
- const index=(seed+Math.floor(now/day)+(review?.right||0)+(review?.wrong||0))%3;
+ const index=Number.isInteger(review?.position)?(review.position+1)%3:
+  (seed+Math.floor(now/day)+(review?.right||0)+(review?.wrong||0))%3;
  const choices=options.filter(choice=>choice!==word);
  if(seed%2)choices.reverse();
  choices.splice(index,0,word);
@@ -315,10 +334,17 @@ export function nextPractice(profile,mode,now=Date.now()){
 
 const normal=t=>t.normalize('NFKC').toLowerCase().trim().replace(/[\uFE0F.!?,…。！？“”"’']/gu,'').replace(/\s+/g,' ');
 const positions=[
- /^(?:1|하나|첫|일|one|first)$/,
- /^(?:2|둘|두|이|two|second)$/,
- /^(?:3|셋|세|삼|three|third)$/
+ /^(?:1|하나|한|첫|일|one|first|1st)$/,
+ /^(?:2|둘|두|이|two|second|2nd)$/,
+ /^(?:3|셋|세|삼|three|third|3rd)$/
 ];
+export function spokenPosition(input){
+ const position=normal(String(input)).replace(/^(?:i choose |i pick |i think |its |it is |the answer is |정답은\s*|답은\s*)/,'')
+  .replace(/^the /,'').replace(/^(?:option |choice |number |보기\s*)/,'')
+  .replace(/ please$/,'').replace(/^(first|second|third|1st|2nd|3rd) (?:one|choice|option)$/,'$1')
+  .replace(/\s*(?:번\s*째|번|째)?\s*(?:예요|이요|이에요|입니다|이야|요)?$/,'');
+ return positions.findIndex(re=>re.test(position));
+}
 const KoreanNames={dog:['개','멍멍이'],cat:['야옹이'],fish:['생선'],egg:['계란'],sun:['태양'],sock:['양말 한 짝'],shoe:['운동화'],car:['차'],lamp:['램프','전구'],teddy:['곰돌이','곰인형'],drum:['드럼']};
 const verbalTopics=new Set(['games','picnic','playground','library','motion','choices']);
 const ending=/^(?:입니다|이에요|예요|이요|이야|야|요)?$/;
@@ -335,8 +361,7 @@ export function scorePractice(item,input){
  if(normal(item.example)===t)return true;
  const explicit=item.choices.find(c=>normal(c)===t);
  if(explicit!==undefined)return explicit===item.answer;
- const position=t.replace(/^(?:the |number |정답은\s*)/,'').replace(/\s*(?:번째|번| one)(?:예요|이요|이에요|입니다|이야)?$/,'');
- const index=positions.findIndex(re=>re.test(position));
+ const index=spokenPosition(t);
  if(index>=0)return item.choices[index]===item.answer;
  let answer=t.replace(/^(?:i think |정답은\s*)/,'')
   .replace(/^(?:it is |its |is it |thats |that is |i choose |i see |i want |the answer is |i pick |i like )/,'')
@@ -360,12 +385,16 @@ export function scorePractice(item,input){
 export function recordPractice(profile,item,success,now=Date.now()){
  if(typeof success!=='boolean'||!cards.has(item?.id))return profile;
  const old=profile.review?.[item.id]||{stage:0,right:0,wrong:0};
+ const position=item.choices.indexOf(item.answer);
  if(success&&old.due>now){
-  return {...profile,review:{...profile.review,[item.id]:{...old,last:now}}};
+  return {...profile,review:{...profile.review,[item.id]:{...old,position,last:now}}};
  }
  const stage=success?Math.min(intervals.length-1,old.stage+1):0;
+ // A voluntary miss can bring a review closer, never postpone one that
+ // was already scheduled within the next ten minutes.
+ const due=Math.min(now+intervals[stage],old.due>now?old.due:Infinity);
  const row={stage,right:old.right+Number(success),wrong:old.wrong+Number(!success),
-  last:now,due:now+intervals[stage],missed:!success};
+  last:now,due,position,missed:!success};
  return {...profile,review:{...profile.review,[item.id]:row}};
 }
 

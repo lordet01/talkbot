@@ -4,7 +4,7 @@ import {studyCommand,studyScreen} from '../public/study.js';
 import {begin,turn,view} from '../lesson.mjs';
 
 test('spoken navigation and quiz answers have separate routes',()=>{
- for(const [text,action] of [['영어책 읽어 줘!','read'],['토키야, 레벨 테스트 해 줘','test'],['파닉스 하자','phonics'],['단어 복습','vocab'],['영어 공부 하자','hub'],['역할놀이','scene']]){
+ for(const [text,action] of [['영어책 읽어 줘!','read'],['토키야, 레벨 테스트 해 줘','test'],['파닉스 하자','phonics'],['단어 복습','review'],['영어 공부 하자','hub'],['역할놀이','scene']]){
   assert.equal(studyCommand(text,null).action,action,text);
  }
  for(const text of ['토끼','I like reading.','옥스포드 책 읽어 줘','책 읽지 마','단어 복습 말고 대화하자'])assert.equal(studyCommand(text,null),null,text);

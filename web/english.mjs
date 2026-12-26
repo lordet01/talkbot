@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {books} from './public/readers.js';
 import {placementItem,placementResult,placementProgress,startPlacement,advancePlacement} from './public/placement.js';
-import {nextPractice,scorePractice,recordPractice,dueWords,reviewSummary,dueMode} from './public/practice.js';
+import {nextPractice,nextReview,scorePractice,recordPractice,dueWords,reviewSummary,dueMode,spokenPosition} from './public/practice.js';
 import {safetyRisk} from './public/safety.js';
 import {foreignScript} from './public/speech-gate.js';
 import {sceneCard,sceneTurn,supportive,stages} from './tutor.mjs';
@@ -43,18 +43,21 @@ export function library(p,now=Date.now()){
   id,title,ko,level,words,source,length:pages.length,page:p.pages[id]||0,finished:!!p.read[id]
  }));
 }
-export function coach(p){
- return {level:p.level,focus:p.focus,targets:[...new Set([p.lastWord,...dueWords(p)])].filter(Boolean).slice(0,3)};
+const asking=task=>['test','vocab','phonics','check'].includes(task?.kind);
+export function coach(p,task){
+ return {level:p.level,focus:p.focus,targets:asking(task)?[]:[...new Set([p.lastWord,...dueWords(p)])].filter(Boolean).slice(0,3)};
 }
-export function summary(p,now=Date.now()){
+export function summary(p,now=Date.now(),task){
  const result=p.result||null;
  const review=reviewSummary(p,now);
  const active=p.exam?placementProgress(p.exam):null;
  const order=[...new Set([focusMode[p.focus],'scene','vocab','read','phonics'])];
  const due=dueMode(p,now);
  const next=active||!result?'test':due&&p.last!==due?due:order[(p.rotation||0)%order.length];
- return {result,stage:stages[p.level],active,next,review,targets:dueWords(p,now).slice(0,4),
-  book:library(p,now)[0],read:Object.keys(p.read).length,scenes:p.scenes,attempts:p.attempts};
+ const book=library(p,now)[0];
+ const hide=asking(task);
+ return {result,stage:stages[p.level],active,next,review,targets:hide?[]:dueWords(p,now).slice(0,4),
+  book:hide?{...book,words:[]}:book,read:Object.keys(p.read).length,scenes:p.scenes,attempts:p.attempts};
 }
 function chooseBook(p,id){
  const b=id?byId(id):byId(library(p)[0].id);
@@ -74,7 +77,7 @@ function finish(p,mode){
 }
 function pick(choices,text){
  const n=clean(text);
- const index=['1','2','3'].indexOf(n.replace(/번$/,''));
+ const index=spokenPosition(text);
  if(index>=0)return choices[index];
  const raw=text.trim().toLowerCase();
  if(/\b(?:no|not|never|isnt|dont|or|isn.t|doesn.t)\b|말고|않|아니/u.test(raw))return;
@@ -108,7 +111,7 @@ export function card(p,t){
  }
  if(kind==='vocab'||kind==='phonics'){
   const {level,en,ko,say,choices,hint}=t.item;
-  return {kind,...extra,level,en,ko,say,choices,hint:help?hint:''};
+  return {kind,...extra,review:!!t.review,level,en,ko,say,choices,hint:help?hint:''};
  }
  if(kind==='scene')return {...sceneCard(t,p.skills.speaking??p.level),...extra};
  return {...t};
@@ -116,8 +119,10 @@ export function card(p,t){
 function practice(p,mode,now){
  const skills={...p.skills};
  if(mode==='vocab'&&p.focus==='listening')skills.vocab=Math.min(skills.listening??p.level,skills.vocab??p.level);
- const item=nextPractice({...p,skills},mode,now);
- return {kind:mode,item};
+ const review=mode==='review';
+ const storyWords=p.last==='read'?byId(p.finishedBook)?.words:null;
+ const item=review?nextReview(p,now):nextPractice({...p,skills,storyWords},mode,now);
+ return {kind:item.mode,item,review,help:p.practiceHelp?.[item.id]>now};
 }
 function judge(p,t,value,mode,now){
  const skip=mode==='skip';
@@ -144,9 +149,14 @@ function judge(p,t,value,mode,now){
   if(score===null)return {...t,notice:'한 번만 더 말하거나 그림을 골라 줘.'};
   if(!skip&&!score&&!t.missed)return {...t,missed:true,help:true,notice:'힌트를 보고 한 번 더 해 보자.'};
   const passed=score&&!t.help;
-  const updated=recordPractice(p,item,passed,now);
-  p.review=updated.review;p.attempts++;p.lastWord=item.word;finish(p,t.kind);
-  return {kind:'feedback',mode:t.kind,word:item.word,en:item.example,ko:passed?'혼자 해냈어! 이제 문장으로 써 볼까?':'같이 한 번 말해 보자.',
+  const voluntarySkip=skip&&t.review&&p.review[item.id]?.due>now;
+  if(!voluntarySkip){
+   p.review=recordPractice(p,item,passed,now).review;
+   if(p.practiceHelp)delete p.practiceHelp[item.id];
+   p.attempts++;
+  }
+  p.lastWord=item.word;finish(p,t.kind);
+  return {kind:'feedback',mode:t.kind,review:!!t.review,word:item.word,en:item.example,ko:passed?'혼자 해냈어! 이제 문장으로 써 볼까?':'같이 한 번 말해 보자.',
    say:item.example,won:passed,followUp:item.followUp};
  }
  if(t.kind==='check'){
@@ -155,7 +165,7 @@ function judge(p,t,value,mode,now){
   const correct=answer===b.answer;
   if(!skip&&!correct&&!t.missed)return {...t,missed:true,notice:'다시 읽어도 좋아. 한 번 더 찾아볼까?'};
   p.read[b.id]=(p.read[b.id]||0)+1;p.pages[b.id]=0;
-  p.lastWord=b.words[0];finish(p,'read');
+  p.finishedBook=b.id;p.lastWord=b.words[0];finish(p,'read');
   return {kind:'feedback',mode:'read',word:b.title,en:b.answer,ko:correct?'찾았어! 너는 어떻게 생각해?':'책에 나온 답을 같이 읽자.',
    say:b.answer,won:correct,followUp:b.followUp};
  }
@@ -173,7 +183,7 @@ function transition(p,t,a,now){
   case 'retest':p.exam=startPlacement();delete p.examHelp;return {kind:'test'};
   case 'shelf':return {kind:'shelf'};
   case 'read':return chooseBook(p,id);
-  case 'vocab':case 'phonics':return practice(p,action,now);
+  case 'review':case 'vocab':case 'phonics':return practice(p,action,now);
   case 'scene':return {kind:'scene',scene:p.scenes,index:0};
   case 'today':return transition(p,t,{action:summary(p,now).next},now);
  }
@@ -219,7 +229,13 @@ function transition(p,t,a,now){
 export function lessonEvent(profile,task,request,now=Date.now()){
  const p=structuredClone(profile);
  const t=transition(p,task,request,now);
- return {profile:p,task:t,unit:card(p,t),summary:summary(p,now)};
+ // Reopening the same exercise after a hint cannot count as unaided recall.
+ // Keep just its curriculum ID and expiry, never answer text.
+ if(t?.item&&t.help&&!(p.practiceHelp?.[t.item.id]>now)){
+  p.practiceHelp??={};
+  p.practiceHelp[t.item.id]=now+10*60_000;
+ }
+ return {profile:p,task:t,unit:card(p,t),summary:summary(p,now,t)};
 }
 export function bridge(p,t){
  if(t?.kind==='feedback')return {text:t.followUp,context:t.word+'. '+t.en};

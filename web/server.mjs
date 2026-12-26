@@ -1,4 +1,4 @@
-import {isFriend} from './public/friends.js';
+import {isFriend,TALKY} from './public/friends.js';
 import {followUp} from './public/worksheet.js';
 import { calls } from './realtime.mjs';
 import http from 'node:http';
@@ -12,6 +12,16 @@ import { bridge, coach, lessonEvent, summary } from './english.mjs';
 
 const dist=new URL('../sites/talkbot-mini/dist/',import.meta.url);
 const client=new URL('./public/',import.meta.url);
+const narration=JSON.parse(readFileSync(new URL('story-audio/index.json',client),'utf8'));
+function clipFor(name,text){
+ const clip=narration[name];
+ return clip?.text===text?{url:'/story-audio/'+name+'.m4a',poses:clip.poses}:undefined;
+}
+function voiceView(state){
+ const line=view(state);
+ if(line.buddy===TALKY&&line.clip!=null)line.recording=clipFor('talky-'+line.clip,line.text);
+ return line;
+}
 const html=readFileSync(new URL('index.html',dist),'utf8')
  .replaceAll('도란이','토키데이')
  .replace('토키데이 · 소풍 가는 날','토키데이 · TalkyDay')
@@ -37,7 +47,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|spoken-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -162,7 +172,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    state.english=coach(p);
    const record=users.history.begin();
    conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record});
-   return send({line:view(state),turns:u.turns,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
+   return send({line:voiceView(state),turns:u.turns,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   const chat=conversations.get(u.id);
   if(!chat||Date.now()-chat.at>900000)throw failure(409,'RESTART');
@@ -178,7 +188,9 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const result=lessonEvent(p,chat.task,next?{action:'leave'}:data);
    const updated=users.course.save(u,rev,result.profile);
    chat.rev=updated;chat.task=result.task;chat.at=Date.now();
-   chat.state.english=coach(result.profile);
+   chat.state.english=coach(result.profile,result.task);
+   const card=result.unit;
+   if(card?.kind==='read')card.recording=clipFor(card.id+'-'+card.progress.done,card.en);
    if(next){
     const follow={text:next.text,ko:next.ko||'',examples:[],study:true};
     Object.assign(chat.state,{step:3,topic:null,last:null,pending:null,lang:1,reply:follow,
@@ -245,7 +257,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     else {chat.state=state;chat.at=Date.now()}
     const count=result.count?1:0;
     users.save(u,state,count);
-    return send({line:view(state),action:result.action,turns:u.turns+count,
+    return send({line:voiceView(state),action:result.action,turns:u.turns+count,
        heard:result.action==='safety'?'':text.trim()});
   }finally{inFlight.delete(u.id)}
  }

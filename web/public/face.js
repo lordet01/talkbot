@@ -301,9 +301,10 @@ export function makeFace(parent,player){
   showMouth();
   if(acting||social.active(performance.now()))wake();
  }
- function clip(name){
+ function clip(name,recorded){
   word=null;
-  poses=clips[name]?Uint8Array.from(atob(clips[name]),v=>v.charCodeAt(0)):null;
+  const packed=recorded||clips[name];
+  poses=packed?Uint8Array.from(atob(packed),v=>v.charCodeAt(0)):null;
   if(poses)wake();
   else if(!call)rest();
  }
