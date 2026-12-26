@@ -97,8 +97,9 @@ export function card(p,t){
  const {kind,help,notice}=t;
  const extra={help:!!help,notice};
  if(kind==='test'){
-  const item=placementItem(p.exam);
-  return {...item,...extra,kind,progress:placementProgress(p.exam)};
+  const assisted=!!(help||p.examHelp);
+  const item=placementItem(p.exam,{assisted});
+  return {...item,help:assisted,notice,kind,progress:placementProgress(p.exam)};
  }
  if(kind==='shelf')return {kind,books:library(p)};
  if(kind==='read'||kind==='check'){

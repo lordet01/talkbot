@@ -26,6 +26,14 @@ for(const [index,key] of ['start','berries','apple','tree','flowers','yes','no',
  const s=begin();s.step=step;s.last=index?key:null;if(index===7)s.pending='berries';
  script.push(['picnic','talky-'+index,view(s).text]);
 }
+// Exact, edited scripts, never a child's answer. Used at the first picnic
+// even if a device has no local English speech synthesizer.
+for(const [i,text] of [
+ 'I want strawberries.', 'I want an apple.', 'Under the tree.', 'By the flowers.',
+ 'Yes, here you go!', 'No, it’s for me.', 'Yes, I can.', 'No, I can’t.',
+ 'I like cats.', 'I like dogs.', 'Water, please.', 'Milk, please.',
+ 'Can you say it again?', 'A hint, please.'
+].entries())script.push(['examples','example-'+i,text]);
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
 const digest=b=>createHash('sha256').update(b).digest('hex');
 function current(id,text){
@@ -77,7 +85,7 @@ async function render(){
    for(let attempt=0;attempt<2&&!done;attempt++){
     const chunks=[];let transcript='';
     send({type:'response.create',response:{conversation:'none',input:[],max_output_tokens:512,
-     instructions:'You are '+talky.role+'. Read the following English picture book line out loud, verbatim, once. Gentle, lively Sydney Australian English with clear vowels at a relaxed pace for a preschooler. Only speak the exact supplied words. No intro, explanations, answers or sound effects. '+JSON.stringify(text)}});
+     instructions:'You are '+talky.role+'. Read the following English line out loud, verbatim, once. Gentle, lively Sydney Australian English with clear vowels at a relaxed pace for a preschooler. Only speak the exact supplied words. No intro, explanations, answers or sound effects. '+JSON.stringify(text)}});
     const result=await wait(e=>{
      if(e.type==='response.output_audio.delta')chunks.push(Buffer.from(e.delta,'base64'));
      if(e.type==='response.output_audio_transcript.done')transcript=e.transcript;

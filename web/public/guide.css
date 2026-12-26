@@ -1,0 +1,122 @@
+/* Each example is a listening target. The send control stays in the input. */
+.sample-panel{width:100%;color:var(--dark);font-weight:750;text-align:left}
+.sample-heading,.sample-more,.sample-help,.sample-speaker,.sample{display:flex;align-items:center}
+.sample-heading{justify-content:space-between;gap:5px;min-height:37px}
+.sample-title{color:#126654;letter-spacing:-.035em;font-size:1.02rem;line-height:1.28;word-break:keep-all}
+.sample-more,.sample-help{min-height:38px;justify-content:center;gap:4px;font-size:.91rem;font-weight:750;border-radius:20px;padding:0 7px;color:#4f625e;white-space:nowrap}
+.sample-more[aria-expanded=false],.sample-help{background:#ffe6a4;color:#634411;padding-inline:13px}
+.sample-help{margin:10px auto 0;min-height:46px;font-size:1.08rem}
+.sample-list{display:grid;gap:7px;grid-template-columns:1fr}
+.sample{border-radius:19px;background:#e1f4eb;color:#133f37;border:2px solid transparent;justify-content:flex-start;gap:12px;padding:9px 13px;width:100%;min-height:66px;text-align:left;line-height:1.17;box-shadow:0 2px 0 #11776015}
+.sample:nth-child(2){background:#e7effb;color:#234569}
+.sample-speaker{position:relative;flex:none;justify-content:center;gap:4px;color:#06725d;background:#fffefa;border-radius:40px;width:51px;height:36px}
+.sample-index{font-size:.96rem;font-weight:850}
+.sample:nth-child(2) .sample-speaker{color:#275583}
+.sample-speaker .ico{width:20px;height:20px}
+.sample-copy{min-width:0;display:block}
+.sample-copy b{display:block;letter-spacing:-.02em;font-size:calc(clamp(1.19rem,1.76vw,1.6rem)*var(--type));line-height:1.24;font-weight:850;overflow-wrap:anywhere}
+.sample-copy small{display:block;font-size:calc(.93rem*var(--type));color:#415957;line-height:1.32;margin-top:3px;font-weight:650;word-break:keep-all}
+.sample-stop{display:none}
+.sample-panel[data-phase=listen] [aria-pressed=true] .sample-stop,.sample-panel[data-phase=waiting] [aria-pressed=true] .sample-stop{display:block}
+.sample-panel[data-phase=listen] [aria-pressed=true] .listen-icon,.sample-panel[data-phase=waiting] [aria-pressed=true] .listen-icon{display:none}
+.sample[aria-pressed=true]{background:#fff7df;border-color:#e9b632}
+.sample-panel[data-phase=repeat] .sample[aria-pressed=true]{background:#edfff2;border-color:#198362}
+.sing-word{display:inline-block;max-width:100%;border-radius:.26em}
+.sing-word.sung{color:#086a55}
+.sing-word.singing{background:#ffda64;box-shadow:0 0 0 .08em #ffda64;color:#3e3210}
+.sample-panel[data-phase=repeat] .sing-word.singing{color:white;background:#08775b;box-shadow:0 0 0 .08em #08775b}
+@media(hover:hover){.sample:hover{border-color:#23876c}.sample-more:hover{color:#064936}}
+#app .guided .answers{gap:9px}
+#app .guided .voice-button{height:54px}
+#app .guided .sample-panel{margin-top:-5px}
+#app .guided .heard{font-size:1rem;max-height:2.8em}
+#app .guided .prompt{max-height:22vh}
+#app .guided #voice-status{margin-top:9px;font-size:.9rem}
+#app .guided .speech{align-self:center}
+#app .guided:not(.quiz){grid-template-columns:minmax(0,1fr) minmax(345px,1.11fr)}
+#app .guided .answers{min-width:0}
+.studio .sample-panel{max-width:790px;margin:2px auto}
+.studio .talk-question{font-size:calc(1.34rem * var(--type));line-height:1.24;margin-top:6px;font-weight:850;letter-spacing:-.02em}
+.studio.feedback h2[lang=en]{font-size:calc(1.32rem * var(--type));color:var(--green)}
+.studio.feedback .learn-input,.studio.scene .sample-panel+.learn-row+.learn-input{max-width:790px;margin-inline:auto}
+@media(min-width:761px) and (orientation:landscape){
+ .studio.feedback .sample-list,.studio.scene>.sample-panel .sample-list,.studio.feedback .learn-input,.studio.scene>.learn-input{grid-template-columns:1fr 1fr}
+ .studio.feedback #write:only-child,.studio.scene>.learn-input #write:only-child{grid-column:1/-1}
+ #app .guided{max-height:calc(64 * var(--vh));overflow-y:auto;padding-block:14px 18px}
+ #app .guided .answers{gap:8px}
+ #app .guided .actions{flex-wrap:wrap}
+ #app .guided .actions button{padding-inline:13px}
+ #app .guided .sample{min-height:60px;padding-block:7px}
+ #app .guided .scene-top{flex-wrap:wrap}
+}
+@media(max-width:760px),(orientation:portrait){
+ #app .guided .sample-panel{margin-top:-3px}
+ #app .guided .sample{padding:7px 9px;gap:10px;min-height:57px;border-radius:15px}
+ #app .guided .sample-heading{min-height:34px}
+ #app .guided .sample-more{min-height:34px;font-size:.85rem}
+ #app .guided .sample-copy small{margin-top:2px;font-size:calc(.86rem*var(--type))}
+ #app .guided .sample-copy b{font-size:calc(1.18rem*var(--type))}
+ #app .guided .sample-list{gap:6px}
+ html:not(.tablet) #app .live.guided{gap:5px;padding-block:10px 13px;max-height:calc(100 * var(--vh) - 212px - var(--floor));overflow-y:auto}
+ html:not(.tablet) #app .guided .answers{gap:8px}
+ html:not(.tablet) #app .guided .scene-top{min-height:30px}
+ html:not(.tablet) #app .guided .actions:not(:empty){margin-top:3px}
+ html:not(.tablet) #app .guided .actions button{min-height:35px}
+ html:not(.tablet) #app .guided .actions:empty{display:none}
+ html:not(.tablet) #app .guided .voice-button{height:47px}
+ html:not(.tablet) #app .guided .speech,html:not(.tablet) #app .guided .answers{flex-shrink:0}
+ html:not(.tablet) #app .guided .meaning{line-height:1.23}
+ .sample-speaker{width:46px;height:33px}
+ .studio .sample{padding:8px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ html:not(.tablet) #app .live.guided{max-height:calc(100 * var(--vh) - var(--top) - var(--floor) - env(safe-area-inset-top,0px))}
+ html:not(.tablet) #app .guided .sample{padding:5px 7px;min-height:52px}
+ html:not(.tablet) #app .guided .sample-copy b{font-size:1.06rem}
+ html:not(.tablet) #app .guided .sample-copy small{font-size:.8rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sing-word.singing{animation:light-word .13s ease-out}
+ @keyframes light-word{from{transform:translateY(0)}to{transform:translateY(-.06em)}}
+}
+/* Keep the input and microphone reachable on a short display. */
+@media(max-height:730px) and (orientation:portrait),(max-height:540px) and (orientation:landscape){
+ html:not(.tablet) #app .live.guided .answers{
+   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 7px;align-items:center
+ }
+ html:not(.tablet) #app .guided .heard,html:not(.tablet) #app .guided .try-game{display:none}
+ html:not(.tablet) #app .guided .sample-panel{grid-column:1/-1}
+ html:not(.tablet) #app .guided #write{height:44px;padding:2px 4px 2px 12px}
+ html:not(.tablet) #app .guided .send{height:35px;width:35px}
+ html:not(.tablet) #app .guided .voice-button{width:48px;height:44px;padding:0}
+ html:not(.tablet) #app .guided .voice-button .happy-mic{display:block;width:30px;height:30px}
+ html:not(.tablet) #app .guided .voice-button .spark{display:none}
+ html:not(.tablet) #app .guided .voice-button span,html:not(.tablet) #app .guided #voice-status:not(.important){clip-path:inset(50%);position:absolute;width:1px;height:1px;overflow:hidden}
+ html:not(.tablet) #app .guided #voice-status.important{font-size:.8rem;max-width:125px}
+ html:not(.tablet) #app .guided .speech{display:grid;grid-template-columns:1fr auto;gap:2px;align-items:center}
+ html:not(.tablet) #app .guided .speech .actions{grid-area:1/1;margin:0}
+ html:not(.tablet) #app .guided .scene-top{grid-area:1/2;margin:0}
+ html:not(.tablet) #app .guided .speech .prompt{grid-column:1/-1}
+ html:not(.tablet) #app .guided .place{display:none}
+ html:not(.tablet) #app .guided .actions button{padding-inline:4px;font-size:.82rem}
+ html:not(.tablet) #app .guided .captions{font-size:.78rem;padding:3px}
+ html:not(.tablet) #app .guided .captions .ico{display:none}
+ html:not(.tablet) #app .guided .sample-copy b{font-size:1.08rem}
+ html:not(.tablet) #app .guided .sample-copy small{font-size:.81rem}
+ html:not(.tablet) #app .guided .sample-title{font-size:.94rem}
+ html:not(.tablet) #app .guided .sample-more{font-size:.8rem;padding-inline:3px}
+ html:not(.tablet) #app .guided .sample{min-height:50px;padding:4px 7px;gap:7px}
+ html:not(.tablet) #app .guided .sample-list{gap:4px}
+ html:not(.tablet) #app .guided .sample-speaker{width:39px}
+ html:not(.tablet) #app .guided .sample-heading{min-height:31px}
+ html:not(.tablet) #app .guided .meaning{font-size:.87rem;margin-top:1px}
+ html:not(.tablet) #app .guided .phrase{font-size:1.15rem}
+ html:not(.tablet) #app .live.guided{padding:6px 10px 11px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ html:not(.tablet) #app .guided .phrase{font-size:1.08rem}
+ html:not(.tablet) #app .guided .prompt{max-height:21vh}
+}
+@media(min-height:731px) and (orientation:portrait){
+ html:not(.tablet) #app .guided .try-game{min-height:38px}
+}

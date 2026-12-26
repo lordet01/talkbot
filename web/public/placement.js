@@ -9,7 +9,7 @@ const listen=(say,...options)=>({say,en:'Listen and choose.',ko:'잘 듣고 그�
 const word=(picture,...options)=>({en:picture,ko:'그림과 어울리는 영어 낱말을 골라 봐.',say:'Which word fits the picture?',options,readOptions:true});
 const sound=(say,ko,...options)=>({say,en:'Listen to the sounds.',ko,options});
 const read=(passage,say,...options)=>({en:passage.endsWith('.')?passage+' '+say:passage,ko:'영어를 읽고 알맞은 그림을 골라 봐.',say,options});
-const speak=(en,say,ko,...targets)=>({en,say,ko,targets,options:[]});
+const speak=(en,say,ko,samples,...targets)=>({en,say,ko,samples,targets,options:[]});
 const same='첫소리가 같은 그림을 찾아 봐.';
 const start='들은 낱말의 첫소리를 나타내는 글자를 찾아 봐.';
 const end='들은 낱말과 끝소리가 어울리는 낱말을 찾아 봐.';
@@ -46,16 +46,26 @@ const bank={
   [sound('Which word rhymes with night?',end,'light','lift','nice'),sound('Which word rhymes with train?',end,'rain','tree','ran')]
  ],
  speaking:[
-  [speak('☀️','Say sun.','들리는 낱말을 따라 말해 봐.','sun'),
-   speak('🐟','Say fish.','들리는 낱말을 따라 말해 봐.','fish')],
-  [speak('🐱','What animal is this?','어떤 동물인지 영어로 말해 봐.','cat|cats|kitty|kitten|kittens|kitty cat'),
-   speak('🐶','What animal is this?','어떤 동물인지 영어로 말해 봐.','dog|dogs|doggy|doggie|puppy|puppies|pup')],
-  [speak('🔴 🚗','What is it? Tell me its colour, too.','색깔과 물건을 영어로 함께 말해 봐.','red','car|auto|automobile'),
-   speak('🟢 🍏','What fruit is this? Tell me its colour, too.','색깔과 과일을 영어로 함께 말해 봐.','green','apple|apples')],
-  [speak('🏃','What is this person doing?','무엇을 하는지 영어 한 문장으로 말해 봐.','running|jogging|racing|sprinting|going for a run|runs|jogs|run'),
-   speak('🏊','What is this person doing?','무엇을 하는지 영어 한 문장으로 말해 봐.','swimming|going for a swim|swims|swim')],
-  [speak('🥛 + 🍪','Ask me for both snacks in one sentence.','두 간식을 한 문장으로 부탁해 봐.','milk','cookie|cookies|biscuit|biscuits'),
-   speak('🍌 + 🍞','Ask me for both snacks in one sentence.','두 간식을 한 문장으로 부탁해 봐.','banana|bananas','bread|toast')]
+  [speak('☀️','Say sun.','들리는 낱말을 따라 말해 봐.',
+    [['Sun.','해.'],['I see the sun.','해가 보여.']],'sun'),
+   speak('🐟','Say fish.','들리는 낱말을 따라 말해 봐.',
+    [['Fish.','물고기.'],['I see a fish.','물고기가 보여.']],'fish')],
+  [speak('🐱','What animal is this?','어떤 동물인지 영어로 말해 봐.',
+    [['A cat.','고양이.'],["It's a cat.",'고양이야.']],'cat|cats|kitty|kitten|kittens|kitty cat'),
+   speak('🐶','What animal is this?','어떤 동물인지 영어로 말해 봐.',
+    [['A dog.','강아지.'],["It's a dog.",'강아지야.']],'dog|dogs|doggy|doggie|puppy|puppies|pup')],
+  [speak('🔴 🚗','What is it? Tell me its colour, too.','색깔과 물건을 영어로 함께 말해 봐.',
+    [['A red car.','빨간 자동차.'],["It's a red car.",'빨간 자동차야.']],'red','car|auto|automobile'),
+   speak('🟢 🍏','What fruit is this? Tell me its colour, too.','색깔과 과일을 영어로 함께 말해 봐.',
+    [['A green apple.','초록 사과.'],["It's a green apple.",'초록 사과야.']],'green','apple|apples')],
+  [speak('🏃','What is this person doing?','무엇을 하는지 영어 한 문장으로 말해 봐.',
+    [["They're running.",'달리고 있어.'],['That person is running.','저 사람이 달리고 있어.']],'running|jogging|racing|sprinting|going for a run|runs|jogs|run'),
+   speak('🏊','What is this person doing?','무엇을 하는지 영어 한 문장으로 말해 봐.',
+    [["They're swimming.",'수영하고 있어.'],['That person is swimming.','저 사람이 수영하고 있어.']],'swimming|going for a swim|swims|swim')],
+  [speak('🥛 + 🍪','Ask me for both snacks in one sentence.','두 간식을 한 문장으로 부탁해 봐.',
+    [['Milk and a cookie, please.','우유랑 쿠키 하나 주세요.'],['Can I have milk and a cookie?','우유랑 쿠키 하나 줄래요?']],'milk','cookie|cookies|biscuit|biscuits'),
+   speak('🍌 + 🍞','Ask me for both snacks in one sentence.','두 간식을 한 문장으로 부탁해 봐.',
+    [['A banana and bread, please.','바나나 하나랑 빵 주세요.'],['Can I have a banana and some bread?','바나나 하나랑 빵 좀 줄래요?']],'banana|bananas','bread|toast')]
  ],
  reading:[
   [read('cat','Which picture matches?','🐱/cat/고양이','🚗/car/차','🐶/dog/개'),
@@ -123,10 +133,16 @@ function task(state){
  const choices=options.map(row=>row[0]);
  const names=entry.readOptions?choices:skill==='phonics'&&level<2?options.map(row=>row[1]):null;
  const say=names?entry.say+' '+names[0]+', '+names[1]+' or '+names[2]+'?':entry.say;
- return {view:{id:prefix+variant,skill,level,en:entry.en,ko:entry.ko,say,choices},key,options,targets:entry.targets};
+ return {view:{id:prefix+variant,skill,level,en:entry.en,ko:entry.ko,say,choices},key,options,targets:entry.targets,samples:entry.samples};
 }
 
-export function placementItem(state){return task(state)?.view??null}
+export function placementItem(state,{assisted=false}={}){
+ const item=task(state);
+ if(!item)return null;
+ // Only a server-recorded hint unlocks model answers for this speaking item.
+ if(assisted&&item.view.skill==='speaking')item.view.samples=item.samples.map(([en,ko])=>({en,ko}));
+ return item.view;
+}
 
 // For server simulations only. Never include in an HTTP response.
 export function placementExample(state){

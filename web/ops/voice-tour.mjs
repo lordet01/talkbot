@@ -21,7 +21,7 @@ try{
  await page.request.post(origin+'/api/session',{headers,data:{}});
  await page.request.post(origin+'/api/google',{headers,data:{credential:'fixture'}});
  await page.addInitScript(()=>{
-  window.voiceLog=[];window.clicks=0;
+  window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];
   document.addEventListener('click',()=>window.clicks++);
   // Keep a strong mock foreground signal, including during a barge-in.
   window.AudioContext=class{
@@ -67,7 +67,7 @@ try{
      if(msg.type!=='response.create')return;
      const {metadata,instructions}=msg.response;
      const id='r'+(++counter),response={id,metadata,status:'completed'};
-     const text=metadata?.narration?instructions.split('"').at(-2):'We can play together!';
+     const text=metadata?.narration?instructions.split('"').at(-2):metadata?.reaction?'Thanks for sharing!':window.practiceQuestions.shift()||'We can play together!';
      window.voiceLog.push(text);
      setTimeout(()=>{
       emit('response.created',{response});
@@ -88,15 +88,79 @@ try{
  const wait=selector=>page.locator(selector).first().waitFor();
  await page.goto(origin);
  for(const k of ['start','voice','allow'])await page.locator('[data-do="'+k+'"]').first().click();
- await wait('.voice-proposal');
+ await wait('.sample-panel');
  const clicks=await page.evaluate(()=>window.clicks);
- await say('응, 좋아!');
+ assert.match(await page.locator('.phrase').innerText(),/What would you like/);
+ if(process.argv.includes('--adaptive')){
+  await say('I would like an apple, please.');
+  await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
+  await say('On the bench.');
+  await page.locator('.phrase').filter({hasText:'Can I have a bite'}).waitFor();
+  await say('Yes, of course!');
+  await wait('.voice-proposal');
+  await say('아니, 그냥 얘기하자');
+  await wait('.sample');
+  assert.match(await page.locator('.sample-copy b').first().innerText(),/…/);
+  const q=['What is your favorite animal?','What colour is your cat?','Where should we sit?',
+   'What fruit do you like?','What would you like to drink?','What is your favorite animal?',
+   'What colour is your cat?','Where should we sit?','What fruit do you like?'];
+  await page.evaluate(list=>window.practiceQuestions=list,q);
+  const turns=['I like trains.', 'I like dogs.', 'My cat is white.', 'On the bench.',
+   'I like bananas.', 'Water, please.', 'I like dogs.'];
+  for(const [i,answer] of turns.entries()){
+   await say(answer);
+   await page.locator('.phrase').filter({hasText:q[i]}).waitFor();
+   if(i===3){
+    const cue=await page.locator('.sample-copy b').first().innerText();
+    assert.match(cue,/^[A-Za-z’'-]+$/);
+    console.log('single cue',cue);
+   }
+  }
+  await wait('.sample-panel.folded');
+  assert.equal(await page.locator('.sample').count(),0);
+  assert.equal(await page.locator('.studio.test').count(),0);
+  const count=await page.evaluate(()=>voiceLog.length);
+  await wait('.sample');
+  assert.equal(await page.evaluate(()=>voiceLog.length),count,'silent help must stay silent');
+  await say('My cat is white.');
+  await page.locator('.phrase').filter({hasText:q[7]}).waitFor();
+  await say('두 번째 들려줘');
+  await wait('[data-phase="repeat"] .singing');
+  await say('By the flowers.');
+  await page.locator('.phrase').filter({hasText:q[8]}).waitFor();
+  const cue=await page.locator('.sample-copy b').first().innerText();
+  assert.match(cue,/^[A-Za-z’'-]+$/);
+  await say('그만');
+  await wait('[data-do=start]');
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+  console.log('full → stem → keyword → hidden → silent reveal → keyword. No clicks after consent.');
+ }else{
+ await say('두 번째 들려줘');
+ await wait('[data-phase="listen"] .singing');
+ await wait('[data-phase="repeat"] .singing');
+ assert.ok(await page.evaluate(()=>window.voiceLog.includes('example-1.m4a')));
+ await say('I want an apple.');
+ await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
+ await say('Under the tree.');
+ await page.locator('.phrase').filter({hasText:'Can I have a bite'}).waitFor();
+ await say('Yes, here you go!');
+ await wait('.voice-proposal');
+ assert.match(await page.locator('.voice-proposal').innerText(),/읽어/);
+ console.log('three picnic turns, sample, echo-safe handoff and a natural book offer');
+ await say('레벨 테스트 하자');
  for(let i=1;i<=15;i++){
   await page.waitForFunction(i=>document.querySelector('.studio.test .learn-head span')?.textContent===i+' / 15',i);
   if(i===1){
    await say('다시 들려줘');
    assert.equal(await page.locator('.studio.test .learn-head span').first().innerText(),'1 / 15');
    await say('첫 번째');
+  }else if(i===4){
+   await wait('.sample-help');
+   await say('예시 들려줘');
+   await wait('.sample-panel');
+   const sample=await page.locator('.sample-copy b').first().innerText();
+   await say(sample);
   }else await say('건너뛰기');
  }
  await wait('.studio.report .voice-offer');
@@ -140,6 +204,7 @@ try{
  assert.equal(await page.evaluate(()=>window.clicks),clicks);
  assert.deepEqual(failures,[]);
  console.log('vocabulary, hint, follow-up, review, decline, stop. No clicks after consent.');
+ }
 } catch(e){
  console.log(failures,await page.locator('#talk').innerText(),await page.evaluate(()=>window.voiceLog.slice(-8)));
  throw e;

@@ -36,6 +36,34 @@ export async function verifyGoogle(config,token,nonce,keys) {
  return digest(p.iss+'|'+p.sub);
 }
 
+// Scaffolding changes on conversational turns, independently of lesson revisions.
+// Only these four counters survive. Guest data expires with the in-memory session.
+function supportStore(db,guests){
+ db.exec(`CREATE TABLE IF NOT EXISTS speaking_support(
+   owner TEXT PRIMARY KEY REFERENCES learners(id) ON DELETE CASCADE,
+   seen INTEGER NOT NULL, level INTEGER NOT NULL, streak INTEGER NOT NULL, strain INTEGER NOT NULL
+ )`);
+ const load=db.prepare('SELECT seen,level,streak,strain FROM speaking_support WHERE owner=?');
+ const upsert=db.prepare(`INSERT INTO speaking_support(owner,seen,level,streak,strain) VALUES(?,?,?,?,?)
+   ON CONFLICT(owner) DO UPDATE SET seen=excluded.seen,level=excluded.level,streak=excluded.streak,strain=excluded.strain`);
+ function read(user){
+  const row=user.learner?load.get(user.learner):guests.get(user.id)?.support;
+  return row?{...row}:null;
+ }
+ function save(user,value){
+  const {seen,level,streak,strain}=value??{};
+  if(![seen,level,streak,strain].every(Number.isSafeInteger))throw Object.assign(Error('SUPPORT'),{status:400});
+  if(user.learner)upsert.run(user.learner,seen,level,streak,strain);
+  else{
+   const guest=guests.get(user.id);
+   if(!guest)throw Object.assign(Error('SESSION'),{status:401});
+   guest.support={seen,level,streak,strain};
+  }
+  return {seen,level,streak,strain};
+ }
+ return {read,save};
+}
+
 export function accounts(path,secure) {
  const db=new DatabaseSync(path);
  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=on; PRAGMA busy_timeout=2500; PRAGMA secure_delete=on;'+
@@ -97,5 +125,5 @@ export function accounts(path,secure) {
    const c=challenges.get(id);challenges.delete(id);
    return c?.expires>Date.now()?c.nonce:null;
  }
- return {history:archive(db),course:courses(db,guests),read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
+ return {history:archive(db),course:courses(db,guests),support:supportStore(db,guests),read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
 }

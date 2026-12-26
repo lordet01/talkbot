@@ -223,3 +223,28 @@ test('a young learner can clarify, answer in either language and carry a picnic 
  assert.match(follow.line.text,/picnic\?/i);
  assert.ok(follow.guidance.targets.includes('tree'));
 });
+
+test('conversation guidance follows the account without changing formal placement, revision or answer keys',async t=>{
+ const {login,restart}=await fixture(t);
+ const {start,act,post}=await login('learner1');
+ assert.equal(start.support.seen,0);
+ assert.equal(start.recordings.length,14);
+ const tag=start.historyTag;
+ await post('support',{tag:'wrong',signal:'quick'},401);
+ await post('support',{tag,signal:'my sentence'},400);
+ const step=signal=>post('support',{tag,signal});
+ await step('quick');await step('quick');
+ const result=await step('quick');
+ assert.equal(result.support.level,1);
+ assert.equal(result.book.level,1);
+ const exam=await act('test');
+ assert.ok(!exam.stale);
+ assert.equal(exam.unit.skill,'listening');
+ assert.deepEqual((await step('steady')).book.words,[]);
+ await restart();
+ const first=await login('learner1');
+ assert.equal(first.start.support.level,1);
+ assert.equal(first.start.study.result,null);
+ assert.equal(first.start.study.active.done,0);
+ assert.equal((await login('learner2')).start.support.level,0);
+});

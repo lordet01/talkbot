@@ -20,14 +20,14 @@ export function nextOffer(d,u,after='',alt=false){
  if(!d)return null;
  let action;
  if(u?.kind==='shelf')action='shelf';
- else if(u?.kind==='report')action='read';
+ else if(u?.kind==='report'||after==='intro')action='read';
  else if(after==='read')action='vocab';
  else if(after==='vocab'||after==='phonics')action='review';
  else if(after==='review')action='scene';
  else if(after==='scene')action='read';
  else if(d.active)action='test';
  else if(d.review.due)action='review';
- else if(!d.result)action='test';
+ else if(!d.result)action=d.settled?'read':'test';
  else if(!d.read||d.book.page)action='read';
  else action=d.next;
  if(alt)action=({test:'read',read:'vocab',vocab:'scene',scene:'phonics',review:'read',phonics:'vocab',shelf:'vocab'})[typeof alt==='string'?alt:action];

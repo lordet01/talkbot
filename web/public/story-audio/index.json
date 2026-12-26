@@ -694,5 +694,117 @@
   "transcript": "\"I want strawberries.\"",
   "sha256": "f3a2233ba412d6de9c81706003a6caec327e9853b34aa27371509e96b92d4de1",
   "poses": "B5WMg5SUhHqCaGiQmZmZmYlgBAcEBAQEFxcXFw8HD4GEhIRrIGtLPSpDNDs5OA8PDw8PBwQEBAQEBAQ="
+ },
+ "example-0": {
+  "text": "I want strawberries.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "I want strawberries.",
+  "sha256": "887526dc2f2aecf5f0128b467083e8b06ad24d46a9bbda25418458147b21415f",
+  "poses": "hpR6i5KKiHiIkZmainlYEA8XFxcXBw9xinuEhEkNe2JSQUJDMjkpDxcXFw8HBAQEBAQEBAQEBAQ="
+ },
+ "example-1": {
+  "text": "I want an apple.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "I want an apple.",
+  "sha256": "a4a75ea43c96d51276db393a138a14d02f0813eedb65b90161cb33122ddd5ec9",
+  "poses": "fqWlpZyVjX11bGlgUGCAiImSioCIgA8PCgR7mqCoegRFe2JUKQRJclpBKAgEBAQEBAQEBAQE"
+ },
+ "example-2": {
+  "text": "Under the tree.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "Under the tree.",
+  "sha256": "6aa7b8fc6c28a628648d7a91dc2f00b3e5abf98ae420be43fb0e5b2abb078a50",
+  "poses": "J4+isLCoH1aMnZSMe2pBBAQEBXpqAQcPFw8HgJmSclo4QCgEBAQEBAQEBAQ="
+ },
+ "example-3": {
+  "text": "By the flowers.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "By the flowers.",
+  "sha256": "0da5d78519c7160171fb2a3061db15354168fbec4c084f4afdacf5b0560d284c",
+  "poses": "fL2cpJKRWHNaBwcHeZuVjYVjWWlbTEpBDxcXFxcHBAQEBAQEBAQ="
+ },
+ "example-4": {
+  "text": "Yes, here you go!",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "Yes, here you go!",
+  "sha256": "fa4a97a25be9146b3318f8a436ef3f300f262341f4024b204b2c3a7dc97e63bc",
+  "poses": "QHihq52EYlMPFxcXFxcPBwQEBAQHeauysrGyozCUw5ybm4t5WBAEBAQEBAQE"
+ },
+ "example-5": {
+  "text": "No, it’s for me.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "No, it’s for me.",
+  "sha256": "2969e19f1ed6f4cdb9a4f5d030be5d634515f0fac5e20f1a748156d05c810520",
+  "poses": "SICYrLOzqqqhqJBwQAQEBAQEFKJAFxcPB4GhsKihm4l6aWBAEAQEBAQEBAQEBAQ="
+ },
+ "example-6": {
+  "text": "Yes, I can.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "Yes, I can.",
+  "sha256": "b7b8d661f397b9abbcdb4c8e533d624149f08a865e29d4805be6947923e30070",
+  "poses": "YoqSah0HDw8XFw8PBwQEBAQEBAQEBAQEBAQEBBa2rK2colkADw8/oZmZkYmAeHhwOAAEBAQEBAQ="
+ },
+ "example-7": {
+  "text": "No, I can’t.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "\"No, I can’t.\"",
+  "sha256": "a1aacda52fb7f0aee9cbce8123ae5c394a5900fd7cf63d452d7fc3187d30f4e6",
+  "poses": "CGiIk5yjm4uCgXhgOEgIBAQEBAQEBAQEBFaNhJSRmUAHF2GZlISFTEMoAQQPDwcEBAQEBAQEBAQ="
+ },
+ "example-8": {
+  "text": "I like cats.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "\"I like cats.\"",
+  "sha256": "3806f361a3a25d6b27c065c08ef91ba48927fbd3b6ab7b6bda2fe774247ac525",
+  "poses": "X658fIRycXGBcIKKk5p5KAAHBwQEBAQEDw9mlYY/DgQEBAQPDw8PDwcEBAQE"
+ },
+ "example-9": {
+  "text": "I like dogs.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "I like dogs.",
+  "sha256": "cc68c5844bfde6cf4385a2667ffab983dcf74f4abe75e6c423ddac49995d221d",
+  "poses": "bqaVkpCRpINyGAcFBGOagXFpUDgPDxcXDwQEBAQEBAQEBAQ="
+ },
+ "example-10": {
+  "text": "Water, please.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "Water, please.",
+  "sha256": "2d2f1733cb6476c7967839d2d0f77b02cdcd583a7fff8256636b90c343f5497b",
+  "poses": "BGB5gZpaBA8XnJV1MwMEBAQEBAQEBAQEBAQfeaOKaGB4gGgPDw8PBAQ="
+ },
+ "example-11": {
+  "text": "Milk, please.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "Milk, please.",
+  "sha256": "6d49ecfa69f66fc3d57a1db3573b787d87e1aca67b1a5dfe4d97a66876e680ee",
+  "poses": "BHCgoaWLcyoEBA8HBwQEBAQEBAQEBB0HiJmZmZmRmIAPDw8XDw8HBAQEBAQEBAQEBAQEBAQE"
+ },
+ "example-12": {
+  "text": "Can you say it again?",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "Can you say it again?",
+  "sha256": "6327203bf3cf52203b8b1fd2c909121b3f704bd8b2c4493624a7cc3c40e87829",
+  "poses": "BwcPe4qLm5GQkJGQkYqRiXMXFxcXmquhoaCpeZF5MGupkYOMiIBQEAQEBAQEBAQE"
+ },
+ "example-13": {
+  "text": "A hint, please.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1-mini",
+  "transcript": "\"A hint, please.\"",
+  "sha256": "7e29d645707d70f5c4deb3945f4052a26fdd3f3b1ddffe0ba6b694e69901ddc5",
+  "poses": "B46UnJOBLw8vdHR5mGgoBBcXDwcEBAQEBAQEBwcHiKGZkYGAiIAPDxcXDwQEBAQEBAQEBAQ="
  }
 }

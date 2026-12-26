@@ -1,3 +1,4 @@
+import {adjustSupport,initialSupport,observations} from './public/coaching.js';
 import {isFriend,TALKY} from './public/friends.js';
 import {followUp} from './public/worksheet.js';
 import { calls } from './realtime.mjs';
@@ -17,6 +18,9 @@ function clipFor(name,text){
  const clip=narration[name];
  return clip?.text===text?{url:'/story-audio/'+name+'.m4a',poses:clip.poses}:undefined;
 }
+const recordings=Object.entries(narration).filter(([name])=>/^example-\d+$/.test(name))
+ .sort(([a],[b])=>Number(a.split('-')[1])-Number(b.split('-')[1]))
+ .map(([name,c])=>({text:c.text,...clipFor(name,c.text)}));
 function voiceView(state){
  const line=view(state);
  if(line.buddy===TALKY&&line.clip!=null)line.recording=clipFor('talky-'+line.clip,line.text);
@@ -30,7 +34,7 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
  .replace('class="hero sheet pos0"','class="hero sheet pos5"')
  .replace(/<link rel="icon"[^>]*>/,'')
  .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" type="image/png" href="/icon-192.png">'+
-   '<link rel="stylesheet" href="/study.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
+   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
    '<meta name="apple-mobile-web-app-title" content="토키데이"><meta name="mobile-web-app-capable" content="yes">'+
    '<meta name="author" content="myme.corp.ou"><link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">'+
    '<link rel="preload" href="/talky.webp" as="image"><link rel="preload" href="/media/Things.png" as="image"></head>')
@@ -47,7 +51,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|spoken-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|guide\.(?:js|css)|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -102,6 +106,17 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    return {loggedIn:!!u.learner,turns:u.turns,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
+ }
+ function preferences(u,p){
+  return users.support.read(u)||initialSupport(p.result);
+ }
+ function tune(u,p){
+  const a=preferences(u,p);
+  if(!p.result&&a.seen===3){
+   // Use a conservative starting point for books. No fabricated skill scores.
+   return {...p,level:Math.min(2,a.level)};
+  }
+  return p;
  }
  function forget(user,all){
    rtc.clear(user,all);
@@ -159,7 +174,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     return send({ok:true});
   }
   if(path==='/api/end'){rtc.close(u);conversations.delete(u.id);return send({ok:true})}
-  if(inFlight.has(u.id))throw failure(409,'BUSY');
+  // Coarse assistance signals never modify the course or the chat turn.
+  if(path!=='/api/support'&&inFlight.has(u.id))throw failure(409,'BUSY');
   if(path==='/api/friend'){
     if(!isFriend(data.buddy))throw failure(400,'BUDDY');
     users.save(u,{lang:u.lang,buddy:data.buddy},0);
@@ -168,17 +184,27 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   if(path==='/api/start'){
    rtc.close(u);
    const state=begin(u);
-   const {rev,profile:p}=users.course.read(u);
+   const {rev,profile:saved}=users.course.read(u);
+   const p=tune(u,saved);
    state.english=coach(p);
    const record=users.history.begin();
    conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record});
-   return send({line:voiceView(state),turns:u.turns,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
+   return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   const chat=conversations.get(u.id);
   if(!chat||Date.now()-chat.at>900000)throw failure(409,'RESTART');
+  if(path==='/api/support'){
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   if(!observations.includes(data.signal))throw failure(400,'SUPPORT');
+   const {profile:p}=users.course.read(u);
+   const updated=users.support.save(u,adjustSupport(preferences(u,p),data.signal));
+   const tuned=tune(u,p);
+   return send({support:updated,book:summary(tuned,Date.now(),chat.task).book});
+  }
   if(path==='/api/english'){
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
-   const {rev,profile:p}=users.course.read(u);
+   const {rev,profile:saved}=users.course.read(u);
+   const p=tune(u,saved);
    if(data.rev!==rev||chat.rev!==rev){
     chat.task=null;chat.rev=rev;
     return send({stale:true,rev,study:summary(p),unit:{kind:'hub'}});
@@ -190,6 +216,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    chat.rev=updated;chat.task=result.task;chat.at=Date.now();
    chat.state.english=coach(result.profile,result.task);
    const card=result.unit;
+   if(card?.kind==='report'&&data.action!=='report'&&result.profile.result)
+     users.support.save(u,initialSupport(result.profile.result));
    if(card?.kind==='read')card.recording=clipFor(card.id+'-'+card.progress.done,card.en);
    if(next){
     const follow={text:next.text,ko:next.ko||'',examples:[],study:true};
@@ -240,6 +268,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     if(typeof text!=='string'||!text.trim()||text.length>200)throw failure(400,'TEXT');
     if(conversations.get(u.id)!==chat)throw failure(409,'RESTART');
     const state=structuredClone(chat.state);
+    const learned=users.support.read(u);
+    if(learned)state.english={...state.english,level:learned.level};
     chat.task=null;
     // Only restore a curated question, never a client-supplied prompt.
     const next=followUp(data.followUp,state.lang);

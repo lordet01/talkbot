@@ -62,7 +62,7 @@ export const Mic=(()=>{
   else if(!page.done)send(c,{type:'response.cancel',response_id:page.id});
   if(page.id&&!page.stopped)send(c,{type:'output_audio_buffer.clear'});
  }
- async function narrate(text,slow=false){
+ async function narrate(text,slow=false,onPlayout=null){
   const c=current;
   if(c?.dc?.readyState!=='open'||c.held||typeof text!=='string'||!text.trim()||foreignScript(text))return false;
   c.queue=null;interrupt(c);
@@ -72,7 +72,7 @@ export const Mic=(()=>{
   idle(c);
   const tag=String(++c.pageNumber);
   return new Promise(resolve=>{
-   const page=c.page={tag,resolve};
+   const page=c.page={tag,resolve,onPlayout};
    // A timer can abandon a page. It must never advance one.
    page.timer=setTimeout(()=>{if(c.page===page)cancelPage(c)},Math.min(75000,18000+text.length*170));
    const instructions=[
@@ -110,7 +110,7 @@ export const Mic=(()=>{
    case 'output_audio_buffer.started':
     if(page.started)return true;
     release(c);
-    page.started=true;c.speaking=true;
+    page.started=true;c.speaking=true;page.onPlayout?.();
     c.notify(e);
     break;
    case 'output_audio_buffer.stopped':
@@ -138,7 +138,7 @@ export const Mic=(()=>{
   c.pending=true;c.responseCreated=false;
   send(c,c.queue);c.queue=null;
  }
- function request(c,phrase,lang,guide,reactOnly=false){
+ function request(c,phrase,lang,guide,reactOnly=false,difficulty=""){
   if(c!==current||c.dc?.readyState!=='open')return;
   c.expectNumber=false;
   idle(c);
@@ -148,12 +148,13 @@ export const Mic=(()=>{
    instructions:'As the same friendly language teacher, say exactly this line in its original language, with no additions. Then wait for the child. '+JSON.stringify(phrase)};
   else if(reactOnly)c.queue.response={metadata:{reaction:'1'},instructions:[
    'You are the same gentle English tutor. Reply with ONLY one friendly English phrase using a concrete word from what the learner just said. Model natural grammar for a preschooler. No invented actions, gestures, commentary, role changes, advice or personal details. No questions. No other activity. Up to six words, then stop.',
-   'For example, for “I can roll it” say “Let’s roll it together!” For “My cat is white” say “A lovely white cat!” If unclear just say “Thanks for telling me.”',
+   'When offered a snack, thank the speaker for sharing. Respect a refusal. For example, for “I can roll it” say “Let’s roll it together!” For “My cat is white” say “A lovely white cat!” If unclear just say “Thanks for telling me.”',
    guide
   ].join(' ')};
   else c.queue.response={instructions:[
-   c.instructions||'',guide||'',
+   c.instructions||'',guide||'',difficulty||'',
    'Stay in character as the young learner’s language teacher. Respond ONLY in '+language+'.',
+   'Prefer inviting a small personal choice over an exam question. Let a single word be enough. Never mention the learner level, assessment, hint system or speed.',
    'Give ONE tiny conversational turn. MAXIMUM 8 WORDS. Focus on the last clear learner idea in context. Ignore background voices. If unclear, ask for a repeat.',
    'Model one everyday phrase or ask one simple related question. No lists, drills, extra tips or second questions. Never ask for private information. For danger, direct them to a trusted adult.',
    guide?'Ask just one easy question. No comments, praise or idioms. Stop and wait.':'Stop immediately after that single thought.'
@@ -203,6 +204,7 @@ export const Mic=(()=>{
   if(!accepted.length)return;
   const text=accepted.map(t=>t.transcript.trim()).join(' ');
   c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text,
+   speechAt:turns.find(t=>t.event).start+490,
    uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
  }
  function event(c,e){
@@ -359,5 +361,5 @@ export const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,hold,localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(phrase,lang,guide,reactOnly){if(current)request(current,phrase,lang,guide,reactOnly)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,hold,localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(phrase,lang,guide,reactOnly,difficulty){if(current)request(current,phrase,lang,guide,reactOnly,difficulty)},get receiving(){return !!current?.turns.size},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();

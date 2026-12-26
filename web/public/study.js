@@ -32,7 +32,7 @@ export function studyCommand(text,u){
  }
  return null;
 }
-export function studyScreen({unit:u,study:d,btn,esc,icon,playButton,voiceButton,answerForm,loggedIn,active,offer,manual}){
+export function studyScreen({unit:u,study:d,samples='',gloss='',btn,esc,icon,playButton,voiceButton,answerForm,loggedIn,active,offer,manual}){
  const {kind:k,progress:g}=u;
  const b=(action,text,style='')=>btn('study:'+action,text,'learn-button '+style);
  const row=content=>'<div class="learn-row">'+content+'</div>';
@@ -82,7 +82,7 @@ export function studyScreen({unit:u,study:d,btn,esc,icon,playButton,voiceButton,
  if(read)return wrap(header+main+row(replay+b('continuous','쭉 읽기')+(u.help?'':b('hint',help,'plain')))+
   row((g.done>1?b('back','이전 쪽'):b('shelf','책장'))+b('forward',g.done===g.total?'이야기 퀴즈':'다음 쪽  ›','go')));
  if(k==='care')return wrap(header+main+row(b('leave','대화로')+btn('home','오늘은 여기까지','learn-button go')));
- if(feedback)return wrap(header+main+(u.followUp?note(u.followUp):'')+row(replay+b('talk','이어서 이야기하기','go')+b(k==='scene'?'scene':u.mode==='read'?'shelf':u.mode,k==='scene'?'다음 역할놀이':u.mode==='read'?'다른 책':'하나 더'))+
+ if(feedback)return wrap(header+main+(u.followUp?'<div class="talk-question" lang="en">'+esc(u.followUp)+'</div>'+(gloss?note(gloss):''):'')+samples+row(replay+b('talk','이어서 이야기하기','go')+b(k==='scene'?'scene':u.mode==='read'?'shelf':u.mode,k==='scene'?'다음 역할놀이':u.mode==='read'?'다른 책':'하나 더'))+
    '<div class="learn-input">'+answerForm+(loggedIn?voiceButton():'')+'</div>');
  const choices=(u.choices||[]).map((x,i)=>btn('reply:'+i,esc(x),'learn-choice'+(/[^\x00-\x7F]/u.test(x)?' picture':''))).join('');
  const showForm=!choices||active||loggedIn||!test;
@@ -90,5 +90,5 @@ export function studyScreen({unit:u,study:d,btn,esc,icon,playButton,voiceButton,
  return wrap(header+'<div class="learn-split"><div>'+main+
   row(replay+(k==='check'?b('back','책 보기'):!u.help&&(!test||show)?b('hint',help,'plain'):'')+b('skip','건너뛰기','plain'))+
   (show?note('글로 보면 도움을 받은 문제로 기록해요.'):'')+
-  '</div><div>'+(choices?'<div class="learn-picks">'+choices+'</div>':'')+support+'</div></div>');
+  '</div><div>'+(choices?'<div class="learn-picks">'+choices+'</div>':'')+samples+support+'</div></div>');
 }
