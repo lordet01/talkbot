@@ -215,6 +215,7 @@ sound(4,'vowel',[
 
 const banks={vocab:vocabulary,phonics};
 const cards=new Map([...vocabulary,...phonics].map(item=>[item.id,item]));
+export const practiceTotal=cards.size;
 const sounds={
  first: ['Which starts like','첫소리가 같은 낱말을 찾아봐.','첫소리'],
  blend: ['','첫소리와 뒷부분의 소리를 이어 봐.',''],

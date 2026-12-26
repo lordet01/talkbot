@@ -240,3 +240,15 @@ test('a missing chat cancellation acknowledgement cannot strand later speech or 
  assert.equal(events.filter(e=>e.transcript).length,1);
  assert.equal(sent.filter(e=>e.type==='response.create').length,3);
 });
+
+test('progress remains paired with the completed answer when voice replies are interrupted or replaced',async t=>{
+ const {sent,events,create,done}=await fixture(t);
+ const reply=id=>Mic.reply(null,1,'',false,'',id);
+ reply('learner-first');create('old');
+ reply('learner-second');done('old','cancelled');
+ create('new');done('new');
+ reply('learner-interrupted');create('short');done('short','incomplete');
+ Mic.reply('Here we go!');create('quiz');done('quiz');
+ assert.deepEqual(events.filter(e=>e.answerId).map(e=>[e.response.id,e.answerId]),[['new','learner-second']]);
+ assert.doesNotMatch(JSON.stringify(sent),/learner-first|learner-second|learner-interrupted/);
+});

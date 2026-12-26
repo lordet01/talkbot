@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { archive } from './history.mjs';
 import { courses } from './english.mjs';
+import { growthStore } from './growth.mjs';
 
 const firebaseKeys=createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 const googleKeys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
@@ -125,5 +126,21 @@ export function accounts(path,secure) {
    const c=challenges.get(id);challenges.delete(id);
    return c?.expires>Date.now()?c.nonce:null;
  }
- return {history:archive(db),course:courses(db,guests),support:supportStore(db,guests),read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
+ const growth=growthStore(db);
+ // The existing course revision (or turn count) and its day of practice
+ // must commit together, including when another device advances the course.
+ function credit(user,kind,write){
+   if(!user.learner||!kind)return write();
+   db.exec('BEGIN IMMEDIATE');
+   try{
+     const result=write();
+     growth.record(user.learner,kind);
+     db.exec('COMMIT');
+     return result;
+   }catch(error){
+     db.exec('ROLLBACK');
+     throw error;
+   }
+ }
+ return {history:archive(db),course:courses(db,guests),support:supportStore(db,guests),growth,credit,read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
 }

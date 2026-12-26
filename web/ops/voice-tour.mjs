@@ -28,8 +28,9 @@ try{
  const headers={origin,'x-dorani':'web'};
  await page.request.post(origin+'/api/session',{headers,data:{}});
  const login=await page.request.post(origin+'/api/google',{headers,data:{credential:'fixture'}});
+ const {historyTag:tag}=await login.json();
+ const growth=async()=> (await page.request.post(origin+'/api/growth',{headers,data:{tag}})).json();
  if(coached){
-  const {historyTag:tag}=await login.json();
   const enabled=await page.request.post(origin+'/api/history/preference',{headers,data:{tag,enabled:true}});
   assert.ok((await enabled.json()).enabled);
  }
@@ -138,6 +139,7 @@ try{
   assert.equal((await log()).length,count,'silence must not trigger a second example');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
   assert.deepEqual([signals,rows,submissions],[[],[],[]]);
+  assert.equal((await growth()).total,0,'an automatic example is not attendance');
   assert.equal(await page.evaluate(()=>window.clicks),clicks);
   await say('I want an apple.');
   await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
@@ -171,6 +173,10 @@ try{
   await page.evaluate(id=>window.finishSpeech(id,'Yes, here you go!'),overlap);
   await page.waitForTimeout(600);
   assert.equal(signals.length,2,'speaker echo must not count');
+  assert.equal((await growth()).total,2);
+  await say('토키야, 오늘 별 몇 개 모았어?');
+  await page.waitForFunction(()=>window.voiceLog.some(text=>text.includes('별 두 개를 모았어')));
+  assert.equal((await growth()).total,2,'requesting a progress summary does not earn a star');
   assert.deepEqual(replies(),['I want an apple.','Under the tree.']);
   assert.match(await page.locator('.phrase').innerText(),/Can I have a bite/);
   await say('그만');
@@ -222,6 +228,7 @@ try{
   await wait('[data-do=start]');
   assert.equal(await page.evaluate(()=>window.clicks),clicks);
   assert.deepEqual(failures,[]);
+  assert.equal((await growth()).counts.talk,12,'early answers, completed tutor replies and recap each count once');
   console.log('full → stem → keyword → hidden → silent reveal → keyword. No clicks after consent.');
  }else{
  await say('두 번째 들려줘');

@@ -10,6 +10,9 @@ import { loginConfig, accounts, verifyGoogle, digest } from './auth.mjs';
 import { begin, view, turn, generate, useCalculation } from './lesson.mjs';
 import { arithmetic, mathLine } from './public/arithmetic.js';
 import { bridge, coach, lessonEvent, summary } from './english.mjs';
+import { books } from './public/readers.js';
+import { practiceTotal, reviewSummary } from './public/practice.js';
+import { stages } from './tutor.mjs';
 
 const dist=new URL('../sites/talkbot-mini/dist/',import.meta.url);
 const client=new URL('./public/',import.meta.url);
@@ -26,6 +29,24 @@ function voiceView(state){
  if(line.buddy===TALKY&&line.clip!=null)line.recording=clipFor('talky-'+line.clip,line.text);
  return line;
 }
+// Check actual course transitions. A skip may schedule a review or finish a
+// book, but only participating in the exercise counts toward today's goal.
+function lessonCredit(data,task,before,result){
+ if(data.action!=='answer'||data.mode==='skip')return;
+ const next=result.task;
+ if(task.kind==='scene'&&next.kind==='scene'&&next.index>task.index)return 'play';
+ if(next.kind==='feedback'){
+   if(task.kind==='check')return 'book';
+   if(task.kind==='vocab'||task.kind==='phonics')return 'word';
+ }
+ if(task.kind!=='test')return;
+ const assessed=trial=>!['skipped','unclear'].includes(trial.outcome);
+ const previous=before.exam.trials.filter(assessed).length;
+ // The final trial replaces the active exam with a per-skill report.
+ const current=result.profile.exam?result.profile.exam.trials.filter(assessed).length:
+   Object.values(result.profile.result.evidence).reduce((n,e)=>n+e.attempted+e.helped,0);
+ if(current>previous)return 'test';
+}
 const html=readFileSync(new URL('index.html',dist),'utf8')
  .replaceAll('도란이','토키데이')
  .replace('토키데이 · 소풍 가는 날','토키데이 · TalkyDay')
@@ -34,7 +55,7 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
  .replace('class="hero sheet pos0"','class="hero sheet pos5"')
  .replace(/<link rel="icon"[^>]*>/,'')
  .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" type="image/png" href="/icon-192.png">'+
-   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
+   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="stylesheet" href="/growth.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
    '<meta name="apple-mobile-web-app-title" content="토키데이"><meta name="mobile-web-app-capable" content="yes">'+
    '<meta name="author" content="myme.corp.ou"><link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">'+
    '<link rel="preload" href="/talky.webp" as="image"><link rel="preload" href="/media/Things.png" as="image"></head>')
@@ -51,7 +72,7 @@ function serve(req,res,path){
  if(path==='/'||path==='/index.html'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|guide\.(?:js|css)|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth)\.(?:js|css)|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -102,8 +123,20 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    if(++limits.get(key).n>max)throw failure(429,'SLOW_DOWN');
  }
  const historyTag=u=>digest('history:'+u.id);
+ const badge=u=>u.learner?users.growth.badge(u.learner):undefined;
+ function growth(u){
+   const {profile:p}=users.course.read(u);
+   const level=p.result?.level??null;
+   const course={books:books.filter(b=>p.read[b.id]).length,booksTotal:books.length,
+    words:reviewSummary(p).total,wordsTotal:practiceTotal,scenes:p.scenes,level,stage:stages[level]??null};
+   const now=Date.now();
+   const stats=users.growth.read(u.learner,now);
+   const comparison=stats.peer.state==='ready'?
+    users.growth.courseComparison(u.learner,course.booksTotal,course.wordsTotal,now):null;
+   return {...stats,course,comparison};
+ }
  function profile(u){
-   return {loggedIn:!!u.learner,turns:u.turns,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
+   return {loggedIn:!!u.learner,turns:u.turns,growth:badge(u),lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
  }
@@ -150,6 +183,18 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   }
   if(!u)throw failure(401,'SESSION');
   limit(u.id,75);
+  if(path==='/api/growth'||path==='/api/growth/peers'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   if(path==='/api/growth/peers'){
+    if(data.band!==null){
+     if(data.consent!==true)throw failure(400,'CONSENT');
+     limit('peers:'+u.learner,3);
+    }
+    users.growth.enroll(u.learner,data.band);
+   }
+   return send(growth(u));
+  }
   if(path.startsWith('/api/history/')){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -188,11 +233,24 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const p=tune(u,saved);
    state.english=coach(p);
    const record=users.history.begin();
-   conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record});
-   return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
+   conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0});
+   return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   const chat=conversations.get(u.id);
   if(!chat||Date.now()-chat.at>900000)throw failure(409,'RESTART');
+  if(path==='/api/growth/worksheet'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   // The active transcript can be erased without resetting the worksheet.
+   if(data.journal!==chat.worksheetId)throw failure(409,'RESTART');
+   if(!Number.isSafeInteger(data.round)||data.round<1||!followUp(data.word,1))throw failure(400,'WORKSHEET');
+   if(data.round>chat.lastRound){
+    if(chat.state.lang===1)users.growth.record(u.learner,'word');
+    chat.lastRound=data.round;
+    chat.at=Date.now();
+   }
+   return send({growth:badge(u)});
+  }
   if(path==='/api/support'){
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
    if(!observations.includes(data.signal))throw failure(400,'SUPPORT');
@@ -207,12 +265,13 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const p=tune(u,saved);
    if(data.rev!==rev||chat.rev!==rev){
     chat.task=null;chat.rev=rev;
-    return send({stale:true,rev,study:summary(p),unit:{kind:'hub'}});
+    return send({stale:true,rev,study:summary(p),unit:{kind:'hub'},growth:badge(u)});
    }
    if(data.mode==='voice'&&(!u.learner||!rtc.active(u,data.call)))throw failure(403,'PARENT');
    const next=data.action==='talk'?bridge(p,chat.task):null;
    const result=lessonEvent(p,chat.task,next?{action:'leave'}:data);
-   const updated=users.course.save(u,rev,result.profile);
+   const kind=lessonCredit(data,chat.task,p,result);
+   const updated=users.credit(u,kind,()=>users.course.save(u,rev,result.profile));
    chat.rev=updated;chat.task=result.task;chat.at=Date.now();
    chat.state.english=coach(result.profile,result.task);
    const card=result.unit;
@@ -225,7 +284,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
      history:[{role:'assistant',content:next.context}]});
     users.save(u,chat.state,0);
    }
-   return send({rev:updated,study:result.summary,unit:result.unit,line:next?view(chat.state):undefined,
+   return send({rev:updated,study:result.summary,unit:result.unit,growth:badge(u),line:next?view(chat.state):undefined,
     guidance:chat.state.english});
   }
   if(path==='/api/realtime'){
@@ -233,15 +292,22 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     limit('rtc:'+u.learner,6);
     const offer=await rtc.open(u,chat,data.sdp,true);
     if(res.destroyed||conversations.get(u.id)!==chat){rtc.close(u,offer.id);throw failure(409,'STOPPED')}
-    chat.at=Date.now();
+    chat.at=Date.now();chat.answers=new Set();
     return send(offer);
   }
   if(path==='/api/realtime/progress'){
+    if(data.tag!==undefined&&data.tag!==historyTag(u))throw failure(401,'SESSION');
     if(!u.learner||!rtc.active(u,data.id))throw failure(403,'PARENT');
     const {lang,buddy}=data;
     if(!Number.isInteger(lang)||lang<0||lang>3||!isFriend(buddy))throw failure(400,'CHOICE');
     chat.at=Date.now();
     const state=chat.state;
+    // An RTC call has many tutor outputs (examples, prompts, controls).
+    // Only paired learner answers carry an item ID. Deduplicate retransmits
+    // in memory for this call; never persist item IDs or learner audio.
+    const pair=lang===1&&data.completed===true&&!data.calculation&&typeof data.reply==='string'&&
+     data.reply.trim()&&typeof data.answerId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(data.answerId);
+    if(pair&&chat.answers.has(data.answerId))return send({turns:u.turns,growth:badge(u)});
     const count=data.completed===true?1:0;
     if(data.calculation){
       const {kind,expr,ask}=data.calculation;
@@ -258,10 +324,12 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
       state.history=[...state.history,{role:'assistant',content:reply}].slice(-6);
     }
     state.lang=lang;state.buddy=buddy;
-    users.save(u,state,count);
-    return send({turns:u.turns+count});
+    users.credit(u,pair?'talk':null,()=>users.save(u,state,count));
+    if(pair)chat.answers.add(data.answerId);
+    return send({turns:u.turns+count,growth:badge(u)});
   }
   if(path!=='/api/turn')throw failure(404,'NOT_FOUND');
+  if(data.tag!==undefined&&data.tag!==historyTag(u))throw failure(401,'SESSION');
   inFlight.add(u.id);
   try{
     const text=data.text;
@@ -286,8 +354,9 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     if(result.action==='stop')conversations.delete(u.id);
     else {chat.state=state;chat.at=Date.now()}
     const count=result.count?1:0;
-    users.save(u,state,count);
-    return send({line:voiceView(state),action:result.action,turns:u.turns+count,
+    const kind=count&&state.lang===1&&result.action==='answer'?'talk':null;
+    users.credit(u,kind,()=>users.save(u,state,count));
+    return send({line:voiceView(state),action:result.action,turns:u.turns+count,growth:badge(u),
        heard:result.action==='safety'?'':text.trim()});
   }finally{inFlight.delete(u.id)}
  }

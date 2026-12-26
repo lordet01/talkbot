@@ -147,13 +147,17 @@ export const Mic=(()=>{
  function speak(c){
   if(!c.queue)return;
   c.pending=true;c.responseCreated=false;
+  // Pair a completed tutor response with the accepted learner turn, even
+  // when it had to wait for cancellation. Keep this ID off the model prompt.
+  c.activeAnswer=c.queuedAnswer;c.queuedAnswer=undefined;
   send(c,c.queue);c.queue=null;
  }
- function request(c,phrase,lang,guide,reactOnly=false,difficulty=""){
+ function request(c,phrase,lang,guide,reactOnly=false,difficulty="",answerId){
   if(c!==current||c.dc?.readyState!=='open')return;
   c.expectNumber=false;
   idle(c);
   const language=['Korean','English','Japanese','Mandarin Chinese'][lang]||'the lesson language';
+  c.queuedAnswer=answerId;
   c.queue={type:'response.create'};
   if(phrase)c.queue.response={metadata:{worksheet:'1'},
    instructions:'As the same friendly language teacher, say exactly this line in its original language, with no additions. Then wait for the child. '+JSON.stringify(phrase)};
@@ -285,6 +289,8 @@ export const Mic=(()=>{
     if(cancelled&&c.page)c.responseCreated=false;
     if(c.blocked)for(const item of e.response?.output||[])if(item.id)discard(c,item.id);
     c.pending=false;c.cancelling=false;
+    if(!cancelled&&e.response?.status==='completed')e.answerId=c.activeAnswer;
+    c.activeAnswer=undefined;
     if(e.response?.status==='failed')return fail(c,'REALTIME');
     speak(c);
     if(cancelled)return;
@@ -374,5 +380,5 @@ export const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,hold,localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(phrase,lang,guide,reactOnly,difficulty){if(current)request(current,phrase,lang,guide,reactOnly,difficulty)},get receiving(){return !!current?.turns.size},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,hold,localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(phrase,lang,guide,reactOnly,difficulty,answerId){if(current)request(current,phrase,lang,guide,reactOnly,difficulty,answerId)},get receiving(){return !!current?.turns.size},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();

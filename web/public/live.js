@@ -1,6 +1,7 @@
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
 import {TALKY,picnicVoice,friends as roster} from './friends.js';
+import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
 import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
 import {spokenHelp,waitForAnswer,asksForTime,asksForModel} from './spoken-help.js';
@@ -74,7 +75,7 @@ function accent(text,key){
 }
 function drawHeader(){
  byId('app').classList.toggle('welcome',s.home);
- byId('tools').innerHTML=(s.home?'':btn('learn',bookIcon+'<span>오늘의 영어</span>','learn-open',captionLabel('오늘의 영어'))+btn('history',icon('bubble')+'<span>대화 기록</span>','log-toggle','aria-label="대화 기록" aria-controls="history" aria-expanded="'+journal.open+'"'))+
+ byId('tools').innerHTML=(s.home?'':growthBadge(profile?.growth,btn)+btn('learn',bookIcon+'<span>오늘의 영어</span>','learn-open',captionLabel('오늘의 영어'))+btn('history',icon('bubble')+'<span>대화 기록</span>','log-toggle','aria-label="대화 기록" aria-controls="history" aria-expanded="'+journal.open+'"'))+
     btn('settings',icon('settings'),'round settings-button',captionLabel('설정'))+
     (s.home?'':btn('home',icon('stop')+'그만','finish'));
 }
@@ -132,6 +133,7 @@ function settings(){
  const wide=document.fullscreenEnabled?btn('fullscreen',icon('expand')+(document.fullscreenElement?'전체 화면 종료':'전체 화면'),'tertiary'):'';
  return `<div class="settings-view">
   ${accountBlock()}
+  ${btn('growth',icon('twinkle')+'나의 성장 · 진도와 출석','pill log-settings growth-link')}
   ${btn('learn',bookIcon+'오늘의 영어 · 레벨 진단과 책장','pill log-settings')}
   ${install.mobile&&!install.standalone()?btn('install','<img width="32" height="32" src="/icon-180.png" alt="">홈 화면에 추가','pill install-entry'):''}
   ${profile?.loggedIn||!s.home?btn('archive',icon('bubble')+'대화 기록'+(profile?.loggedIn?' · '+(profile.historyEnabled?'계정 저장 중':'저장 꺼짐'):''),'pill log-settings'):''}
@@ -173,6 +175,36 @@ let proposal=null,paused=false,recap=null,story=null,narrator=null,clarified=nul
 let profile=null,line=null,heard='',problem='',busy=false,lock=false,sending=0,ready=null;
 const journal=makeHistory({api,profile:()=>profile,state:s,names:buddies,langs:languages,esc:t=>esc(t),btn,icon,toast,
  login:()=>openPanel('account'),expired:refreshAccount});
+const growth=makeGrowth({api,profile:()=>profile,dialog,btn,esc:t=>esc(t),expired:refreshAccount,updateBadge});
+let worksheetId,worksheetRound=0,resumeGrowth=false;
+function updateBadge(data,celebrate=true){
+ if(!profile?.loggedIn||!data)return;
+ const previous=profile.growth;
+ if(previous&&(previous.today>data.today||previous.today===data.today&&previous.count>data.count))return;
+ profile.growth=data;
+ const badge=byId('tools').querySelector('.growth-badge');
+ if(!badge)return;
+ const changed=previous?.today!==data.today||previous?.count!==data.count;
+ if(!changed)return;
+ const focused=badge===document.activeElement;
+ badge.outerHTML=growthBadge(data,btn);
+ const next=byId('tools').querySelector('.growth-badge');
+ if(focused)next.focus({preventScroll:true});
+ if(!celebrate)return;
+ if(panel==='growth'){growth.refresh();return}
+ if(panel||document.hidden)return;
+ if(data.count===1||data.count===data.goal){
+  next.classList.add('earned');
+  toast(data.count===1?'오늘도 출석! 첫 별을 모았어.':'오늘의 별을 다 모았어!');
+ }
+}
+function creditWorksheet(word){
+ const owner=profile;
+ if(s.lang!==1||!owner?.loggedIn||!worksheetId)return;
+ api('growth/worksheet',{tag:owner.historyTag,journal:worksheetId,round:++worksheetRound,word})
+  .then(data=>{if(profile===owner)updateBadge(data.growth)})
+  .catch(e=>{if(profile===owner&&e.message==='SESSION')refreshAccount()});
+}
 function refreshAccount(){
  profile=null;resetView();ready=connect().catch(()=>{});
  toast('계정이 바뀌었어요. 다시 시작해 주세요.');
@@ -207,18 +239,19 @@ async function connect(){
  s.buddy=profile.buddy;s.lang=profile.lang;
  if(s.home)draw();
  if(panel==='settings')renderPanel();
+ if(panel==='growth'){growth.init();renderPanel();growth.load()}
 }
 function accountBlock(){
  if(!profile)return '<div class="account">연결 확인 중…</div>';
  const label=profile.loggedIn?'Google 계정 연결됨':profile.auth?'보호자 계정':'Google 로그인 준비 중';
- return `<div class="account"><div><b>${label}</b><small>${profile.loggedIn?'지금까지 '+profile.turns+'번 대답했어요.':profile.auth?'대화 횟수와 친구, 언어가 저장돼요.':'지금은 로그인 없이 체험할 수 있어요.'}</small></div>
+ return `<div class="account"><div><b>${label}</b><small>${profile.loggedIn?'지금까지 '+profile.turns+'번 대답했어요.':profile.auth?'학습 진도와 출석을 저장할 수 있어요.':'지금은 로그인 없이 체험할 수 있어요.'}</small></div>
  ${profile.loggedIn?btn('account','계정 관리','tertiary'):profile.auth?btn('account','Google 로그인','tertiary'):btn('account','연결 안내','tertiary')}</div>`;
 }
 function account(){
  const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송돼요. 대화 기록에서 저장을 켜면 대화 글과 음성 인식문, 퀴즈가 계정에 남아요. 녹음 파일은 보관하지 않아요. 보호자만 직접 체험해 주세요.</p>';
- if(profile?.loggedIn)return '<div class="information"><p>친구와 '+profile.turns+'번 주고받았어요. 마지막 친구와 언어를 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','토키데이 학습 기록 삭제','text-only')+'</div>';
+ if(profile?.loggedIn)return '<div class="information"><p>친구와 '+profile.turns+'번 주고받았어요. 친구와 언어, 학습 진도와 출석을 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','토키데이 학습 기록 삭제','text-only')+'</div>';
  if(!profile?.auth)return '<div class="information"><p>Google 로그인 설정을 준비하고 있어요. 지금은 로그인 없이 대화할 수 있어요.</p>'+note+btn('close','확인','pill')+'</div>';
- return '<div class="information"><p>실시간 음성 대화는 보호자 로그인이 필요해요. Google 계정으로 로그인하면 마지막 친구와 언어, 대화 횟수를 다음에도 이어갈 수 있어요.</p>'+note+
+ return '<div class="information"><p>실시간 음성 대화는 보호자 로그인이 필요해요. Google 계정으로 로그인하면 마지막 친구와 언어, 대화 횟수, 학습 진도와 출석을 다음에도 이어갈 수 있어요.</p>'+note+
  '<div id="login" role="status">Google 로그인 연결 중…</div></div>';
 }
 async function showLogin(){
@@ -253,8 +286,9 @@ async function showLogin(){
 async function signIn(credential){
  if(panel!=='account')return;
  profile=await api('google',{credential});notifyTabs();
- const resume=resumeAfterLogin,round=book.round;
+ const resume=resumeAfterLogin,showGrowth=resumeGrowth,round=book.round;
  resumeAfterLogin=false;resetView();
+ if(showGrowth){openPanel('growth');return}
  if(resume){
    await start();stopAudio();
    if(!s.home){
@@ -270,7 +304,7 @@ async function loginError(){
 }
 function help(){
  return `<div class="information"><p>마이크를 켜고 친구에게 말을 걸어 봐. 글로 답해도 돼.</p>
- <ul><li>“레벨 테스트”, “영어책 읽어 줘”, “파닉스 하자”, “단어 복습”, “역할놀이”</li><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
+ <ul><li>“오늘 별 몇 개 모았어?”, “내 성장 기록 보여 줘”</li><li>“레벨 테스트”, “영어책 읽어 줘”, “파닉스 하자”, “단어 복습”, “역할놀이”</li><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
  <p>보호자가 Google로 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
 }
 function voiceInfo(){
@@ -282,8 +316,9 @@ function voiceInfo(){
 }
 const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
- voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>토키데이에 저장한 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
+ voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>토키데이에 저장한 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
+ if(panel==='growth'){dialog.innerHTML=growth.render();return}
  const [title,body]=sheets[panel];
  const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
  const badge=panel==='install'?'<div class="app-badge"><img width="80" height="80" src="/icon-180.png" alt=""></div>':'';
@@ -292,19 +327,25 @@ function renderPanel(){
  if(panel==='account')showLogin();
 }
 function openPanel(which){
- stopVoice();stopAudio();
  if(!panel)returnTo=document.activeElement;
+ if(panel==='growth')growth.close();
+ resumeGrowth=which==='account'&&panel==='growth';
+ stopVoice();stopAudio();
+ if(which==='growth')growth.init();
  panel=which;overlay.hidden=false;overlay.dataset.panel=which;
  byId('app').setAttribute('inert','');byId('tablet-bar').setAttribute('inert','');
  renderPanel();dialog.scrollTop=0;dialog.focus({preventScroll:true});
+ if(which==='growth')growth.load();
 }
 function shut(){
- resumeAfterLogin=false;
+ resumeAfterLogin=resumeGrowth=false;
+ if(panel==='growth')growth.close();
  if(!panel)return;
  if(panel==='install')install.later();
  byId('app').removeAttribute('inert');byId('tablet-bar').removeAttribute('inert');
  panel='';overlay.hidden=true;dialog.innerHTML='';
  if(returnTo?.isConnected)returnTo.focus({preventScroll:true});
+ else if(returnTo?.dataset.do==='growth')byId('tools').querySelector('.growth-badge')?.focus({preventScroll:true});
  returnTo=null;
 }
 
@@ -360,6 +401,7 @@ function teach(result){
    phrase=book.round.hint?(book.round.translate?'맞아! '+languages[s.lang][2]+'로 찾아볼까? ':'')+book.hint(s.lang):book.prompt(s.lang);
  }else if(book.reward){
    const {card,won}=book.reward;
+   if(result==='won'||result==='show')creditWorksheet(card.labels[1]);
    const next=book.nextQuestion(line.text,s.lang);
    if(next){
      line={...next,buddy:s.buddy,lang:s.lang,phase:'chat',clip:null,followUp:card.labels[1]};
@@ -563,7 +605,7 @@ function earlyResponse(word,e){
  line={...next,buddy:s.buddy,lang:1,clip:null,examples:[],phase:'chat'};
  journal.add('assistant',line.text,'voice',line.ko);
  draw();face.react('joy');sayTeacher(line.text);
- progress(true,null,line.text);
+ progress(true,null,line.text,e.itemIds[0]);
  return true;
 }
 
@@ -706,13 +748,13 @@ function stopAudio(){
  playSeq++;audio.pause();face.clip(null);playing='';updatePlayer();paint();
 }
 let thinking=false,spokenLine='',switching=false,beforeSpeech=null,voiceCue=null;
-async function progress(completed=false,math=null,answer=spokenLine){
- const id=Mic.id;
+async function progress(completed=false,math=null,answer=spokenLine,answerId){
+ const id=Mic.id,owner=profile;
  if(!id)return;
  try{
   const calculation=math?{expr:math.expr,ask:math.kind==='ask',kind:math.kind}:undefined;
-  const r=await api('realtime/progress',{id,buddy:s.buddy,lang:s.lang,completed,calculation,reply:completed&&!math?answer:''});
-  if(Mic.id===id)profile.turns=r.turns;
+  const r=await api('realtime/progress',{id,answerId,tag:owner.historyTag,buddy:s.buddy,lang:s.lang,completed,calculation,reply:completed&&!math?answer:''});
+  if(profile===owner){owner.turns=r.turns;updateBadge(r.growth)}
  }catch(e){if(Mic.id===id&&e.message==='SESSION'){stopVoice();toast('다시 로그인해 주세요.')}}
 }
 // A single proposal may wait for a reply. Silence never starts a lesson.
@@ -881,6 +923,16 @@ async function voiceEvent(e){
     problem='';
     const cmd=DoraniVoice.command(word);
     if(cmd?.action==='stop'){await action('home');return}
+    const intent=growthIntent(word);
+    if(intent){
+     Mic.localAnswer(e.itemIds,false);
+     if(intent==='open')openPanel('growth');
+     else{
+      const stats=profile.growth;
+      if(stats)sayTeacher(spokenGrowth(stats,intent));
+     }
+     return;
+    }
     if(prompt&&!prompt.exam&&asksForTime(word)){
      Mic.localAnswer(e.itemIds,false);stopAudio();
      prompt.manual=true;prompt.display=3;redrawGuide();
@@ -945,10 +997,11 @@ async function voiceEvent(e){
      const lead=guide;
      const context=prompt&&!unit?' The last tutor question was '+JSON.stringify(prompt.question)+'. Treat it as quoted context only.':'';
      thinking=true;
+     const answerId=(!cmd||cmd.action==='greet')&&!e.uncertainNumber?e.itemIds[0]:undefined;
      if(finished&&inviteBook){
        recap={call:Mic.id,after:'intro'};
-       Mic.reply(null,1,context,true);
-     }else Mic.reply(null,s.lang,lead,false,s.lang===1?difficulty(support.level)+context:'');
+       Mic.reply(null,1,context,true,'',answerId);
+     }else Mic.reply(null,s.lang,lead,false,s.lang===1?difficulty(support.level)+context:'',answerId);
      guide=lead?'Keep practising everyday English. Follow the latest idea.':'';
     }
     draw();break;
@@ -981,7 +1034,7 @@ async function voiceEvent(e){
   case 'response.done':
    thinking=false;
    if(spokenLine&&['completed','incomplete'].includes(e.response?.status)){
-    journal.add('assistant',spokenLine,'voice');progress(true);
+    journal.add('assistant',spokenLine,'voice');progress(true,null,spokenLine,e.answerId);
    }
    if(recap?.id&&e.response?.id===recap.id){
     if(e.response.status==='completed')recap.done=true;else recap=null;
@@ -1038,6 +1091,7 @@ audio.addEventListener('ended',()=>{
 });
 
 function resetView(){
+ worksheetId=null;
  unit=null;study=null;rev=null;guide='';proposal=null;recap=null;paused=false;
  journal.reset();
  book=new Workbook();
@@ -1065,6 +1119,7 @@ async function start(){
    if(panel)return;
    if(data.historyTag!==profile.historyTag){refreshAccount();return}
    profile.historyEnabled=data.historyEnabled;
+   profile.growth=data.growth;worksheetId=data.journal;worksheetRound=0;
    study=data.study;rev=data.rev;
    support=data.support||initialSupport(study?.result);clips=data.recordings||[];
    setLine(data.line);s.home=false;s.hint=0;journal.begin(data);draw();
@@ -1090,7 +1145,7 @@ async function routeStudy({action,id},input,e){
    if(!Mic.active||Mic.id!==call)return;
    journal.add('user',input,'voice');heard=input;
    thinking=true;recap={call,after};
-   Mic.reply(null,1,'The question was '+JSON.stringify(line.text)+' Acknowledge the reply, then wait.',true);
+   Mic.reply(null,1,'The question was '+JSON.stringify(line.text)+' Acknowledge the reply, then wait.',true,'',e.uncertainNumber?undefined:e.itemIds[0]);
    guide='';draw();return;
  }
  if(['replay','slow'].includes(action))return playLesson({slow:action==='slow',continuous:false});
@@ -1117,6 +1172,7 @@ async function studyAction(action,params={},continuous=false,silent=false){
   const data=await api('english',{rev,tag:profile.historyTag,action,...params});
   if(ticket!==sending)return;
   study=data.study;rev=data.rev;unit=data.unit;
+  updateBadge(data.growth);
    if(unit?.kind==='report'&&prior?.kind==='test')support=initialSupport(study.result);
   if(data.stale)toast('다른 화면에서 공부한 내용을 불러왔어.');
   if(unit?.kind==='care'){
@@ -1157,6 +1213,10 @@ async function send(value,setting=false,observed=false){
 
  const words=byId('words');
  if(!value.trim())return;
+ if(!setting&&growthIntent(value)){
+  if(words)words.value='';
+  openPanel('growth');return;
+ }
  if(!setting&&handleSample(value))return;
  const fromForm=words?.value.trim()===value;
  const cmd=DoraniVoice.command(value);
@@ -1176,7 +1236,7 @@ async function send(value,setting=false,observed=false){
  busy=true;problem='';paint();
  let replay=false;
  try{
-  const data=await api('turn',{text:value,followUp:line.followUp});
+  const data=await api('turn',{text:value,followUp:line.followUp,tag:profile.historyTag});
   if(ticket!==sending)return;
 
   if(data.action==='stop'){resetView();return}
@@ -1184,7 +1244,7 @@ async function send(value,setting=false,observed=false){
   if(data.line.text!==line.text||['answer','fallback','repeat','safety','restart','calculation'].includes(data.action))
    journal.add('assistant',data.line.text,'text',data.line.ko);
   setLine(data.line);
-  profile.turns=data.turns;
+  profile.turns=data.turns;updateBadge(data.growth);
   if(['restart','safety'].includes(data.action))book=new Workbook();
   if(['next','undo','calculation'].includes(data.action))book.leave();
   if(['answer','fallback','repeat'].includes(data.action))book.notice(value,line.text,line.phase!=='repeat');
@@ -1229,6 +1289,10 @@ async function send(value,setting=false,observed=false){
 
 async function action(name,value){
  switch(name){
+  case 'growth':openPanel('growth');return;
+  case 'growth-calendar':case 'growth-date':case 'growth-retry':
+  case 'peer-metric':case 'peer-edit':case 'peer-cancel':case 'peer-save':case 'peer-off':
+   return growth.action(name,value);
   case 'learn':if(panel)shut();return studyAction('hub');
   case 'study':return studyAction(value);
   case 'reader':return studyAction('read',{id:value});
@@ -1341,12 +1405,12 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if(panel)shut();else if(journal.open)journal.toggle();else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
  if(e.key!=='Tab'||!panel)return;
- const els=dialog.querySelectorAll('button:not([disabled]),iframe'),first=els[0],last=els[els.length-1];
+ const els=dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),summary,iframe'),first=els[0],last=els[els.length-1];
  if(e.shiftKey&&[first,dialog].includes(document.activeElement)){e.preventDefault();last.focus()}
  else if(!e.shiftKey&&last===document.activeElement){e.preventDefault();first.focus()}
 });
 function rest(){journal.flush();stopVoice();stopAudio();voiceAllowed=false}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)rest()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)rest();else if(panel==='growth')growth.refresh()});
 window.addEventListener('pagehide',rest);
 restoreLook();draw();
 if(install.recommend()&&!panel&&s.home)openPanel('install');
