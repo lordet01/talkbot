@@ -225,7 +225,28 @@ try{
   await page.locator('[data-do=settings]').click();
   await page.locator('.settings-view [data-do=letters]').click();
   const letter=page.locator('.letter-paper');
+  await letter.getByText(/4번 더 주고받으면/).waitFor();
+  assert.equal(await letter.locator('progress').getAttribute('value'),'1');
+  assert.doesNotMatch(await letter.innerText(),/보호자님께|소풍 놀이|진단/);
+  if(process.env.LETTER_SCREENSHOT){
+   await page.setViewportSize({width:320,height:568});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.screenshot({path:process.env.LETTER_SCREENSHOT.replace('.png','-pending.png'),animations:'disabled'});
+   await page.setViewportSize({width:390,height:844});
+  }
+  // Add text replies in a new conversation on the same profile, then revisit the date.
+  const send=async(path,data={})=>{
+   const r=await page.request.post(origin+'/api/'+path,{headers,data:{tag,...data}});
+   assert.equal(r.status(),200);
+  };
+  await send('start');
+  for(const text of ['I want an apple.','Under the tree.','Yes, here you go!','I like cats.'])await send('turn',{text});
+  await send('end');
+  await page.locator('[data-do=letter-prev]').click();
+  await letter.getByText(/이날은 영어 대화가/).waitFor();
+  await page.locator('[data-do=letter-next]').click();
   await letter.getByText(/소풍 놀이 12회/).waitFor();
+  assert.match(await letter.innerText(),/영어 대화 5회/);
   assert.match(await letter.innerText(),/보호자님께/);
   assert.match(await letter.innerText(),/표준 자료가 없어/);
   assert.match(await letter.innerText(),/진단하는 자료로 사용하지 말아/);
@@ -237,7 +258,8 @@ try{
    await page.setViewportSize({width:390,height:844});
   }
   await page.locator('[data-do=letter-prev]').click();
-  await letter.getByText(/토키데이에 남은 활동 기록이 없어요/).waitFor();
+  await letter.getByText(/이날은 영어 대화가/).waitFor();
+  assert.doesNotMatch(await letter.innerText(),/보호자님께|소풍 놀이|진단|더 주고받으면/);
   await page.locator('[data-do=letter-next]').click();
   await letter.getByText(/소풍 놀이 12회/).waitFor();
   await page.locator('[data-do=close]').first().click();
@@ -247,7 +269,7 @@ try{
   const disabled=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
   assert.equal(disabled.personal,false);assert.equal(disabled.interest,null);
   assert.deepEqual(failures,[]);
-  console.log('All 12 game modes, spoken completion, consented interest, weekly report and withdrawal passed.');
+  console.log('12 spoken games, weekly report, daily letter threshold, date navigation and interest withdrawal passed.');
  }else if(picnic){
   await say('I want an apple.');
   await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();

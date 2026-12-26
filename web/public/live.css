@@ -529,6 +529,12 @@ html #app:not(.welcome) .brand.child-brand{min-width:0;padding:0;font-size:1rem}
 .letter-nav{background:#f2ecdd;border-radius:13px;min-height:44px;padding:7px 10px;font-size:.86rem;font-weight:800;color:#305c50}
 .letter-nav:disabled{opacity:.4}
 .letter-paper{background:#fff;border:1px solid #eee4d2;border-radius:19px;padding:20px 22px;color:#314d43;line-height:1.75;font-size:.94rem;white-space:pre-line}
+.letter-count{display:flex;justify-content:space-between;align-items:baseline;gap:6px;color:#174f41}
+.letter-count span{color:#087258;font-variant-numeric:tabular-nums;white-space:nowrap}
+.letter-paper progress{display:block;width:100%;height:10px;margin:10px 0 16px;appearance:none;-webkit-appearance:none;border:0;border-radius:10px;background:#e4f2eb;overflow:hidden}
+.letter-paper progress::-webkit-progress-bar{background:#e4f2eb}
+.letter-paper progress::-webkit-progress-value{background:#12836a;border-radius:10px}
+.letter-paper progress::-moz-progress-bar{background:#12836a;border-radius:10px}
 #dialog .letter-paper p{margin:0 0 1em;font-size:inherit;line-height:inherit;white-space:pre-line}
 #dialog .letter-paper p:last-child{margin-bottom:0}
 #dialog .letter-foot{font-size:.78rem;color:#69776e;line-height:1.5;margin:0}

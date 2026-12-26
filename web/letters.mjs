@@ -1,6 +1,8 @@
 import {todayKey} from './growth.mjs';
 import {games} from './public/picnic-games.js';
 
+// Count completed English exchanges, independent of stars and transcript consent.
+const minimumTalks=5;
 const titles=new Map(games.map(g=>[g.id,g.title]));
 const terms={apple:['사과','apple'],banana:['바나나','banana'],train:['기차','train'],dog:['강아지','dog'],cat:['고양이','cat'],umbrella:['우산','umbrella'],ball:['공','ball'],red:['빨간색','red'],blue:['파란색','blue'],sun:['해','sun'],happy:['웃는 표정','happy']};
 const fail=()=>{throw Object.assign(Error('DATE'),{status:400})};
@@ -40,9 +42,13 @@ export function letterStore(db,growth){
    const data={focus:result.focus,unassessed:(result.unassessed||[]).filter(x=>skillNames[x]),evidence};
    savePlacement.run(owner,todayKey(now),JSON.stringify(data));
   },
-  read(owner,date=todayKey(),now=Date.now()){
+  read(owner,date,now=Date.now()){
+   const today=todayKey(now);
+   if(date===undefined)date=today;
    const start=timestamp(date,now),end=start+86400000;
-   const counts=dayCounts.get(owner,date)||{talk:0,book:0,word:0,play:0,test:0};
+   const counts=dayCounts.get(owner,date);
+   const talk=counts?.talk??0;
+   if(talk<minimumTalks)return {date,ready:false,isToday:date===today,talk,minimumTalks};
    const activities=played.all(owner,date).filter(x=>titles.has(x.game));
    const gameCount=db.prepare('SELECT count(*) n FROM picnic_rewards WHERE owner=? AND day=? AND game IS NOT NULL').get(owner,date).n;
    const word=latestWord.get(owner,date)?.learning_word;
@@ -50,21 +56,12 @@ export function letterStore(db,growth){
    const saved=placement.get(owner,date);
    const assessment=saved?JSON.parse(saved.data):null;
    const snapshot=growth.read(owner,start+12*3600000),peer=snapshot.peer;
-   const participation=Object.values(counts).reduce((a,b)=>a+Number(b||0),0);
-   const parts=[];
-   if(!participation&&!gameCount&&!sample.n&&!assessment){
-    parts.push('오늘은 토키데이에 남은 활동 기록이 없어요. 아이의 능력이나 컨디션을 판단하기에는 아직 정보가 부족해요.');
-   }else{
-    const facts=[];
-    if(counts.talk)facts.push('영어 대화 '+counts.talk+'회');
-    if(gameCount)facts.push('소풍 놀이 '+gameCount+'회');
-    if(counts.word)facts.push('낱말·파닉스 활동 '+counts.word+'회');
-    if(counts.book)facts.push('책 내용 확인 '+counts.book+'회');
-    if(counts.test)facts.push('진단 문항 참여 '+counts.test+'회');
-    parts.push(facts.length?'오늘은 '+facts.join(', ')+'가 기록됐어요. 토키와 함께해 준 시간이 참 반가웠어요.':
-      sample.n?'오늘 남겨 주신 음성 대화 기록을 확인했어요. 함께 이야기하는 시간을 가졌네요.':
-      '오늘 놀이 진단 기록이 남았어요. 아이가 편안하게 참여했기를 바라요.');
-   }
+   const facts=['영어 대화 '+talk+'회'];
+   if(gameCount)facts.push('소풍 놀이 '+gameCount+'회');
+   if(counts.word)facts.push('낱말·파닉스 활동 '+counts.word+'회');
+   if(counts.book)facts.push('책 내용 확인 '+counts.book+'회');
+   if(counts.test)facts.push('진단 문항 참여 '+counts.test+'회');
+   const parts=['오늘은 '+facts.join(', ')+'가 기록됐어요. 토키와 함께해 준 시간이 참 반가웠어요.'];
    const strength=[];
    if(assessment){
     const observed=Object.keys(skillNames).filter(k=>assessment.evidence[k].independent>0).sort((a,b)=>assessment.evidence[b].independent-assessment.evidence[a].independent);
@@ -72,9 +69,8 @@ export function letterStore(db,growth){
    }
    if(activities.length)strength.push(activities.map(x=>titles.get(x.game)).join(', ')+' 놀이에 참여했어요');
    if(word&&terms[word])strength.push('놀이에서 '+terms[word][0]+' ('+terms[word][1]+') 낱말을 만났어요');
-   if(counts.talk)strength.push('토키와 영어 대화를 '+counts.talk+'차례 이어 갔어요');
-   if(strength.length)parts.push('오늘의 반가운 모습. '+strength.join('. ')+'. 이 기록은 참여를 보여 주며 단어 숙달이나 발음 정확도를 뜻하지는 않아요.');
-   else parts.push('오늘의 반가운 모습. 아직 구체적인 활동 기록이 부족해요. 다음에 아이가 즐겁게 참여하는 모습을 천천히 살펴볼게요.');
+   strength.push('토키와 영어 대화를 '+talk+'차례 이어 갔어요');
+   parts.push('오늘의 반가운 모습. '+strength.join('. ')+'. 이 기록은 참여를 보여 주며 단어 숙달이나 발음 정확도를 뜻하지는 않아요.');
    if(assessment){
     const key=assessment.focus,e=assessment.evidence[key];
     parts.push(assessment.unassessed.includes(key)?
@@ -101,7 +97,7 @@ export function letterStore(db,growth){
     '좋아하는 그림책이나 장난감을 함께 보며 아이가 먼저 고른 것을 짧은 영어 한마디로 들려주세요.';
    parts.push('가정에서 함께. '+family+' 아이가 듣기만 하거나 한국어로 답해도 괜찮아요.');
    parts.push('이 편지는 토키데이의 제한된 활동 기록을 바탕으로 열 때마다 자동 작성돼요. 음성 인식에는 오류가 있고 보호자와 아이의 목소리를 구분하지 못해요. 아이의 전반적인 성장·발달을 진단하는 자료로 사용하지 말아 주세요.\n\n다음에 또 만나요.\n토키데이 드림');
-   return {date,hasActivity:!!(participation||gameCount||sample.n||assessment),counts,gameCount,assessment,
+   return {date,ready:true,hasActivity:true,counts,gameCount,assessment,
     activities:activities.map(x=>({name:titles.get(x.game),count:x.n})),observations:{voice:sample.n,measured:sample.measured,helped:sample.helped||0},
     peer:{state:peer.state,band:peer.band,average:peer.average,myRate:peer.state==='ready'?rate(snapshot.weekPoints,snapshot.goal*7):null},
     text:'사랑하는 보호자님께,\n\n'+parts.join('\n\n')};
