@@ -13,14 +13,27 @@ await once(api,'listening');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--disable-audio-input']});
 const page=await browser.newPage({viewport:{width:390,height:844}});
 const failures=[];
+const coached=process.argv.includes('--coached');
+const signals=[],rows=[],submissions=[];
+if(coached)page.on('request',request=>{
+ const path=new URL(request.url()).pathname;
+ if(path==='/api/support')signals.push(request.postDataJSON().signal);
+ if(path==='/api/history/append')rows.push(...request.postDataJSON().rows);
+ if(['/api/english','/api/turn','/api/realtime/progress'].includes(path))submissions.push(path);
+});
 page.setDefaultTimeout(12000);
 page.on('pageerror',e=>failures.push(e.message));
 page.on('response',r=>{if(r.status()>=400)failures.push(r.status()+' '+r.url())});
 try{
  const headers={origin,'x-dorani':'web'};
  await page.request.post(origin+'/api/session',{headers,data:{}});
- await page.request.post(origin+'/api/google',{headers,data:{credential:'fixture'}});
- await page.addInitScript(()=>{
+ const login=await page.request.post(origin+'/api/google',{headers,data:{credential:'fixture'}});
+ if(coached){
+  const {historyTag:tag}=await login.json();
+  const enabled=await page.request.post(origin+'/api/history/preference',{headers,data:{tag,enabled:true}});
+  assert.ok((await enabled.json()).enabled);
+ }
+ await page.addInitScript(coached=>{
   window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];
   document.addEventListener('click',()=>window.clicks++);
   // Keep a strong mock foreground signal, including during a barge-in.
@@ -40,18 +53,22 @@ try{
   HTMLMediaElement.prototype.play=function(){
    if(this.src.includes('/story-audio/')){
     window.voiceLog.push(this.src.split('/').pop());
-    this.playbackRate=3;
+    this.playbackRate=coached&&this.src.endsWith('example-4.m4a')?1:3;
    }
    return play.call(this);
   };
   let channel,counter=0;
   function emit(type,data={}){channel.onmessage({data:JSON.stringify({type,...data})})}
-  window.say=text=>{
+  window.startSpeech=()=>{
    const item_id='speech'+(++counter);
    emit('input_audio_buffer.speech_started',{item_id});
+   return item_id;
+  };
+  window.finishSpeech=(item_id,text)=>{
    emit('input_audio_buffer.speech_stopped',{item_id});
    emit('conversation.item.input_audio_transcription.completed',{item_id,transcript:text});
   };
+  window.say=text=>window.finishSpeech(window.startSpeech(),text);
   window.RTCPeerConnection=class{
    addTrack(){} close(){}
    async createOffer(){return {sdp:'v=0\r\nm=audio 9 RTP/AVP 0\r\n'}}
@@ -64,22 +81,36 @@ try{
    createDataChannel(){
     return channel={close(){},send(raw){
      const msg=JSON.parse(raw);
+     const slow=window.slowGuide;
+     if(slow&&!slow.finished){
+      if(msg.type==='response.cancel'&&msg.response_id===slow.id)slow.cancelled=true;
+      if(msg.type==='output_audio_buffer.clear')slow.cleared=true;
+     }
      if(msg.type!=='response.create')return;
      const {metadata,instructions}=msg.response;
      const id='r'+(++counter),response={id,metadata,status:'completed'};
      const text=metadata?.narration?instructions.split('"').at(-2):metadata?.reaction?'Thanks for sharing!':window.practiceQuestions.shift()||'We can play together!';
      window.voiceLog.push(text);
+     if(coached&&text.includes('사과 먹고 싶으면'))window.leadDelay=performance.now()-window.promptEnded;
      setTimeout(()=>{
       emit('response.created',{response});
       emit('output_audio_buffer.started',{response_id:id});
       emit('response.output_audio_transcript.done',{response_id:id,transcript:text});
-      emit('response.done',{response});
-      emit('output_audio_buffer.stopped',{response_id:id});
+      const finish=()=>{
+       if(coached&&text.includes('What would you like?'))window.promptEnded=performance.now();
+       emit('response.done',{response});
+       emit('output_audio_buffer.stopped',{response_id:id});
+      };
+      if(coached&&/(나무 아래|꽃 옆).*이렇게 말해/.test(text)){
+       // Late events for this cancelled response must not play a stale sample.
+       const slow=window.slowGuide={id};
+       setTimeout(()=>{slow.finished=true;finish()},2000);
+      }else finish();
      },25);
     }};
    }
   };
- });
+ },coached);
  const say=async s=>{
   // Wait out the post-playback acoustic guard. No artificial screen events.
   await page.waitForTimeout(510);
@@ -91,7 +122,63 @@ try{
  await wait('.sample-panel');
  const clicks=await page.evaluate(()=>window.clicks);
  assert.match(await page.locator('.phrase').innerText(),/What would you like/);
- if(process.argv.includes('--adaptive')){
+ if(coached){
+  const log=()=>page.evaluate(()=>window.voiceLog);
+  const replies=()=>rows.filter(row=>row.role==='user').map(row=>row.text);
+  const leads=async()=>(await log()).filter(s=>s.includes('이렇게 말해 볼까?'));
+  const examples=async()=>(await log()).filter(s=>s.startsWith('example-'));
+  await wait('[data-phase="listen"] .singing');
+  await wait('[data-phase="repeat"] .singing');
+  const delay=await page.evaluate(()=>window.leadDelay);
+  assert.ok(delay>=5000&&delay<8000,'delay after first prompt: '+delay);
+  assert.deepEqual(await leads(),['사과 먹고 싶으면 이렇게 말해 볼까?']);
+  assert.deepEqual(await examples(),['example-1.m4a']);
+  const count=(await log()).length;
+  await page.waitForTimeout(6000);
+  assert.equal((await log()).length,count,'silence must not trigger a second example');
+  assert.match(await page.locator('.phrase').innerText(),/What would you like/);
+  assert.deepEqual([signals,rows,submissions],[[],[],[]]);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  await say('I want an apple.');
+  await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
+  await page.waitForFunction(()=>!!window.slowGuide);
+  assert.deepEqual(signals,['supported']);
+  assert.deepEqual(replies(),['I want an apple.']);
+  assert.deepEqual(submissions,['/api/realtime/progress']);
+  console.log('one Korean lead after '+Math.round(delay)+' ms, timed model and silent repeat. No automatic answer.');
+  const item=await page.evaluate(()=>window.startSpeech());
+  await page.waitForFunction(()=>window.slowGuide.cancelled&&window.slowGuide.cleared&&!window.slowGuide.finished,null,{timeout:1800});
+  assert.equal(signals.length,1,'a speech onset alone must not count as an answer');
+  await page.evaluate(id=>window.finishSpeech(id,'Under the tree.'),item);
+  await page.locator('.phrase').filter({hasText:'Can I have a bite'}).waitFor();
+  await say('혼자 해 볼래');
+  await page.waitForFunction(()=>window.slowGuide.finished);
+  await page.waitForTimeout(6000);
+  assert.match(await page.locator('.phrase').innerText(),/Can I have a bite/);
+  assert.equal((await leads()).length,2);
+  assert.deepEqual(await examples(),['example-1.m4a']);
+  assert.equal(signals.length,2);
+  assert.deepEqual(replies(),['I want an apple.','Under the tree.']);
+  assert.ok(!rows.some(row=>/이렇게 말해 볼까/.test(row.text)));
+  assert.deepEqual(submissions,['/api/realtime/progress','/api/realtime/progress']);
+  // An explicit request can reopen help even after asking to try alone.
+  await say('도와줘');
+  await page.locator('[data-phase="listen"] .singing').first().waitFor({timeout:3000});
+  assert.equal((await leads()).at(-1),'한입 나눠 주고 싶다면 이렇게 말해 볼까?');
+  assert.deepEqual(await examples(),['example-1.m4a','example-4.m4a']);
+  const overlap=await page.evaluate(()=>window.startSpeech());
+  await page.waitForFunction(()=>document.getElementById('audio').paused&&!document.querySelector('[data-phase]'),null,{timeout:1000});
+  await page.evaluate(id=>window.finishSpeech(id,'Yes, here you go!'),overlap);
+  await page.waitForTimeout(600);
+  assert.equal(signals.length,2,'speaker echo must not count');
+  assert.deepEqual(replies(),['I want an apple.','Under the tree.']);
+  assert.match(await page.locator('.phrase').innerText(),/Can I have a bite/);
+  await say('그만');
+  await wait('[data-do=start]');
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+  console.log('lead cancelled before transcription, stale clip suppressed, voice opt-out, no clicks after consent.',signals);
+ }else if(process.argv.includes('--adaptive')){
   await say('I would like an apple, please.');
   await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
   await say('On the bench.');
@@ -120,6 +207,7 @@ try{
   assert.equal(await page.locator('.sample').count(),0);
   assert.equal(await page.locator('.studio.test').count(),0);
   const count=await page.evaluate(()=>voiceLog.length);
+  // Level 3 reveals at 8.2 s. Its spoken reminder waits until 12 s.
   await wait('.sample');
   assert.equal(await page.evaluate(()=>voiceLog.length),count,'silent help must stay silent');
   await say('My cat is white.');

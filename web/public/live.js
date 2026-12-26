@@ -3,6 +3,7 @@ import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.j
 import {TALKY,picnicVoice,friends as roster} from './friends.js';
 import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
+import {spokenHelp,waitForAnswer,asksForTime,asksForModel} from './spoken-help.js';
 import { Workbook } from './worksheet.js';
 import { safetyRisk,supportive } from './safety.js';
 import { arithmetic, mathLine } from './arithmetic.js';
@@ -379,24 +380,32 @@ function practice(value,cmd){
 
 // An example belongs to one visible question. Listening, copying or opening
 // a hint is never a submitted answer or a transcript.
-let support=initialSupport(),clips=[],prompt=null,lessonTrack=null,promptTimer,saveQueue=Promise.resolve();
+let support=initialSupport(),clips=[],prompt=null,lessonTrack=null,cancelWait=()=>{},saveQueue=Promise.resolve();
 function preparePrompt(){
  const owner=s.home||proposal||book.round||recap?null:unit||line;
  if(prompt?.owner===owner&&owner){if(lessonTrack)endSample();return}
- clearTimeout(promptTimer);
+ cancelWait();
  if(lessonTrack)endSample();
  const info=owner?guideFor(unit,line):null;
  prompt=info?{...info,owner,display:info.exam||info.clarify||info.recast?0:support.level,at:performance.now(),last:-1}:null;
 }
-function allowThinking(){
- const p=prompt;
- if(!p||p.used||p.exam||p.manual||!p.display||lessonTrack||playing||paused||thinking||Mic.speaking||panel||s.home||document.hidden)return;
- clearTimeout(promptTimer);
- promptTimer=setTimeout(()=>{
-  if(p!==prompt||p.manual||p.used||p.assisted||panel||s.home||document.hidden||paused||lessonTrack||playing||thinking||Mic.speaking)return;
-  if(document.activeElement===byId('words')||Mic.held||Mic.receiving)return;
-  p.display=0;p.assisted=true;redrawGuide();
- },8200);
+function allowThinking(afterAudio=false){
+ // An active call is paced by playout, never by a transcript or repaint.
+ if(!afterAudio&&Mic.active)return;
+ cancelWait();
+ const p=prompt,call=Mic.id;
+ if(!p||p.used||p.exam||p.manual||p.played||lessonTrack||playing||paused||thinking||Mic.speaking||panel||s.home||document.hidden)return;
+ const suggestion=afterAudio&&Mic.listening&&s.auto&&!s.manual&&s.lang===1&&spokenHelp(p);
+ if(!p.display&&!suggestion)return;
+ cancelWait=waitForAnswer({
+  level:support.level,
+  active:()=>p===prompt&&call===Mic.id&&!p.manual&&!p.played&&!p.used&&!panel&&!journal.open&&!s.home&&
+   !document.hidden&&!paused&&!lessonTrack&&!playing&&!thinking&&!busy&&!lock&&!Mic.speaking&&!Mic.held&&
+   document.activeElement!==byId('words')&&(!suggestion||Mic.listening),
+  pending:()=>Mic.receiving||Mic.pending,
+  reveal:()=>{if(p.display){p.display=0;p.assisted=true;redrawGuide()}},
+  speak:suggestion?()=>playSample(suggestion.index,false,true,suggestion.lead):null
+ });
 }
 function redrawGuide(){
  const el=talk.querySelector('.sample-panel');
@@ -404,15 +413,15 @@ function redrawGuide(){
  el.outerHTML=renderGuide(prompt,esc,icon);
 }
 function readyToAnswer(){
- if(!prompt||prompt.used||lessonTrack)return;
+ if(!prompt||prompt.used||lessonTrack||playing||Mic.speaking)return;
  prompt.at=performance.now();
- allowThinking();
+ allowThinking(true);
 }
 function observe(value,e){
  const p=prompt;
  if(!p||p.used||e?.uncertainNumber||p.exam||p.clarify||p.recast||safetyRisk(value)||supportive(value))return false;
  p.used=true;
- clearTimeout(promptTimer);
+ cancelWait();
  const signal=evidence({question:p.question,examples:p.rows,value,assisted:p.assisted,
   spoken:!!e,elapsed:(e?.speechAt??performance.now())-p.at,hidden:p.display!==0});
  const warming=support.seen<3;
@@ -445,7 +454,7 @@ function handOff(t){
  t.track.again();
  playing='';updatePlayer();paint();
 }
-async function playSample(index,slow=false,viaVoice=false){
+async function playSample(index,slow=false,viaVoice=false,lead=''){
  if(!prompt||busy||lock||s.home||panel||document.hidden||Mic.held)return;
  if(lessonTrack?.index===index&&!viaVoice&&playing==='sample'){endSample();return}
  stopAudio();
@@ -454,14 +463,15 @@ async function playSample(index,slow=false,viaVoice=false){
  }
  const p=prompt;
  if(!p?.rows?.[index])return;
- clearTimeout(promptTimer);
- p.last=index;p.assisted=true;
+ cancelWait();
+ p.last=index;p.assisted=true;p.played=true;
  if(p.display){p.display=0;redrawGuide()}
  const el=talk.querySelector('.sample-panel');
  if(!el)return;
  const text=p.rows[index].en;
  const track=tracking(el,index,text,slow,()=>{if(lessonTrack===t)endSample()});
  const t=lessonTrack={index,track,call:Mic.id};
+ const onSpeech=lead?()=>{if(lessonTrack===t&&playing==='sample')endSample()}:null;
  const tile=el.querySelector('[aria-pressed=true]');
  const scroll=tile.closest('.studio,.live');
  if(scroll&&tile.getBoundingClientRect().bottom>scroll.getBoundingClientRect().bottom)
@@ -472,6 +482,15 @@ async function playSample(index,slow=false,viaVoice=false){
   if(t!==lessonTrack)return;
   endSample();toast('소리가 안 들리면 문장을 보며 말해 봐.');
  };
+ if(lead){
+  t.live=true;el.querySelector('.sample-title').textContent=lead;
+  t.timeout=setTimeout(failed,12000);
+  const ok=await Mic.narrate(lead,false,null,onSpeech);
+  if(lessonTrack!==t)return;
+  clearTimeout(t.timeout);t.live=false;
+  if(!ok||p!==prompt||Mic.id!==t.call||!Mic.listening||Mic.receiving||Mic.pending||
+     panel||journal.open||document.hidden||s.home||paused||busy||Mic.held){endSample();return}
+ }
  t.timeout=setTimeout(failed,15500);
  const device=()=>{
   if(t!==lessonTrack)return;
@@ -493,7 +512,7 @@ async function playSample(index,slow=false,viaVoice=false){
   if(t.media){t.media=false;audio.onplaying=audio.onerror=null;audio.pause();face.clip(null);Mic.clipEcho('')}
   if(!Mic.listening){device();return}
   t.live=true;
-  const ok=await Mic.narrate(text,slow,()=>track.start());
+  const ok=await Mic.narrate(text,slow,()=>track.start(),onSpeech);
   if(t!==lessonTrack)return;
   t.live=false;
   if(ok)handOff(t);else failed();
@@ -501,7 +520,7 @@ async function playSample(index,slow=false,viaVoice=false){
  const clip=(!Mic.active||s.buddy===TALKY)&&exampleClip(p.rows[index],clips);
  if(!clip)return speak();
  t.media=true;
- Mic.clipEcho(text);
+ Mic.clipEcho(text,onSpeech);
  audio.src=clip.url;audio.playbackRate=slow?.73:1;
  face.clip(null,clip.poses);
  audio.onplaying=()=>{if(lessonTrack===t)track.start(audio,clip.starts)};
@@ -510,6 +529,12 @@ async function playSample(index,slow=false,viaVoice=false){
 }
 function handleSample(value,e){
  if(!prompt||busy||panel||safetyRisk(value)||supportive(value))return false;
+ const help=e&&asksForModel(value)&&spokenHelp(prompt);
+ if(help){
+  Mic.localAnswer(e.itemIds,false);
+  playSample(help.index,false,true,help.lead);
+  return true;
+ }
  const request=sampleRequest(value,prompt.last);
  if(request&&request.i>=prompt.rows.length&&!prompt.locked)request.i=0;
  if(!request)return false;
@@ -615,6 +640,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, .sample, .sample-more, .sample-help, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
+ cancelWait();
  proposal=null;recap=null;paused=false;
  if(story||narrator||lessonTrack)stopAudio();
  stopReading();
@@ -672,6 +698,7 @@ function speakLocally(text,mode='study',lang='en-AU',continuous=false,slow=false
  try{synth.speak(utterance)}catch{finish(true)}
 }
 function stopAudio(){
+ cancelWait();
  endSample();
  stopReading();
  if(narrator){narrator=null;Mic.localAnswer([],false)}
@@ -830,7 +857,7 @@ async function voiceEvent(e){
    else if(s.lang===1&&line.clip===0&&study)suggest();
    else{
     if(line.math?.kind==='ask')Mic.localAnswer([],true);
-    draw();
+    draw();readyToAnswer();
    }
    break;
   case 'weak':
@@ -849,10 +876,16 @@ async function voiceEvent(e){
    break;
   case 'conversation.item.input_audio_transcription.completed':{
     const word=e.transcript.trim().slice(0,200);
+    cancelWait();
     voiceCue=null;
     problem='';
     const cmd=DoraniVoice.command(word);
     if(cmd?.action==='stop'){await action('home');return}
+    if(prompt&&!prompt.exam&&asksForTime(word)){
+     Mic.localAnswer(e.itemIds,false);stopAudio();
+     prompt.manual=true;prompt.display=3;redrawGuide();
+     problem='천천히 생각해도 돼.';paint();return;
+    }
     if(handleSample(word,e))return;
     if(lessonTrack){
      const pause=/^(?:잠깐만?|멈춰|잠시만|pause|stop)[.!? ]*$/i.test(word);
@@ -1200,7 +1233,9 @@ async function action(name,value){
   case 'study':return studyAction(value);
   case 'reader':return studyAction('read',{id:value});
   case 'reply':if(unit?.choices?.[+value])return studyAction('answer',{input:unit.choices[+value],mode:'choice'});break;
-  case 'history':journal.toggle();break;
+  case 'history':
+   if(!journal.open){cancelWait();endSample()}
+   journal.toggle();break;
   case 'archive':shut();if(!journal.open)journal.toggle();break;
   case 'workbook':if(!busy&&book.offer){journal.add('user',book.kind(book.offer)==='picture'?'그림 찾기':'낱말 맞히기','quiz');book.start();teach('start')}break;
   case 'pick':if(!busy&&book.round?.options[+value]){
@@ -1226,7 +1261,7 @@ async function action(name,value){
   case 'sample':return playSample(+value);
   case 'sampleToggle':
    if(prompt&&!busy){
-    endSample();prompt.manual=true;prompt.display=prompt.display?0:3;
+    cancelWait();endSample();prompt.manual=true;prompt.display=prompt.display?0:3;
     if(!prompt.display)prompt.assisted=true;
     redrawGuide();
    }

@@ -8,13 +8,24 @@ export const Mic=(()=>{
   if(c.leaning)c.notify({type:'attention',active:false});
   c.leaning=false;
  }
+ // Only a volunteered hint can be interrupted before final transcription.
+ // Keep the turn and its original echo snapshot for the normal speech gate.
+ function yieldHint(c,turn,signal){
+  if(!signal.strong||!turn.hint)return false;
+  const fn=turn.hint;
+  if(fn!==c.page?.onSpeech&&fn!==c.clipSpeech)return false;
+  turn.hint=null;
+  fn();
+  return true;
+ }
  function listen(c,id,turn){
   release(c);
-  if(turn.overlap||c.reading||c.speaking||(c.manual&&!c.held))return;
+  if(c.reading||(c.manual&&!c.held)||(!turn.hint&&(turn.overlap||c.speaking)))return;
   c.attending=id;
   c.attentionTimer=setTimeout(()=>{
    if(c!==current||c.attending!==id||turn.done)return;
-   if(assess(c.meter.samples,turn.start,performance.now(),false).weak)return;
+   const signal=assess(c.meter.samples,turn.start,performance.now(),turn.overlap);
+   if(signal.weak||(turn.hint&&!yieldHint(c,turn,signal)))return;
    c.leaning=true;c.notify({type:'attention',active:true});
   },100);
  }
@@ -62,7 +73,7 @@ export const Mic=(()=>{
   else if(!page.done)send(c,{type:'response.cancel',response_id:page.id});
   if(page.id&&!page.stopped)send(c,{type:'output_audio_buffer.clear'});
  }
- async function narrate(text,slow=false,onPlayout=null){
+ async function narrate(text,slow=false,onPlayout=null,onSpeech=null){
   const c=current;
   if(c?.dc?.readyState!=='open'||c.held||typeof text!=='string'||!text.trim()||foreignScript(text))return false;
   c.queue=null;interrupt(c);
@@ -72,7 +83,7 @@ export const Mic=(()=>{
   idle(c);
   const tag=String(++c.pageNumber);
   return new Promise(resolve=>{
-   const page=c.page={tag,resolve,onPlayout};
+   const page=c.page={tag,resolve,onPlayout,onSpeech,script:onSpeech?text:''};
    // A timer can abandon a page. It must never advance one.
    page.timer=setTimeout(()=>{if(c.page===page)cancelPage(c)},Math.min(75000,18000+text.length*170));
    const instructions=[
@@ -229,7 +240,8 @@ export const Mic=(()=>{
     return;
    case 'input_audio_buffer.speech_started':{
     if(!id||c.turns.has(id))return;
-    c.turns.set(id,{start:now-490,overlap:!c.manual&&!!(c.clipText||c.speaking||now-c.ended<410),echo:c.clipText||c.echo});
+    c.turns.set(id,{start:now-490,overlap:!c.manual&&!!(c.clipText||c.speaking||now-c.ended<410),
+     echo:c.clipText||c.page?.script||c.echo,hint:c.page?.onSpeech||c.clipSpeech});
     listen(c,id,c.turns.get(id));
     return;
    }
@@ -238,6 +250,7 @@ export const Mic=(()=>{
     if(!turn)return;
     release(c,id);
     turn.signal=assess(c.meter.samples,turn.start,now-350,turn.overlap);
+    yieldHint(c,turn,turn.signal);
     turn.timer=setTimeout(()=>finish(c,id,null),5000);
     return;
    }
@@ -298,12 +311,12 @@ export const Mic=(()=>{
   c.stream.getAudioTracks()[0].enabled=!muted&&(!c.manual||!!c.held);
   if(c.meter?.processed)c.meter.processed.enabled=!muted;
  }
- function clipEcho(text){
+ function clipEcho(text,onSpeech=null){
   const c=current;
   if(!c)return;
   if(text){release(c);idle(c)}
   else if(c.clipText){c.ended=performance.now();c.echo=c.clipText}
-  c.clipText=text;
+  c.clipText=text;c.clipSpeech=text?onSpeech:null;
  }
  function hold(on){
   const c=current;
@@ -361,5 +374,5 @@ export const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,hold,localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(phrase,lang,guide,reactOnly,difficulty){if(current)request(current,phrase,lang,guide,reactOnly,difficulty)},get receiving(){return !!current?.turns.size},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,hold,localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(phrase,lang,guide,reactOnly,difficulty){if(current)request(current,phrase,lang,guide,reactOnly,difficulty)},get receiving(){return !!current?.turns.size},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();
