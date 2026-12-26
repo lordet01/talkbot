@@ -3,6 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { archive } from './history.mjs';
+import { courses } from './english.mjs';
 
 const firebaseKeys=createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 const googleKeys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
@@ -96,5 +97,5 @@ export function accounts(path,secure) {
    const c=challenges.get(id);challenges.delete(id);
    return c?.expires>Date.now()?c.nonce:null;
  }
- return {history:archive(db),read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
+ return {history:archive(db),course:courses(db,guests),read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
 }

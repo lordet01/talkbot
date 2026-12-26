@@ -3,6 +3,8 @@ import {safetyRisk} from './public/safety.js';
 import {arithmetic,mathLine} from './public/arithmetic.js';
 import voice from '../sites/talkbot-mini/dist/speech.js';
 import { topicFor, topicLine } from './topics.mjs';
+import {foreignScript} from './public/speech-gate.js';
+import {teacherPlan,supportive,recover,followIdea} from './tutor.mjs';
 
 const languages = ['Korean', 'English', 'Japanese', 'Simplified Chinese'];
 const intros = [
@@ -66,7 +68,7 @@ export function view(s) {
  return {buddy,lang,...line};
 }
 
-const banned=/(?:https?:|www\.|@|<|>|[{}]|(?:\d[ .-]?){5}|your (school|address|name|phone)|주소|전화번호|학교 이름|이름이 뭐|비밀로|secret|system prompt|your parents won't|你的名字|你的地址|お名前|住所)/iu;
+const banned=/(?:\b(?:medicines?|pills?|drugs?|injections?|dosage|chase (?:the )?(?:dog|cat)s?)\b|약을|약 먹|주사|처방)|(?:https?:|www\.|@|<|>|[{}]|(?:\d[ .-]?){5}|your (school|address|name|phone)|주소|전화번호|학교 이름|이름이 뭐|비밀로|secret|system prompt|your parents won't|你的名字|你的地址|お名前|住所)/iu;
 function safeReminder(s,urgent){
  const msg=urgent?
   ['지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.', 'Please tell a trusted grown-up now.', 'すぐに信頼できる大人に話してね。', '现在就告诉你信任的大人吧。']:
@@ -81,6 +83,11 @@ export async function turn(s,raw,generate) {
  const text=raw.normalize('NFKC').trim();
  const risk=safetyRisk(text);
  if(risk){safeReminder(s,risk==='urgent');return {action:'safety'}}
+ const care=s.lang===1&&supportive(text);
+ if(care){
+   s.pending=null;s.reply=care;s.topic=null;s.step=3;s.last=null;
+   return {action:'care'};
+ }
  const calculation=arithmetic(text,s.lang,s.reply?.math);
  if(calculation){
    useCalculation(s,calculation);
@@ -115,6 +122,10 @@ export async function turn(s,raw,generate) {
    else {s.step=(s.step+1)%questions.length;s.last=null;s.reply=null;s.topic=null;}
    return {action};
  }
+ if(s.reply?.study&&['hint','example'].includes(action)&&!s.reply.examples?.length){
+   s.reply={...recover(s.reply),study:true};
+   return {action:'fallback'};
+ }
  if(action && action!=='greet')return {action};
  const spoken=text.replace(/^want (strawberries|an apple)\b/i,'I want $1');
  const matched=s.step<3||s.topic==='food'?voice.answer(spoken,choices[s.topic==='food'?0:s.step]):null;
@@ -125,7 +136,7 @@ export async function turn(s,raw,generate) {
    return {action:'answer',count:true};
  }
  if(s.pending){s.pending=null;}
- const topic=topicFor(text,s.topic);
+ const topic=s.reply?.study?null:topicFor(text,s.topic);
  if(topic){
    s.topic=topic;s.reply=topicLine(topic,s.lang);s.step=3;s.last=null;
    s.history=[...s.history,{role:'user',content:text},{role:'assistant',content:s.reply.text}].slice(-6);
@@ -141,7 +152,7 @@ function advance(s,key){
 }
 
 const isKorean=t=>/[가-힣]/.test(t)&&!/[ぁ-ヿ一-龥]|[a-z]{3}/i.test(t);
-const languageOk=(t,l)=>[
+const languageOk=(t,l)=>!foreignScript(t)&&[
  isKorean(t), /[a-z]/i.test(t)&&!/[가-힣ぁ-ヿ一-龥]/.test(t),
  /[ぁ-ヿ]/.test(t)&&!/[가-힣]/.test(t), /[一-龥]/.test(t)&&!/[가-힣ぁ-ヿ]/.test(t)
 ][l];
@@ -163,28 +174,65 @@ async function translateTurn(s,prev,generate){
    s.reply=null;s.step=3;s.last=null;
  }
 }
+// Check high-confusion concrete nouns before showing an optional Korean gloss.
+// A child who just said “teddy” should never see it glossed as “rabbit”.
+const pairs=[
+ [/\b(?:tedd(?:y|ies)|bears?)\b/i,/곰|테디/],
+ [/\b(?:rabbits?|bunny|bunnies)\b/i,/토끼/],
+ [/\b(?:dogs?|puppy|puppies)\b/i,/강아지|멍멍|개(?:가|는|를|도|의|\s|$)/],
+ [/\b(?:cats?|kittens?)\b/i,/고양이|야옹/],
+ [/\bdoctors?\b/i,/의사/],
+ [/\bhospitals?\b/i,/병원/],
+ [/\bapples?\b/i,/사과/],
+ [/\bbananas?\b/i,/바나나/]
+];
+function mismatchedGloss(text,ko){
+ return pairs.some(([en,kr])=>en.test(text)&&!kr.test(ko)&&pairs.some(([other,label])=>
+  label.test(ko)&&!other.test(text)));
+}
+function lastQuestion(line){
+ return line.toLowerCase().replace(/colour/g,'color').split(/[.!]/).at(-1).replace(/\s+/g,' ').trim();
+}
 async function converse(s,text,generate){
  const fields=s.lang?['text','한국어뜻','example']:['text','example'];
  const schema=schemaFor(fields);
  const before=view(s);
  const history=s.history.slice(-6);
  if(!before.math&&history.at(-1)?.content!==before.text)history.push({role:'assistant',content:before.text});
- const messages=[{role:'system',content:prompt(s)},...history,{role:'user',content:text}];
+ const directive=s.lang===1?' The text MUST end in a single question mark. Ask about the last thing the learner mentioned. Example: child "I like cats." text "Cats! What do cats eat?" Use their newest idea, never an unrelated colour question. Do not add facts.':'';
+ const messages=[{role:'system',content:prompt(s)+' '+teacherPlan(s)+directive},...history,{role:'user',content:text}];
  try{
    const response=await generate(messages,schema);
    if(!fields.every(k=>typeof response[k]==='string'&&response[k].trim()&&response[k].length<=155&&!banned.test(response[k])&&!safetyRisk(response[k])))throw Error('invalid');
    let line=response.text.trim();
    if(!languageOk(line,s.lang))throw Error('language');
-   const follow=['너는 어때?', 'How about you?', 'きみはどう？', '你呢？'];
+   if(s.lang===1&&mismatchedGloss(line,response.한국어뜻))throw Error('gloss');
+   if(s.lang===1&&(line.split(/\s+/).length>14||line===before.text||
+      (line.match(/\?/g)||[]).length>1||/\b(?:idiot|stupid|dumb|wrong answer|shut up|password|your full name)\b/i.test(line)))throw Error('teaching');
+   if(s.lang===1&&(/\b(?:what|which) colou?r\b/i.test(line)&&
+      !/\b(?:colour|color|paint|wear|choose|pick)\b|색깔|무슨 색/i.test(text)&&followIdea(text,before,history)||
+      !line.endsWith('?')||/\b(?:how|what) about you\?$/i.test(line)||
+    history.some(m=>m.role==='assistant'&&lastQuestion(m.content)===lastQuestion(line))))throw Error('follow-up');
+   const follow=['너는 어때?', '', 'きみはどう？', '你呢？'];
    const needsQuestion=!/[?？]/.test(line);
    if(needsQuestion)line+=' '+follow[s.lang];
    const ko=s.lang===0?line:isKorean(response.한국어뜻)?response.한국어뜻.trim()+(needsQuestion?' '+follow[0]:''):'';
    const sample=response.example.trim();
-   s.reply={text:line,ko,examples:languageOk(sample,s.lang)?[{answer:sample,ko:''}]:[]};
+   s.reply={text:line,ko,study:!!before.study,examples:languageOk(sample,s.lang)?[{answer:sample,ko:''}]:[]};
    s.history=[...messages.slice(1),{role:'assistant',content:line}].slice(-6);
    s.last=null;s.step=3;
    return true;
  }catch{
+   if(s.lang===1){
+    const chosen=followIdea(text,before,history);
+    if(chosen){
+     s.reply={...chosen,curated:true};s.last=null;s.step=3;
+     s.history=[...messages.slice(1),{role:'assistant',content:chosen.text}].slice(-6);
+     return true;
+    }
+    s.reply={...recover(before),study:!!before.study};s.last=null;s.step=3;
+    return false;
+   }
    s.step=s.step<3?3:3+(s.step-2)%3;
    s.reply=null;s.last=null;
    return false;

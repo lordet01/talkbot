@@ -40,6 +40,7 @@ test('arbitrary free-form replies use context and reject unsafe responses',async
  const s=begin();let previous;
  const fake=async messages=>{
    previous=messages;
+   if(messages.at(-1)?.content==='I am flying.')return {text:'What is flying?',한국어뜻:'뭐가 날고 있니?',example:'A kite!'};
    return {text:'What can you see?',한국어뜻:'뭐가 보여?',example:'A kite!',예문뜻:'연이 보여!'};
  };
  await turn(s,'I am flying.',fake);

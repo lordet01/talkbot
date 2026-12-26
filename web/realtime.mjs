@@ -2,6 +2,7 @@ import {friends,TALKY} from './public/friends.js';
 import {randomUUID} from 'node:crypto';
 import {digest} from './auth.mjs';
 import {view} from './lesson.mjs';
+import {teacherPlan} from './tutor.mjs';
 
 const endpoint='https://api.openai.com/v1/realtime/calls';
 const langs=['Korean','English','Japanese','Mandarin Chinese'];
@@ -13,6 +14,7 @@ export function sessionFor(state){
   include:['item.input_audio_transcription.logprobs'],
   reasoning:{effort:'minimal'},max_output_tokens:256,
   instructions:[
+   teacherPlan(state),
    'You are '+name+', '+role+', a playful AI language worksheet teacher for young children. Teach listening and speaking through everyday conversation in character. Speak naturally and clearly in '+langs[state.lang]+'.',
    state.buddy===TALKY?'When speaking English, use clear, gentle Australian English with a natural Sydney accent. Keep vowels clear, never caricature the accent. Reuse one familiar word in a fresh situation when it fits. Let the child do the talking. Your English name is Talky.':'',
    'Only address the nearby learner. Ignore other speakers, TV, music, room noise and echoes of yourself. If no clear speech is directed at you, stay silent. Never complete a background conversation. Never invent a learner answer or an unrelated word.',

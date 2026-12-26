@@ -2,11 +2,12 @@ import {TALKY,picnicVoice,friends as roster} from './friends.js';
 import {makeHistory} from './history.js';
 import {Mic} from './mic.js';
 import { Workbook } from './worksheet.js';
-import { safetyRisk } from './safety.js';
+import { safetyRisk,supportive } from './safety.js';
 import { arithmetic, mathLine } from './arithmetic.js';
 import { makeFace } from './face.js';
 import { cueFor } from './reactions.js';
 import { homeInstall,installContent } from './install.js';
+import {studyScreen,studyCommand,bookIcon} from './study.js';
 let book=new Workbook();
 (() => {
 const byId = id => document.getElementById(id);
@@ -49,6 +50,8 @@ function speakingState(){
  stage.classList.toggle('speaking-now',active);
 }
 function updatePlayer(){
+ const loop=talk.querySelector('[data-do="study:continuous"]');
+ if(loop)loop.textContent=playing==='study'&&reading?.continuous?'멈추기':'쭉 읽기';
  document.querySelectorAll('[data-play]').forEach(el=>{
   const active=el.dataset.play===playing;
   el.innerHTML=active?icon('stop')+'멈추기':icon(el.dataset.play==='slow'?'turtle':'volume')+el.dataset.label;
@@ -66,7 +69,7 @@ function accent(text,key){
 }
 function drawHeader(){
  byId('app').classList.toggle('welcome',s.home);
- byId('tools').innerHTML=(s.home?'':btn('history',icon('bubble')+'<span>대화 기록</span>','log-toggle','aria-label="대화 기록" aria-controls="history" aria-expanded="'+journal.open+'"'))+
+ byId('tools').innerHTML=(s.home?'':btn('learn',bookIcon+'<span>오늘의 영어</span>','learn-open',captionLabel('오늘의 영어'))+btn('history',icon('bubble')+'<span>대화 기록</span>','log-toggle','aria-label="대화 기록" aria-controls="history" aria-expanded="'+journal.open+'"'))+
     btn('settings',icon('settings'),'round settings-button',captionLabel('설정'))+
     (s.home?'':btn('home',icon('stop')+'그만','finish'));
 }
@@ -124,6 +127,7 @@ function settings(){
  const wide=document.fullscreenEnabled?btn('fullscreen',icon('expand')+(document.fullscreenElement?'전체 화면 종료':'전체 화면'),'tertiary'):'';
  return `<div class="settings-view">
   ${accountBlock()}
+  ${btn('learn',bookIcon+'오늘의 영어 · 레벨 진단과 책장','pill log-settings')}
   ${install.mobile&&!install.standalone()?btn('install','<img width="32" height="32" src="/icon-180.png" alt="">홈 화면에 추가','pill install-entry'):''}
   ${profile?.loggedIn||!s.home?btn('archive',icon('bubble')+'대화 기록'+(profile?.loggedIn?' · '+(profile.historyEnabled?'계정 저장 중':'저장 꺼짐'):''),'pill log-settings'):''}
   <div><h3>이야기 친구</h3>${friends()}</div>
@@ -159,6 +163,7 @@ function editLook(key,value){
 }
 document.addEventListener('fullscreenchange',()=>{if(panel==='settings')renderPanel()});
 
+let study=null,unit=null,rev=null,guide='';
 let profile=null,line=null,heard='',problem='',busy=false,lock=false,sending=0,ready=null;
 const journal=makeHistory({api,profile:()=>profile,state:s,names:buddies,langs:languages,esc:t=>esc(t),btn,icon,toast,
  login:()=>openPanel('account'),expired:refreshAccount});
@@ -259,7 +264,7 @@ async function loginError(){
 }
 function help(){
  return `<div class="information"><p>마이크를 켜고 친구에게 말을 걸어 봐. 글로 답해도 돼.</p>
- <ul><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
+ <ul><li>“레벨 테스트”, “영어책 읽어 줘”, “파닉스 하자”, “단어 복습”, “역할놀이”</li><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
  <p>보호자가 Google로 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
 }
 function voiceInfo(){
@@ -270,7 +275,7 @@ function voiceInfo(){
 }
 const sheets={settings:['설정',settings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
- voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>토키데이에 저장한 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
+ voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['학습 기록을 지울까요?',()=>'<div class="information"><p>토키데이에 저장한 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','기록 지우기','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
  const [title,body]=sheets[panel];
  const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
@@ -299,6 +304,7 @@ function shut(){
 
 const artKeys={berries:0,apple:1,tree:3,flowers:4,yes:'yes',no:'no'};
 function playingControls(){
+ if(line.study||line.care)return '<div class="line-buttons">'+playButton('study','다시 듣기','pill')+'</div>';
  if(line.math)return '<div class="line-buttons">'+playButton('math','다시 듣기','pill')+'</div>';
  if(Mic.active)return "";
  return line.clip===null?'':`<div class="line-buttons">${playButton('line','다시 듣기','pill')}${playButton('slow','천천히','slow')}</div>`;
@@ -368,7 +374,9 @@ function practice(value,cmd){
 function conversation(){
  if(book.round)return worksheet();
  const repeat=line.phase==='repeat';
- const top=`<span class="place">${icon('bubble')}${current()[1]} · ${line.math?'같이 계산해요':repeat?'이렇게 말해 봐':languages[s.lang][2]}</span>`;
+ const top=s.lang===1&&line.clip===0&&!Mic.active&&study?
+  btn('learn',bookIcon+(study.active?'레벨 찾기 계속':study.result?'오늘의 영어':'영어 레벨 찾기'),'place find-level'):
+  `<span class="place">${icon('bubble')}${current()[1]} · ${line.math?'같이 계산해요':repeat?'이렇게 말해 봐':languages[s.lang][2]}</span>`;
  const controls=Mic.active?'<span class="rt-status">AI 음성 대화</span>':btn('captions',icon('bubble')+(['전체 자막','뜻 숨김','소리만'][s.caption])+icon('chev','chev'),'captions');
  const translated=!!line.ko&&s.lang!==0&&(s.caption===0||s.hint||repeat);
  const masked=!Mic.active&&s.caption===2&&line.clip!==null&&!s.hint&&!repeat;
@@ -402,16 +410,18 @@ function conversation(){
 function draw(){
  drawHeader();drawBuddy();
  const oldWords=byId('words')?.value;
- talk.innerHTML=s.home?home():conversation();
+ stage.classList.toggle('studying',!!unit);
+ talk.innerHTML=s.home?home():unit?studyScreen({unit,study,btn,esc,icon,playButton,voiceButton,answerForm,loggedIn:profile.loggedIn,active:Mic.active}):conversation();
  if(!window.ResizeObserver)frameFace();
- if(!s.home&&oldWords)byId('words').value=oldWords;
- byId('announcement').textContent=s.home?current()[3]:book.round?book.prompt(s.lang):line.text;
+ if(!s.home&&oldWords&&byId('words'))byId('words').value=oldWords;
+ byId('announcement').textContent=s.home?current()[3]:unit?unit.en||'오늘의 영어':book.round?book.prompt(s.lang):line.text;
  updatePlayer();paint();
 }
 function paint(){
  speakingState();
+ talk.querySelectorAll('.studio button:not(.voice-button)').forEach(el=>el.disabled=busy);
  const button=talk.querySelector('.voice-button');
- if(!button)return;
+ if(!button){stage.classList.remove('listening-now');return}
  const on=Mic.active;
  stage.classList.toggle('listening-now',Mic.listening&&(!s.manual||Mic.held)&&!Mic.speaking&&!playing&&!thinking);
  const manual=on&&s.manual;
@@ -432,7 +442,7 @@ function stopVoice(){
  face.disconnect();
  if(was&&line&&!s.home){
    draw();
-   if(typing&&!document.hidden)byId('words').focus({preventScroll:true});
+   if(typing&&!document.hidden)byId('words')?.focus({preventScroll:true});
  }
  paint();
 }
@@ -446,19 +456,25 @@ function stopReading(){
  playing='';updatePlayer();paint();
 }
 function readMath(){
- if(!line?.math||document.hidden||panel||Mic.held)return;
+ if(line?.math)speakLocally(line.speech,'math',['ko-KR','en-US','ja-JP','zh-CN'][s.lang]);
+}
+function speakLocally(text,mode='study',lang='en-AU',continuous=false,slow=false){
+ if(!text||document.hidden||panel||Mic.held)return;
  stopAudio();
  const synth=window.speechSynthesis;
  if(!synth||!window.SpeechSynthesisUtterance){toast('이 기기에서는 화면으로 같이 보자.');return}
- const utterance=new SpeechSynthesisUtterance(line.speech);
- utterance.lang=['ko-KR','en-US','ja-JP','zh-CN'][s.lang];
- const voice=synth.getVoices().find(v=>v.localService&&v.lang.replace('_','-')===utterance.lang);
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang=lang;
+ const voices=synth.getVoices().filter(v=>v.localService);
+ const voice=voices.find(v=>v.lang.replace('_','-')===lang)||voices.find(v=>v.lang.slice(0,2)===lang.slice(0,2));
  if(voice)utterance.voice=voice;
- utterance.rate=.93;
+ utterance.rate=slow?.68:mode==='study'?.85:.93;
+ const source=unit;
  const finish=failed=>{
   if(reading?.utterance!==utterance)return;
   stopReading();
-  if(failed)toast('목소리를 들으려면 다시 듣기를 눌러 줘.');
+  if(failed)toast('다시 듣기를 눌러 봐. 안 들리면 글로 보거나 건너뛰어도 돼.');
+  else if(continuous&&source===unit&&source?.kind==='read'&&!panel&&!document.hidden)studyAction('forward',{},true);
  };
  utterance.onend=()=>finish(false);
  utterance.onerror=()=>finish(true);
@@ -467,9 +483,9 @@ function readMath(){
  };
  utterance.onstart=utterance.onresume=utterance.onboundary=follow;
  utterance.onpause=()=>{if(reading?.utterance===utterance)face.stopDevice()};
- reading={utterance,timer:setTimeout(()=>finish(true),16000)};
+ reading={utterance,continuous,timer:setTimeout(()=>finish(true),Math.max(16000,text.length*170))};
  Mic.muteForReading(true);
- playing='math';updatePlayer();paint();
+ playing=mode;updatePlayer();paint();
  try{synth.speak(utterance)}catch{finish(true)}
 }
 function stopAudio(){stopReading();playSeq++;audio.pause();face.clip(null);playing='';updatePlayer();paint()}
@@ -484,7 +500,7 @@ async function progress(completed=false,math=null){
  }catch(e){if(Mic.id===id&&e.message==='SESSION'){stopVoice();toast('다시 로그인해 주세요.')}}
 }
 async function voiceEvent(e){
- if(e.type.startsWith('response.')&&(book.round||e.worksheet))return;
+ if(e.type.startsWith('response.')&&(unit||book.round||e.worksheet))return;
  switch(e.type){
   case 'attention':
    if(e.active)voiceCue=null;
@@ -517,8 +533,22 @@ async function voiceEvent(e){
     problem='';
     const cmd=DoraniVoice.command(word);
     if(cmd?.action==='stop'){await action('home');return}
-    journal.add('user',word,'voice');
     if(cmd?.action==='quiet'){stopVoice();return}
+    if(safetyRisk(word)||(!unit&&s.lang===1&&supportive(word))){
+      Mic.localAnswer(e.itemIds,false);stopVoice();await send(word);return;
+    }
+    const request=studyCommand(word,unit);
+    if(request&&(request.action==='hub'||cmd?.action!=='switch'&&cmd?.action!=='friend')){
+      if(request.action!=='discuss'||busy)Mic.localAnswer(e.itemIds,false);
+      await routeStudy(request,word,e);return;
+    }
+    if(unit){
+      Mic.localAnswer(e.itemIds,false);
+      if(cmd?.action==='switch'||cmd?.action==='friend'){stopVoice();await send(word)}
+      else toast('오늘의 영어에서 활동을 골라 줘.');
+      return;
+    }
+    journal.add('user',word,'voice');
     stopReading();
     let solved=arithmetic(word,s.lang,line?.math);
     if(solved&&e.uncertainNumber)solved=mathLine({kind:'unclear'},s.lang);
@@ -543,6 +573,7 @@ async function voiceEvent(e){
       else if(!cmd||cmd.action==='greet')book.notice(word,'');
     }
     if(cmd?.action==='switch'||cmd?.action==='friend'){
+     guide='';
      const old=s.buddy;
      if(cmd.lang!==undefined)s.lang=profile.lang=cmd.lang;
      if(cmd.buddy!==undefined||cmd.action==='friend')s.buddy=profile.buddy=cmd.buddy??(s.buddy+1)%buddies.length;
@@ -561,7 +592,7 @@ async function voiceEvent(e){
     if(!book.round){
      voiceCue=cueFor(word);
      if(voiceCue)face.react(voiceCue);
-     thinking=true;Mic.reply(null,s.lang);
+     thinking=true;Mic.reply(null,s.lang,guide);guide=guide?'Keep practising everyday English. Follow the latest idea.':'';
     }
     draw();break;
   }
@@ -610,6 +641,11 @@ async function startVoice(){
  const promise=Mic.start(api,voiceEvent,s.manual);paint();await promise;
 }
 function play(mode='line'){
+ if(mode==='study'){
+  if(playing==='study')stopReading();
+  else if(!busy)speakLocally(unit?speakCard():line?.text);
+  return;
+ }
  if(mode==='math'){if(playing==='math')stopReading();else if(!busy&&!thinking&&!Mic.speaking)readMath();return}
  if(!line||line.clip===null)return;
  if(playing===mode){stopAudio();return}
@@ -624,6 +660,7 @@ function play(mode='line'){
 audio.addEventListener('ended',()=>{stopAudio();});
 
 function resetView(){
+ unit=null;study=null;rev=null;guide='';
  journal.reset();
  book=new Workbook();
  voiceAllowed=false;
@@ -650,22 +687,95 @@ async function start(){
    if(panel)return;
    if(data.historyTag!==profile.historyTag){refreshAccount();return}
    profile.historyEnabled=data.historyEnabled;
+   study=data.study;rev=data.rev;
    setLine(data.line);s.home=false;s.hint=0;journal.begin(data);draw();
    face.react('joy');
    if(s.auto&&line.clip!==null)play();
  }catch{toast('친구에게 연결하지 못했어. 잠시 뒤 다시 눌러 줘.')}
  finally{lock=false}
 }
+function speakCard(){
+ return unit?.followUp?unit.say+'. '+unit.followUp:unit?.say;
+}
+async function routeStudy({action,id},input,e){
+ if(action==='discuss'){
+   if(busy)return;
+   const call=Mic.id;
+   const transferred=await studyAction('talk',{},false,true);
+   if(!transferred||unit||panel||s.home){
+     if(e&&call===Mic.id)Mic.localAnswer(e.itemIds,false);
+     return;
+   }
+   if(!e)return send(input);
+   if(!Mic.active||Mic.id!==call)return;
+   journal.add('user',input,'voice');heard=input;
+   thinking=true;Mic.reply(null,1,guide);guide='Keep practising everyday English. Follow the latest idea.';draw();return;
+ }
+ if(['replay','slow'].includes(action))return speakLocally(speakCard(),'study','en-AU',false,action==='slow');
+ if(action!=='answer')return studyAction(action,{id});
+ return studyAction(action,{input,mode:e?'voice':'text',call:e?Mic.id:undefined,uncertain:e?.uncertainNumber});
+}
+async function studyAction(action,params={},continuous=false,silent=false){
+ if(busy||lock||panel)return;
+ if(s.home)await start();
+ if(s.home||busy||panel)return;
+ if(action==='continuous'){
+   if(playing==='study'&&reading?.continuous){stopReading();return}
+   return speakLocally(unit?.say,'study','en-AU',true);
+ }
+ const ticket=++sending;
+ if(Mic.active)Mic.localAnswer([],false);
+ busy=true;thinking=false;spokenLine='';problem='';beforeSpeech=null;
+ stopAudio();
+ const prior=unit;
+ try{
+  const data=await api('english',{rev,tag:profile.historyTag,action,...params});
+  if(ticket!==sending)return;
+  study=data.study;rev=data.rev;unit=data.unit;
+  if(data.stale)toast('다른 화면에서 공부한 내용을 불러왔어.');
+  if(unit?.kind==='care')stopVoice();
+  book=new Workbook();
+  heard='';s.hint=0;
+  if(byId('words'))byId('words').value='';
+  if(data.line){
+   setLine(data.line);
+   guide='You just asked: '+line.text+' Respond ONLY with a simple English question about the answer. Maximum '+[5,6,8,10,12][data.guidance.level]+' words. No preamble.';
+   journal.add('assistant',line.text,'quiz',line.ko);
+  }
+  draw();
+  if(unit?.kind==='feedback'||unit?.kind==='report')face.react(unit.won===false?'gentle':'joy');
+  const say=silent?'':data.line?.text||speakCard();
+  if(say&&(s.auto||continuous)&&!panel&&!document.hidden&&(!unit?.notice||unit?.kind==='test'&&prior?.id!==unit?.id)&&action!=='hint'){
+    speakLocally(say,'study','en-AU',continuous&&unit?.kind==='read');
+  }
+  return !data.stale;
+ }catch(e){
+  if(ticket!==sending)return;
+  if(['SESSION','RESTART'].includes(e.message)){
+   resetView();ready=connect().catch(()=>{profile=null});toast('다시 시작해서 공부한 곳부터 이어가자.');return;
+  }
+  toast('잘 연결되지 않았어. 다시 한 번 눌러 줘.');
+ }finally{if(ticket===sending){busy=false;paint()}}
+}
 async function send(value,setting=false){
  if(busy||s.home||(!setting&&panel))return;
 
  const words=byId('words');
  if(!value.trim())return;
- const fromForm=words.value.trim()===value;
+ const fromForm=words?.value.trim()===value;
+ const cmd=DoraniVoice.command(value);
+ const request=studyCommand(value,unit);
+ if(!setting&&!safetyRisk(value)&&(request?.action==='hub'||!['switch','friend','stop','restart'].includes(cmd?.action))){
+  if(request){
+   if(fromForm){words.value='';words.blur()}
+   return routeStudy(request,value);
+  }
+ }
+ unit=null;guide='';
  const ticket=++sending;
  if(fromForm){words.value='';words.blur()}
  stopVoice();stopAudio();
- if(!setting&&!arithmetic(value,s.lang,line?.math)&&practice(value,DoraniVoice.command(value)))return;
+ if(!setting&&!safetyRisk(value)&&!supportive(value)&&!arithmetic(value,s.lang,line?.math)&&practice(value,DoraniVoice.command(value)))return;
  busy=true;problem='';paint();
  let replay=false;
  try{
@@ -673,7 +783,7 @@ async function send(value,setting=false){
   if(ticket!==sending)return;
 
   if(data.action==='stop'){resetView();return}
-  if(!setting)journal.add('user',value);
+  if(!setting&&!safetyRisk(value))journal.add('user',value);
   if(data.line.text!==line.text||['answer','fallback','repeat','safety','restart','calculation'].includes(data.action))
    journal.add('assistant',data.line.text,'text',data.line.ko);
   setLine(data.line);
@@ -694,8 +804,8 @@ async function send(value,setting=false){
    case 'switch':replay=s.auto;heard='';if(!setting)toast(current()[1]+' · '+languages[s.lang][2]);break;
    default:
     heard=data.heard;replay=s.auto;
-    if(data.action==='fallback')problem='답이 조금 늦어져서 다른 질문을 가져왔어.';
-    if(data.action==='safety')stopVoice();
+    if(data.action==='fallback')problem='조금 더 쉽게 말해 볼게.';
+    if(data.action==='safety'||data.action==='care')stopVoice();
   }
   draw();
   if(panel==='settings')renderPanel();
@@ -704,6 +814,7 @@ async function send(value,setting=false){
    if(cue)face.react(cue);
   }
   if(replay&&!book.round&&line.math)readMath();
+  if(replay&&!book.round&&(line.study||line.care))speakLocally(line.text);
   if(replay&&!book.round&&line.clip!==null&&!panel&&!document.hidden)play(data.action==='slow'?'slow':'line');
  }catch(e){
   if(ticket!==sending)return;
@@ -721,6 +832,10 @@ async function send(value,setting=false){
 
 async function action(name,value){
  switch(name){
+  case 'learn':if(panel)shut();return studyAction('hub');
+  case 'study':return studyAction(value);
+  case 'reader':return studyAction('read',{id:value});
+  case 'reply':if(unit?.choices?.[+value])return studyAction('answer',{input:unit.choices[+value],mode:'choice'});break;
   case 'history':journal.toggle();break;
   case 'archive':shut();if(!journal.open)journal.toggle();break;
   case 'workbook':if(!busy&&book.offer){journal.add('user',book.kind(book.offer)==='picture'?'그림 찾기':'낱말 맞히기','quiz');book.start();teach('start')}break;

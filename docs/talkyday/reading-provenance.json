@@ -1,0 +1,45 @@
+{
+  "edition": "Standard Ebooks",
+  "editorialDedication": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "passages": [
+    {
+      "id": "alice-size",
+      "author": "Lewis Carroll",
+      "authorDied": 1898,
+      "work": "Alice’s Adventures in Wonderland",
+      "published": 1865,
+      "url": "https://github.com/standardebooks/lewis-carroll_alices-adventures-in-wonderland_john-tenniel/blob/22e95777836f210049106f953983af7fc13cf40a/src/epub/text/chapter-5.xhtml",
+      "chapterBytes": 16740,
+      "chapterSHA256": "d2a6c805bf8cad6f5631f552b7390f4cd3ab5ef6a93551c49b04753231099471",
+      "excerptSHA256": "7036b8402039bc585520b31a937416f2f2ec25b060ebcae7e22cb650e21b8849",
+      "pages": 3,
+      "words": 35
+    },
+    {
+      "id": "alice-riddle",
+      "author": "Lewis Carroll",
+      "authorDied": 1898,
+      "work": "Alice’s Adventures in Wonderland",
+      "published": 1865,
+      "url": "https://github.com/standardebooks/lewis-carroll_alices-adventures-in-wonderland_john-tenniel/blob/22e95777836f210049106f953983af7fc13cf40a/src/epub/text/chapter-7.xhtml",
+      "chapterBytes": 16431,
+      "chapterSHA256": "0c88a01606bb2fa8447e7f01c3f311aea91853339ae14b9c5aa2b8c2b50ce1a7",
+      "excerptSHA256": "00369eb8c3b147acc5d10e069b74bb3b6c7a397a2909ca5cb06ed68e27e6fb6a",
+      "pages": 4,
+      "words": 37
+    },
+    {
+      "id": "black-beauty",
+      "author": "Anna Sewell",
+      "authorDied": 1878,
+      "work": "Black Beauty",
+      "published": 1877,
+      "url": "https://github.com/standardebooks/anna-sewell_black-beauty/blob/4464ece37a31f6a72bab07c2ca55a1bbd38c3ad4/src/epub/text/chapter-1.xhtml",
+      "chapterBytes": 4600,
+      "chapterSHA256": "4734661bdb9cea6db61a4a8fcf99fd627400e85bcef7b64399205d38a6adc429",
+      "excerptSHA256": "c53ac4820d9c26a9bb21bae315ce1e5df1cc9216275b90fd7f95138e4976159f",
+      "pages": 3,
+      "words": 64
+    }
+  ]
+}

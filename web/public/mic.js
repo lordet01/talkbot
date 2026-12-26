@@ -45,7 +45,7 @@ export const Mic=(()=>{
   c.pending=true;
   send(c,c.queue);c.queue=null;
  }
- function request(c,phrase,lang){
+ function request(c,phrase,lang,guide){
   if(c!==current||c.dc?.readyState!=='open')return;
   c.expectNumber=false;
   idle(c);
@@ -54,11 +54,11 @@ export const Mic=(()=>{
   if(phrase)c.queue.response={metadata:{worksheet:'1'},
    instructions:'As the same friendly language teacher, say exactly this line in its original language, with no additions. Then wait for the child. '+JSON.stringify(phrase)};
   else c.queue.response={instructions:[
-   c.instructions||'',
+   c.instructions||'',guide||'',
    'Stay in character as the young learner’s language teacher. Respond ONLY in '+language+'.',
    'Give ONE tiny conversational turn. MAXIMUM 8 WORDS. Focus on the last clear learner idea in context. Ignore background voices. If unclear, ask for a repeat.',
    'Model one everyday phrase or ask one simple related question. No lists, drills, extra tips or second questions. Never ask for private information. For danger, direct them to a trusted adult.',
-   'Stop immediately after that single thought.'
+   guide?'Ask just one easy question. No comments, praise or idioms. Stop and wait.':'Stop immediately after that single thought.'
   ].join(' ')};
   interrupt(c);
   if(!c.pending)speak(c);
@@ -230,5 +230,5 @@ export const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,hold,localAnswer,muteForReading,get held(){return !!current?.held},reply(phrase,lang){if(current)request(current,phrase,lang)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,hold,localAnswer,muteForReading,get held(){return !!current?.held},reply(phrase,lang,guide){if(current)request(current,phrase,lang,guide)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();
