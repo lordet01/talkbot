@@ -470,3 +470,16 @@ test('a repeated teacher name is a greeting and a shy child can greet without st
  assert.notEqual(ask('start','안녕 토키야. 토키야. 기차가 좋아')?.line?.landing.stage,'called');
  assert.equal(ask('watch','안녕')?.line?.landing.stage,'restHello');
 });
+
+test('sharing a favourite after a quiet moment stays in Korean and respects a correction',()=>{
+ const ask=text=>landingTurn({...landingLine('restHello'),lang:1,buddy:5},text);
+ for(const [text,topic] of [['기차 다 좋아','train'],['강아지도 정말 좋아해','dog'],['나는 토끼가 진짜 좋아','bunny']]){
+  const {line,credit}=ask(text);
+  assert.equal(line.landing.stage,'justPlay');
+  assert.equal(line.landing.topic,topic);
+  assert.doesNotMatch(line.text,/[a-z]/i);
+  assert.equal(credit,false);
+ }
+ assert.notEqual(ask('기차는 안 좋아해')?.line?.landing.stage,'justPlay');
+ assert.notEqual(ask('기차보다 강아지가 좋아')?.line?.landing.topic,'train');
+});

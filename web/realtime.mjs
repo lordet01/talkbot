@@ -32,7 +32,7 @@ export function sessionFor(state){
   ].join('\n'),
   audio:{
    input:{...recognitionInput(transcriptionPrompt(state),welcoming(state)),
-    turn_detection:{type:'server_vad',threshold:0.50,prefix_padding_ms:680,silence_duration_ms:550,create_response:false,interrupt_response:false}},
+    turn_detection:{type:'server_vad',threshold:0.50,prefix_padding_ms:1150,silence_duration_ms:550,create_response:false,interrupt_response:false}},
    output:{voice}
   }
  };

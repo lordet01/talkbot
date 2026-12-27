@@ -565,7 +565,7 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(stage==='snackCheck'&&/^(?:빨간|빨강|노란|초록|파란|녹)(?:색|사과)?(?:이야|야|요)?$/.test(idea))return next('snackDetail');
  if(active&&resting(stage)&&!requestsEnglish(text)&&!hearWord.test(t)){
   if(stage==='justPlay'&&(joined||playAlong[topic][2].test(idea)))return next('justSound',topic);
-  if(named&&/^(?:나|나는|난)?(?:강아지|토끼|공룡|고양이|기차|자동차|공|사과|바나나|딸기)(?:이|가|을|를)?좋아(?:해|요|해요)?$/.test(idea))return next('justPlay',named);
+  if(named&&/^(?:나|나는|난)?(?:강아지|토끼|공룡|고양이|기차|자동차|공|사과|바나나|딸기)(?:이|가|을|를|도)?(?:다|너무|진짜|정말)?좋아(?:해|요|해요)?$/.test(idea))return next('justPlay',named);
   return {free:true};
  }
  // We cannot see the child's surroundings. Don't guess a particular colour.

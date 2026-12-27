@@ -423,8 +423,9 @@ test('ASR context follows the current authored subject without assuming an answe
  Mic.subject({landing:{stage:'justSound',topic:'dog'}});
  const question=sent.at(-1).session.audio.input;
  assert.equal(sent.length,2);
- assert.equal(question.transcription.model,'gpt-transcribe');
- assert.equal(question.noise_reduction.type,'near_field');
+ assert.equal(question.transcription.model,'gpt-4o-transcribe');
+ assert.equal(question.noise_reduction.type,'far_field');
+ assert.equal(question.transcription.language,'ko');
  assert.doesNotMatch(question.transcription.prompt,/놀이 소리도 들린/);
  assert.match(question.transcription.prompt,/영어 낱말/);
  assert.doesNotMatch(question.transcription.prompt,/영어로 뭐야|영어로 모야/);
@@ -433,6 +434,7 @@ test('ASR context follows the current authored subject without assuming an answe
  assert.equal(sent.length,3);
  assert.equal(term.transcription.model,'gpt-transcribe');
  assert.equal(term.noise_reduction.type,'near_field');
+ assert.equal(term.transcription.language,undefined);
  assert.match(term.transcription.prompt,/현재 화제는 강아지/);
  assert.match(term.transcription.prompt,/short learner/);
  Mic.subject({landing:{stage:'phrase',topic:'dog'}});
@@ -512,7 +514,7 @@ test('first hello, open play, translation and recall update the existing receive
  assert.equal(stage('start').model,'gpt-4o-transcribe');
  assert.equal(stage('called').model,'gpt-transcribe');
  assert.equal(stage('notice','cat').model,'gpt-4o-transcribe');
- assert.equal(stage('invite','cat').model,'gpt-transcribe');
+ assert.equal(stage('invite','cat').model,'gpt-4o-transcribe');
  const n=sent.length;
  stage('invite','cat');assert.equal(sent.length,n);
  assert.equal(stage('word','cat').language,undefined);
@@ -526,7 +528,7 @@ test('first hello, open play, translation and recall update the existing receive
  stage('chat');Mic.remember('우리 강아지 이름은 해님이야','해님이구나!');
  assert.equal(stage('bookAnimal','해님이').prompt,prompt);
  assert.equal(stage('word','cat').language,undefined);
- assert.equal(stage('phrase','cat').model,'gpt-transcribe');
+ assert.equal(stage('phrase','cat').model,'gpt-4o-transcribe');
  assert.ok(sent.every(e=>e.type==='session.update'));
 });
 
@@ -547,4 +549,22 @@ test('a weak fragment starting before the first guided audio cannot take over th
  assert.equal(await task,true);
  tick(600);hear('child','안녕!');
  assert.deepEqual(events.filter(e=>e.type===type).map(e=>e.transcript),['안녕!']);
+});
+
+test('a new interest after a phrase has no noun list, previous lesson answer or language lock',async t=>{
+ const {sent}=await fixture(t);
+ const hear=(stage,topic)=>{
+  Mic.subject({landing:{stage,topic}});
+  return sent.at(-1).session.audio.input;
+ };
+ for(const stage of ['restHello','phrase']){
+  const asked=hear('justSound','cat');
+  assert.equal(asked.transcription.language,'ko');
+  const next=hear(stage,'cat');
+  assert.equal(next.transcription.language,undefined);
+  assert.equal(next.noise_reduction.type,'far_field');
+  assert.doesNotMatch(next.transcription.prompt,/고양이|기차|강아지|토끼|cat|dog|train/);
+  assert.match(next.transcription.prompt,/영어/);
+  assert.equal(hear('word','cat').noise_reduction.type,'near_field');
+ }
 });
