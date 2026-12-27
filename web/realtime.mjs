@@ -31,7 +31,7 @@ export function sessionFor(state){
    welcoming(state)?tutorDirection:'Default to '+langs[state.lang]+'.'
   ].join('\n'),
   audio:{
-   input:{...recognitionInput(transcriptionPrompt(state)),
+   input:{...recognitionInput(transcriptionPrompt(state),welcoming(state)),
     turn_detection:{type:'server_vad',threshold:0.50,prefix_padding_ms:680,silence_duration_ms:550,create_response:false,interrupt_response:false}},
    output:{voice}
   }

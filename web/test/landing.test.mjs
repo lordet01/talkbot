@@ -441,3 +441,28 @@ test('a language change, a snack or an off-topic generation cannot start a picni
   assert.match(view(s).text,/What would you like/);
  }
 });
+
+test('a child can ask about the teacher, check the microphone and change topics',()=>{
+ const line={...landingLine('phrase','dog'),lang:1,buddy:5};
+ for(const text of ['혹시 뭐 좋아해?', '혹시는 뭘 좋아해?', '뭐 좋아해?'])
+  assert.equal(landingTurn(line,text)?.line?.landing.stage,'favourite',text);
+ assert.equal(landingTurn(line,'목소리 잘 들려?')?.line?.landing.stage,'near');
+ assert.notEqual(landingTurn(line,'혹시 강아지도 좋아해?')?.line?.landing.stage,'favourite');
+});
+test('Korean landing uses the short greeting input mode without altering immersion',()=>{
+ const s=begin({welcome:true});
+ for(const lang of [0,1,2,3]){
+  const input=sessionFor({...s,lang,immersion:false}).audio.input;
+  assert.equal(input.transcription.model,lang<2?'gpt-4o-transcribe':'gpt-transcribe');
+  assert.equal(input.transcription.language,undefined);
+  assert.equal(input.turn_detection.create_response,false);
+ }
+ assert.equal(sessionFor({...s,lang:1,immersion:true}).audio.input.transcription.model,'gpt-transcribe');
+});
+
+test('a repeated teacher name is a greeting and a shy child can greet without starting a lesson',()=>{
+ const ask=(stage,text)=>landingTurn({...landingLine(stage),lang:1,buddy:5},text);
+ assert.equal(ask('start','안녕 토키야. 토키야.')?.line?.landing.stage,'called');
+ assert.notEqual(ask('start','안녕 토키야. 토키야. 기차가 좋아')?.line?.landing.stage,'called');
+ assert.equal(ask('watch','안녕')?.line?.landing.stage,'restHello');
+});

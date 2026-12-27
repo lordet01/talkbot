@@ -1,3 +1,4 @@
+import {vocabulary} from './landing.js';
 import {safetyRisk,supportive} from './safety.js';
 
 // Keep at most one short utterance's frame energies. Do not classify
@@ -41,6 +42,9 @@ export function shortSpeech(onWord){
  return {frame,close,reset,get waiting(){return inFlight||active>=6&&!overflow}};
 }
 
+const playSounds={'강아지':'멍멍','고양이':'야옹','공룡':'크아앙','기차':'칙칙폭폭','자동차':'부릉부릉','토끼':'깡충깡충'};
+const matchesTopic=(sound,topic)=>playSounds[topic]===sound||topic==='기차'&&sound==='뿌뿌';
+
 // Closed-set evidence is a second opinion, never a command or a graded
 // answer. Prefer explicit corrections, refusals and any sensitive speech.
 export function recoverWord(hit,raw,stage,topic){
@@ -57,6 +61,11 @@ export function recoverWord(hit,raw,stage,topic){
  const preference=/가 좋아(?:해)?$|이 좋아(?:해)?$/.test(text);
  const request=/ 영어로 (?:뭐야|뭐지|알려줘)$/.test(text);
  const sound=/^(멍멍|야옹|칙칙폭폭|부릉부릉|깡충깡충|크아앙|뿌뿌)$/.test(text);
+ // With no transcript there is no way to veto a different intent later.
+ // Reject ambiguous acoustic matches to greetings or animal sounds.
+ if(!compact&&(opening&&margin<.012||sound&&cost>.11&&margin<.05))return null;
+ if(sound&&/뭐|누구|언제|어디|해줘|오늘|할까|친구|안녕|왜|같이|싫|아파/.test(compact))return null;
+ if(opening&&/나비|친구|누구|뭐|어디|왜|오늘/.test(compact))return null;
  if(preference&&/얼마|요즘|음료|계산|사탕|나비야|커피|장난감|가격|주세요/.test(compact))return null;
  // A recognisable alternate, language request or correction always wins.
  if(/(?:먹고|자고|보고|읽고|가고)싶|싫어|무서워|하지마|잠깐|다른거|기다려|대신|nope|dont|거절/.test(compact))return null;
@@ -72,15 +81,51 @@ export function recoverWord(hit,raw,stage,topic){
  if(sound&&!['notice','justPlay','justSound','invite','role','babyRole'].includes(stage))return null;
  if(preference&&(cost>.18&&margin<.033||cost>.14&&margin<.006||cost>.125&&margin<.004&&!topic&&!!compact))return null;
  if(request&&(ratio>1.04||margin<.009)&&(!topic||!text.startsWith(topic)))return null;
- if(sound&&topic){
-  const animal={'강아지':'멍멍','고양이':'야옹','공룡':'크아앙','기차':'칙칙폭폭','자동차':'부릉부릉','토끼':'깡충깡충'};
-  if(animal[topic]!==text&&!(topic==='기차'&&text==='뿌뿌'))return null;
- }
+ if(sound&&topic&&!matchesTopic(text,topic))return null;
  if(!sound&&/^(?:멍멍|야옹|칙칙폭폭|부릉부릉|깡충깡충)$/.test(compact))return null;
  if(listen&&!['watch','easy','quiet','rest','start','returning','gesture','called','meet','chat'].includes(stage))return null;
  if(preference&&/싫|말고|못|안좋|좋지|아니|어디|왜|뭐|얼마|자막/.test(compact))return null;
+ if(request&&/일본어|중국어|우리말|한국말|한국어|불어|스페인어|독일어/.test(compact))return null;
  if(!request&&/영어|우리말|한국어|그림책|뭐야|뭘|어디|할래|말해|아파/.test(compact))return null;
  if(!/^[가-힣 ]+$/.test(text)||compact.length>text.length+5)return null;
  if(/^(dog|cat|car|train|apple|banana|bunny|rabbit|yes|hi|hello|응|네)$/.test(compact))return null;
  return text;
+}
+
+// When the recognizer returns just an animal sound for a long utterance,
+// require separate high-confidence acoustic evidence for the whole question.
+export function soundFragment(hit,raw,stage,topic){
+ return !!topic&&['invite','justSound'].includes(stage)&&
+  hit.cost<.135&&hit.margin>.008&&hit.end-hit.start>=1450&&
+  hit.text.startsWith(topic)&&hit.text.includes(' 영어로 ')&&
+  matchesTopic(raw.replace(/[ ?!.,~]/g,''),topic);
+}
+
+// Only an unrecognised noun inside a translation question may borrow the
+// current play subject. Do not apply to names, quiz answers or a new topic.
+export function contextQuestion(raw,stage,topic,uncertain=false){
+ if(!['justSound','invite','justPlay','notice'].includes(stage)||!topic||
+    /싫|그만|아니|이름|엄마|아빠|불러|도와|다른|말고|멈춰|대신/.test(raw)||safetyRisk(raw)||supportive(raw))return null;
+ const q=raw.replace(/[ ?.!]/g,'').match(/^([가-힣]+?)(?:는|은|이|가)?영어로(?:뭐야|뭐지|모야|알려줘)$/);
+ if(!q||(!uncertain&&q[1]===topic))return null;
+ if(q[1]!==topic&&(vocabulary(raw)||topic.length<3||q[1].length!==topic.length||q[1].slice(2)!==topic.slice(2)))return null;
+ // Only allow a nasal onset in place of an elided nasal final.
+ const initial=s=>Math.floor((s.charCodeAt(1)-44032)/588);
+ if(q[1][1]!==topic[1]&&((topic.charCodeAt(0)-44032)%28!==21||initial(topic)!==11||initial(q[1])!==2))return null;
+ const vowels=w=>[...w].map(k=>Math.floor((k.charCodeAt(0)-44032)%588/28)).join('/');
+ if(vowels(q[1])!==vowels(topic))return null;
+ return topic+((topic.charCodeAt(topic.length-1)-44032)%28?'은':'는')+' 영어로 뭐야';
+}
+
+// When a low-confidence, isolated syllable was already rejected, allow
+// only a matching play sound. A valid transcript or request takes priority.
+export function playSound(hit,raw,stage,topic){
+ if(!['notice','justPlay'].includes(stage)||!topic||!hit||hit.cost>=.14||hit.margin<=.04||
+    hit.end-hit.start>1450||!/^([가-힣]{1,3}|[a-z]{1,5})[.!,? ]*$/i.test(raw)||
+    /싫|아니|그만|멈|아파|엄마|아빠|도와|안해|잘가|바꿔|하지|지마|거절|안돼|안되|stop|no|help|bye/i.test(raw)||
+    safetyRisk(raw)||supportive(raw))return null;
+ const named=vocabulary(raw);
+ if(named&&named[0]!==topic)return null;
+ if(!matchesTopic(hit.text,topic))return null;
+ return recoverWord(hit,'',stage,topic);
 }

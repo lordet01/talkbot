@@ -87,7 +87,7 @@ export function recognitionInput(prompt,play=false){
 }
 export function transcriptionPrompt(state){
  const shortTurns=[
-  '가까운 한 아이만 받아쓰세요. 주로 한국어로 놀다가 영어 인사나 단어를 따라 말합니다. 발음이 서툴고 받침이 약할 수 있습니다.',
+  '인사를 건네거나 토키 선생님을 부르는 아이의 말을 받아쓰세요. 인사말과 감탄사는 생략하지 마세요. 가까운 한 아이만 받아쓰세요. 주로 한국어로 놀다가 영어 인사나 단어를 따라 말합니다. 발음이 서툴고 받침이 약할 수 있습니다.',
   '한국어와 영어는 각각 들리는 언어로 적으세요. 짧은 대답, 동물 소리, 기차 소리도 말입니다. 주변 대화나 기기 소리뿐이면 적지 마세요.',
   '낯선 선생님에게 인사하거나 부끄러워하면서 잠시 듣기만 할 수도 있습니다. 선생님을 부르는 호칭은 토키야, 토키 선생님입니다.',
   '놀이 제목은 소풍 바구니, 장난감 여행, 동물 소리, 비 오는 날, 색깔 배달, 숨바꼭질, 한 쪽 이야기, 소리 탐험, 토키의 가게, 표정 놀이, 집 안 탐험, 다시 만난 낱말입니다. 요청이 들릴 때만 해당하는 이름을 적으세요.',
@@ -113,6 +113,7 @@ const opening=stage=>['meet','called','wave','namedWave','who'].includes(stage);
 // Match the whole utterance. "Hi, Talky, I saw a dog" has an idea of
 // its own. Nor should "Hi, bunny!" interrupt the current practice phrase.
 function salutation(t){
+ if(/^(?:안녕+|안뇽|안녕하세요)(?:토키야|토끼야){2}$/.test(t))return 'called';
  // Some recognizers split 토키야 into 톡이야 or soften the consonant.
  // Only accept these variants in a complete greeting, never inside a story.
  if(/^(?:안녕+|안뇽|안녕하세요|하이|hello|hi)(?:톡이야|토기야|토퀴야|토키안|토키얌|토키양)$/.test(t))
@@ -193,6 +194,9 @@ function lookupWord(t){
 // Only closed vocabulary may become a narrated story fact. Real names,
 // unrecognised answers and complex situations stay in ordinary conversation.
 const petNames=['콩','콩이','두부','초코','쿠키','뭉치','별이','보리','구름이','바둑이','솜이','나비','호두','초롱이'];
+// Fixed storybook vocabulary is identical for every family. Never derive
+// this list from profiles or from the child's previous utterances.
+export const storyGlossary=petNames.join(', ');
 const petStatement=/^(?:그림책속|우리집|우리)?(강아지|고양이|토끼|공룡)(?:의)?이름(?:은|이)?([가-힣]+?)(?:이야|야|이에요|예요)$/;
 // Keep a pet's species through a short story without sending the child's
 // nickname or any free text back as transcription hints.
@@ -406,7 +410,7 @@ export function landingTurn(line,text,cmd,recent=[]){
  // Resolve a demonstrative only from a currently active word, never from
  // a past topic after a switch. Keep an explicit noun ahead of a pronoun.
  const referent=['justPlay','justSound','bookAnimal','shareTerm','offerTerm','favouriteColour','notice','invite','word','meaning','practised'].includes(stage)&&
-  /^(?:그거|그건|그걸|그색|그색깔|그말)(?:은|는|을)?영어로(?:뭐야|뭐지|뭐라고해|어떻게말해|알려줘)$/.test(t)&&
+  /^(?:그거|그건|그걸|이거|이건|이걸|그색|그색깔|그말)(?:은|는|을)?영어로(?:뭐야|뭐지|뭐라고해|어떻게말해|알려줘)$/.test(t)&&
   everyday.find(([ko,en])=>(active.topic===en||active.topic==='bunny'&&ko==='토끼')&&(!t.includes('색')||ko.endsWith('색')));
  const explicit=lookupWord(t);
  // "그 색" and "회색" can sound alike. Ask instead of silently
@@ -496,7 +500,7 @@ export function landingTurn(line,text,cmd,recent=[]){
   }
  }
  if(hello){
-  if(stage==='gesture'||stage==='watch')return next('offerWord',animal);
+  if(stage==='gesture')return next('offerWord',animal);
   if(resting(stage))return next('restHello','hello');
   if(joining)return next(stage==='again'?'gesture':'again',animal);
   return next(hello,animal);
@@ -504,12 +508,12 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(active&&/^(?:(?:너|네|선생님|토키)(?:의)?)?이름(?:이|은)?뭐(?:야|예요|니)$/.test(idea))return next('who','hello');
  if(active&&/^(?:나|저)?(?:다시|또)?왔어(?:요)?$/.test(idea))return next('back','hello');
  if(active&&/^(?:나랑|우리|같이|우리둘이)?친구(?:하자|할래|해줘|해줄래|해요|가되자)$/.test(idea))return next('friend','hello');
- if(active&&line.buddy===TALKY&&/^(?:너는?|넌|토키는|토끼는|선생님은)?(?:뭐|뭘|무엇을)(?:가|를)?좋아(?:해|하니|해요)$/.test(idea))return next('favourite','hello');
+ if(active&&line.buddy===TALKY&&/^(?:너는?|넌|토키는|토끼는|선생님은|혹시(?:는)?)?(?:뭐|뭘|무엇을)(?:가|를)?좋아(?:해|하니|해요)$/.test(idea))return next('favourite','hello');
  if(stage==='whyPlay'&&agreed)return next('justSound');
  if(stage==='favourite'&&(agreed||/^(?:나도|나도좋아|나도좋아해)$/.test(idea)))return next('storySound','dog');
  if(active&&/^(?:지금|너|너는|선생님|토키는)?(?:지금)?뭐(?:하고있어|해|하니|하세요|해요)$/.test(idea))return next('busy','hello');
  if(active&&/^(?:너|너는|너무|진짜|토끼)?(?:예쁘다|귀엽다|귀여워|귀여워요)$/.test(idea))return next('compliment','hello');
- if(active&&/^(?:내목소리|네목소리|내말|나)?(?:잘)?들려(?:요)?$/.test(idea))return next('near','hello');
+ if(active&&/^(?:내목소리|네목소리|목소리|내말|나)?(?:잘)?들려(?:요)?$/.test(idea))return next('near','hello');
  const joined=agreed||/^(?:했어|다했어|해봤어|나도|같이하자|나도할래|해볼게|따라했어|이렇게|해봐|나도했어)$/.test(idea);
  if(stage==='notice'&&/^(?:왜){1,3}(?:요)?$/.test(idea))return next('whyPlay');
  if(stage==='notice'&&(joined||/^(맞아|맞아요)$/.test(idea)||playAlong[topic][2].test(idea)))return next('invite');

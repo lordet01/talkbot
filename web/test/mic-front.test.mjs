@@ -139,7 +139,8 @@ test('translation questions preserve demonstratives, uncertain words, and real c
   assert.equal(answer.credit,false);
   assert.doesNotMatch(answer.line.text,/banana|dog|one/i);
  }
- assert.equal(ask('그거 영어로 뭐야?').line.landing.topic,'dog');
+ for(const q of ['그거 영어로 뭐야?','이거는 영어로 뭐야?','이건 영어로 뭐야?'])
+  assert.equal(ask(q).line.landing.topic,'dog',q);
  assert.equal(ask('바나나는 영어로 뭐야?').line.landing.topic,'banana');
  assert.notEqual(ask('오렌지는 영어로 뭐야?')?.line?.landing?.stage,'clarify');
  assert.ok(!ask('아니, 기차가 좋아')?.credit);
@@ -221,4 +222,41 @@ test('name endings apply only to a whole greeting and listening repair respects 
  assert.equal(recoverWord(acoustic,'','chat'),acoustic.text);
  for(const text of ['싫어','동화 듣고 싶어','영어 말고','그만','엄마'])
   assert.equal(recoverWord(acoustic,text,'watch'),null);
+});
+
+test('short sound hypotheses never override clear questions and unrelated speech',async()=>{
+ const {recoverWord,soundFragment}=await import('../public/speech-repair.js');
+ const hit={text:'강아지는 영어로 뭐야',start:40,end:1870,cost:.09,margin:.026,ratio:.94};
+ for(const lang of ['중국어','우리말','일본어','한국어'])
+  assert.equal(recoverWord(hit,'강아지는 '+lang+'로 뭐야','invite','강아지'),null);
+ assert.ok(soundFragment(hit,'멍멍.','justSound','강아지'));
+ for(const raw of ['싫어','그만','야옹','멍멍 싫어','나는 고양이','나는 고양이야','엄마','멍멍 안 해'])
+  assert.equal(soundFragment(hit,raw,'justSound','강아지'),false);
+ assert.equal(soundFragment({...hit,end:500},'멍멍','justSound','강아지'),false);
+ assert.equal(soundFragment(hit,'멍멍','justSound','기차'),false);
+ assert.equal(soundFragment(hit,'멍멍','chat','강아지'),false);
+ for(const raw of ['뭐 먹을까','오늘 뭐 해','안녕 친구야'])
+  assert.equal(recoverWord({...hit,text:'멍멍'},raw,'notice','강아지'),null);
+ assert.equal(recoverWord({...hit,text:'안녕 토키야'},'나비야 나비야','start'),null);
+});
+test('a near match must be an unambiguous question on the current subject',async()=>{
+ const {contextQuestion:q}=await import('../public/speech-repair.js');
+ assert.equal(q('안아지는 영어로 뭐야?','invite','강아지'),'강아지는 영어로 뭐야');
+ assert.equal(q('기차는 영어로 뭐야','justSound','기차',true),'기차는 영어로 뭐야');
+ for(const text of ['강아지는 영어로 뭐야?','고양이는 영어로 뭐야','기차는 영어로 뭐야','오렌지는 영어로 뭐야','바가지는 영어로 뭐야','싫어','강아지 말고','엄마 이름은 뭐야','그만'])
+  assert.equal(q(text,'invite','강아지'),null,text);
+ for(const stage of ['start','word','pet','chat','game',undefined])
+  assert.equal(q('안아지는 영어로 뭐야?',stage,'강아지'),null);
+});
+
+test('ambiguous short sounds abstain and an uncertain syllable never implies a command',async()=>{
+ const {playSound,recoverWord}=await import('../public/speech-repair.js');
+ const hit={text:'멍멍',cost:.09,margin:.065,ratio:.9,start:0,end:760};
+ assert.equal(playSound(hit,'낑낑.','justPlay','강아지'),'멍멍');
+ for(const raw of ['그만','싫어','뽀뽀 싫어','엄마','도와줘','멈춰','아파','안 돼','stop','help','기차','야옹 해줘','no'])
+  assert.equal(playSound(hit,raw,'notice','강아지'),null,raw);
+ assert.equal(playSound(hit,'낑낑','notice','고양이'),null);
+ assert.equal(playSound(hit,'낑낑','word','강아지'),null);
+ assert.equal(recoverWord({...hit,cost:.128,margin:.035},'','notice','강아지'),null);
+ assert.equal(recoverWord({...hit,text:'안녕 토키야',margin:.009},'','start'),null);
 });

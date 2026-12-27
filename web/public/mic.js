@@ -1,7 +1,7 @@
-import {recoverWord} from './speech-repair.js';
+import {recoverWord,contextQuestion,soundFragment,playSound} from './speech-repair.js';
 import {androidMedia,microphone,speakerSession} from './phone-audio.js';
 import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
-import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,recognitionInput,vocabulary,storyAnimal} from './landing.js';
+import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,recognitionInput,vocabulary,storyAnimal,storyGlossary} from './landing.js';
 import {TALKY,isFriend,voiceDirection,narrationDirection} from './friends.js';
 // The server negotiates a single call. Opus and the event channel stay on WebRTC.
 export const Mic=(()=>{
@@ -113,7 +113,7 @@ export const Mic=(()=>{
     expected:guided?letters(text):'',retry};
    // A timer can abandon a page. It must never advance one.
    page.timer=setTimeout(()=>{if(c.page===page)cancelPage(c)},Math.min(75000,18000+text.length*170));
-   const instructions=(guided?'Speak only the quoted line, starting with its first word. No preamble, commentary or answer. ':'')+
+   const instructions=(guided?'지금은 대사를 읽는 중이야. 첫 글자부터 한국어 대사를 그대로 한 번만 말해. 영어는 대사에 적힌 부분만 영어로 읽어. 앞뒤에 다른 말은 넣지 마. ':'')+
     narrationDirection(c.buddy,text,slow);
    try{
     send(c,{type:'response.create',response:{conversation:'none',input:[],metadata:{worksheet:'1',narration:tag},
@@ -223,35 +223,48 @@ export const Mic=(()=>{
    ].join('\n');
    return response;
  }
- // Supply just the authored bilingual subject. Do not constrain the child's
- // next language or include names, history, or an expected answer transcript.
+ // Only authored topics may reach the recognizer. Never send free-form
+ // chat, a child's name or the guessed answer as transcription context.
  function subject(line){
   const c=current;
   if(!c||c.dc?.readyState!=='open'||c.skipHints)return;
   const {stage,topic}=line?.landing||{};
   c.stage=stage;
   if(!stage)resetWord(c);
-  const practice=['word','listen','phrase','meaning','wordAgain'].includes(stage);
-  const linked=practice||['notice','invite','offerWord','offerTerm','shareTerm','favouriteColour',
+  const practice=['word','listen','meaning','wordAgain'].includes(stage);
+  const linked=practice||['phrase','notice','invite','offerWord','offerTerm','shareTerm','favouriteColour',
    'justPlay','justSound','role','babyRole','play','bookAnimal','drawing','sight','journey'].includes(stage);
   const story=['pet','petRecall','wag','checkWag'].includes(stage);
   const word=story?storyAnimal(c.recent):
    linked?vocabulary(topic==='bunny'?'rabbit':topic||''):null;
   c.localTopic=word?.[0];
   const listening=stage==='listeningOnly'||stage==='watch'||stage==='easy';
-  const cue=listening?'한국어로 조용히 듣거나 선생님을 다시 부르는 상황. 목소리를 내기 쑥스러워서 당분간 말은 안 하고 듣기만 하고 싶다고 표현할 수 있습니다':line?.activityOptions?'놀이 선택지 '+line.activityOptions:word?word[0]+' ('+word[1]+')':['bookChat','bookCheck'].includes(stage)?'그림책 속 등장인물':'';
-  // Keep the existing peer connection and speaking voice. Short responses
-  // to an English model and open Korean play have different ASR error modes.
-  const play=stage==='listeningOnly'||!!word&&['notice','invite','justPlay','justSound','role','babyRole'].includes(stage);
-  if((c.cue||'')===cue&&!!c.soundPlay===play)return;
-  c.cue=cue;c.soundPlay=play;
+  const opening=['start','returning'].includes(stage);
+  const sound=!!word&&['notice','justPlay','role','babyRole'].includes(stage);
+  let cue='';
+  if(line?.activityOptions)cue='놀이 선택지 '+line.activityOptions;
+  else if(stage==='listeningOnly')cue='조용히 듣다가 다시 토키 선생님을 부를 수 있어요';
+  else if(listening)cue='한국어로 조용히 듣거나 선생님을 다시 부르는 상황. 목소리를 내기 쑥스러워서 당분간 말은 안 하고 듣기만 하고 싶다고 표현할 수 있습니다';
+  else if(stage==='bookAnimal')cue='그림책에 나온 동물과 그 별명. 별명 끝의 한국어 받침과 조사도 구별해서 들어 주세요. 동화 어휘 예시: '+storyGlossary+'. 목록에 없는 말도 그대로 받아쓰세요';
+  else if(['called','namedWave','meet','gesture','restHello','wave','again'].includes(stage))
+   cue='친구가 된 선생님과 한국어로 자유롭게 이야기하는 중. 감탄사, 감정이나 좋아하는 대상, 질문을 그대로 받아쓰세요';
+  else if(stage==='phrase')cue='영어로 인사하거나 한국어로 새 화제를 꺼낼 수 있어요. 놀이 낱말은 비행기, 공룡, 버스, 토끼, 기차, 강아지, 바다, 고양이, 자동차, 그림책 등입니다. 처음 자음에 유의하세요';
+  else if(word)cue=word[0]+' ('+word[1]+')';
+  else if(['bookChat','bookCheck'].includes(stage))cue='그림책 속 등장인물';
+
+  // Return to sentence recognition as soon as the tutor has answered
+  // a sound. A child can ask a question instead of making another sound.
+  const play=opening||stage==='listeningOnly'||sound;
+  const short=practice&&!!word;
+  if((c.cue||'')===cue&&!!c.soundPlay===play&&!!c.practice===short)return;
+  c.cue=cue;c.soundPlay=play;c.practice=short;
   const base=c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy});
-  const effects=play&&word?' 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
+  const effects=sound?' 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
   const book=['bookChat','bookCheck'].includes(stage)?' 책에 나오는 등장인물을 들을 수 있어요. 예를 들어 강아지, 토끼, 고양이, 공룡, 사람. 없는 말은 쓰지 마세요.':'';
-  const prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
+  const prompt=short?
+   '현재 화제는 '+cue+'. Listen for a short learner utterance. Transcribe English words in English, preserve Korean or a language change as spoken. Include initial consonants. Do not guess or translate. Ignore the teacher and background.':
+   (cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
   const input=recognitionInput(prompt,play);
-  // Apply the language hint only within the Korean listening exchange.
-  // Vocabulary practice and spontaneous English retain automatic detection.
   if(stage==='listeningOnly')input.transcription.language='ko';
   updateRecognizer(c,'asr-topic-'+(++c.cueId),input);
  }
@@ -392,12 +405,17 @@ export const Mic=(()=>{
    const sameSound=c.localTopic===named?.[0]&&/^(?:멍멍|야옹|칙칙폭폭|부릉부릉|깡충깡충|크아앙|뿌뿌)$/.test(x.text);
    const previous=c.localTopic===named?.[0]&&named&&letters(raw)===named[0]&&
     x.text.endsWith(' 좋아')&&x.margin>.025&&x.end-x.start>850;
-   const conflict=named&&!previous&&!sameSound&&!x.text.includes(named[0])||/말고|대신|아니|싫|하지마|[0-9]/.test(raw);
-   const word=conflict?null:recoverWord(x,raw,c.stage,c.localTopic);
+   const echoSound=soundFragment(x,raw,c.stage,c.localTopic);
+   const conflict=(!echoSound&&named&&!previous&&!sameSound&&!x.text.includes(named[0]))||/말고|대신|아니|싫|하지마|[0-9]/.test(raw);
+   const retry=!accepted.length&&turns.length===1&&turns[0].signal?.strong&&turns[0].reason==='unclear';
+   const word=conflict?null:(recoverWord(x,echoSound?'':raw,c.stage,c.localTopic)||
+    (retry&&playSound(x,raw,c.stage,c.localTopic)));
    if(word&&(!accepted.length||letters(raw)!==letters(word))){
     repaired=word;idle(c);
    }
   }
+  if(!repaired&&allowed&&turns.length===1&&turns[0].signal?.strong&&!c.expectNumber)
+   repaired=contextQuestion(raw,c.stage,c.localTopic,!accepted.length)||'';
   if(!accepted.length&&!repaired){
    if(turns.some(t=>t.reason==='distant'||t.reason==='unclear')){
     const near=turns.some(t=>t.reason==='unclear'&&t.signal?.strong&&!t.overlap);
@@ -411,7 +429,7 @@ export const Mic=(()=>{
   }
   const text=repaired||accepted.map(t=>t.transcript.trim()).join(' ');
   c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text,
-   speechAt:repaired?x.start:turns.find(t=>t.event).start+770,
+   speechAt:repaired?(x?.start??turns[0].start+770):turns.find(t=>t.event).start+770,
    local:!!repaired||accepted.some(t=>t.local),uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
  }
  function event(c,e){
@@ -438,7 +456,10 @@ export const Mic=(()=>{
     // Per-response instructions replace the session prompt. Keep the teacher,
     // safety rules and last question when applying the short-turn reminder.
     if(e.type==='session.created'&&e.session?.audio?.input?.transcription?.prompt){
-     c.asrPrompt=e.session.audio.input.transcription.prompt;
+     const asr=e.session.audio.input.transcription;
+     c.asrPrompt=asr.prompt;
+     c.openingMode=asr.model==='gpt-4o-transcribe';
+     if(!c.cueId)c.soundPlay=c.openingMode;
     }
     if(e.session?.instructions)c.instructions=e.session.instructions;
     return;
@@ -496,7 +517,7 @@ export const Mic=(()=>{
       c.skipHints=true;
       // A provider can reject a model switch. Restore the original session
       // recognizer once, without replaying speech or stopping the tutor.
-      updateRecognizer(c,'asr-reset',recognitionInput(c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy})));
+      updateRecognizer(c,'asr-reset',recognitionInput(c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy}),c.openingMode));
      }
      return;
     }

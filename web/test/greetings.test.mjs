@@ -50,7 +50,7 @@ for(const [stage,hooksForStage] of Object.entries(hooks)){
      break;
     case 2:
      await say(hook,'again');await say('어떻게 해?','gesture');
-     await say('부끄러워','watch');await say('안녕','offerWord');
+     await say('부끄러워','watch');await say('안녕','restHello');     await say('강아지가 좋아','justPlay');     assert.match(await say('강아지는 영어로 뭐야','word',true),/dog/);
      break;
     case 3:
      await say('나는 공룡이 좋아','notice');

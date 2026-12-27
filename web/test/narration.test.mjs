@@ -93,7 +93,12 @@ for(const [buddy,friend] of friends.entries())test(friend.name+' keeps the same 
   Mic.reply(...args);check();create('reply'+i);done('reply'+i);
  }
  assert.deepEqual(apiCalls,['realtime']);
- assert.equal(sent.some(e=>e.type==='session.update'),false);
+ // Leaving the first greeting for chat changes the recognizer only.
+ const switches=sent.filter(e=>e.type==='session.update');
+ assert.equal(switches.length,1);
+ assert.deepEqual(Object.keys(switches[0].session),['type','audio']);
+ assert.deepEqual(Object.keys(switches[0].session.audio),['input']);
+ assert.equal(switches[0].session.audio.input.transcription.model,'gpt-transcribe');
 });
 async function unsettled(promise){
  const pending=Symbol();
@@ -416,26 +421,33 @@ test('ASR context follows the current authored subject without assuming an answe
  assert.match(input.transcription.prompt,/^현재 화제는 강아지 \(dog\)/);
  assert.doesNotMatch(input.transcription.prompt,/콩이/);
  Mic.subject({landing:{stage:'justSound',topic:'dog'}});
- assert.equal(sent.length,1);
+ const question=sent.at(-1).session.audio.input;
+ assert.equal(sent.length,2);
+ assert.equal(question.transcription.model,'gpt-transcribe');
+ assert.equal(question.noise_reduction.type,'near_field');
+ assert.doesNotMatch(question.transcription.prompt,/놀이 소리도 들린/);
  Mic.subject({landing:{stage:'word',topic:'dog'}});
- const term=sent[1].session.audio.input;
+ const term=sent.at(-1).session.audio.input;
+ assert.equal(sent.length,3);
  assert.equal(term.transcription.model,'gpt-transcribe');
  assert.equal(term.noise_reduction.type,'near_field');
  assert.match(term.transcription.prompt,/현재 화제는 강아지/);
+ assert.match(term.transcription.prompt,/short learner/);
  Mic.subject({landing:{stage:'phrase',topic:'dog'}});
- assert.equal(sent.length,2);
- Mic.subject({landing:{stage:'word',topic:'train'}});
- assert.match(sent[2].session.audio.input.transcription.prompt,/^현재 화제는 기차 \(train\)/);
- Mic.subject({landing:{stage:'rest',topic:'train'}});
- assert.doesNotMatch(sent[3].session.audio.input.transcription.prompt,/현재 화제는/);
  assert.equal(sent.length,4);
- emit('error',{error:{event_id:sent[3].event_id,code:'invalid_event'}});
+ assert.doesNotMatch(sent.at(-1).session.audio.input.transcription.prompt,/short learner/);
+ Mic.subject({landing:{stage:'word',topic:'train'}});
+ assert.match(sent.at(-1).session.audio.input.transcription.prompt,/^현재 화제는 기차 \(train\)/);
+ Mic.subject({landing:{stage:'rest',topic:'train'}});
+ assert.doesNotMatch(sent.at(-1).session.audio.input.transcription.prompt,/현재 화제는/);
+ assert.equal(sent.length,6);
+ emit('error',{error:{event_id:sent.at(-1).event_id,code:'invalid_event'}});
  assert.equal(sent.at(-1).event_id,'asr-reset');
  assert.equal(sent.at(-1).session.audio.input.transcription.model,'gpt-transcribe');
  emit('error',{error:{event_id:'asr-reset',code:'invalid_event'}});
  Mic.subject({landing:{stage:'notice',topic:'dog'}});
  assert.ok(Mic.listening);
- assert.equal(sent.length,5);
+ assert.equal(sent.length,7);
 });
 
 test('the same connection keeps a story animal through recall, clears after a subject change and never sends the name',async t=>{
@@ -490,4 +502,28 @@ test('the learner can call the teacher after listening and then return to biling
  Mic.subject({landing:{stage:'word',topic:'train'}});
  assert.equal(sent.at(-1).session.audio.input.transcription.language,undefined);
  assert.match(sent.at(-1).session.audio.input.transcription.prompt,/기차/);
+});
+
+test('first hello, open play, translation and recall update the existing receiver only as needed',async t=>{
+ const {sent}=await fixture(t);
+ const stage=(stage,topic)=>{Mic.subject({landing:{stage,topic}});return sent.at(-1).session.audio.input.transcription};
+ assert.equal(stage('start').model,'gpt-4o-transcribe');
+ assert.equal(stage('called').model,'gpt-transcribe');
+ assert.equal(stage('notice','cat').model,'gpt-4o-transcribe');
+ assert.equal(stage('invite','cat').model,'gpt-transcribe');
+ const n=sent.length;
+ stage('invite','cat');assert.equal(sent.length,n);
+ assert.equal(stage('word','cat').language,undefined);
+ const name=stage('bookAnimal','cat');
+ assert.equal(name.model,'gpt-transcribe');
+ assert.equal(name.language,undefined);
+ const prompt=name.prompt;
+ assert.match(prompt,/받침/);
+ assert.doesNotMatch(prompt,/코미|이름은/);
+ assert.match(prompt,/두부.*초코.*쿠키/);
+ stage('chat');Mic.remember('우리 강아지 이름은 해님이야','해님이구나!');
+ assert.equal(stage('bookAnimal','해님이').prompt,prompt);
+ assert.equal(stage('word','cat').language,undefined);
+ assert.equal(stage('phrase','cat').model,'gpt-transcribe');
+ assert.ok(sent.every(e=>e.type==='session.update'));
 });
