@@ -401,3 +401,28 @@ test('a second off-script introduction cannot create a narration loop',async t=>
  assert.equal(sent.filter(e=>e.type==='response.create').length,2);
  assert.equal(Mic.pending,false);
 });
+
+test('ASR context follows the current authored subject without assuming an answer or leaking a name',async t=>{
+ const {sent,emit}=await fixture(t);
+ Mic.subject({landing:{stage:'pet',topic:'콩이'}});
+ assert.equal(sent.length,0);
+ Mic.subject({landing:{stage:'notice',topic:'dog'}});
+ const first=sent.at(-1);
+ assert.equal(first.type,'session.update');
+ const input=first.session.audio.input;
+ assert.equal(input.transcription.model,'gpt-4o-transcribe');
+ assert.deepEqual(Object.keys(input),['transcription']);
+ assert.match(input.transcription.prompt,/^현재 화제는 강아지 \(dog\)/);
+ assert.doesNotMatch(input.transcription.prompt,/콩이/);
+ Mic.subject({landing:{stage:'word',topic:'dog'}});
+ assert.equal(sent.length,1);
+ Mic.subject({landing:{stage:'word',topic:'train'}});
+ assert.match(sent[1].session.audio.input.transcription.prompt,/^현재 화제는 기차 \(train\)/);
+ Mic.subject({landing:{stage:'rest',topic:'train'}});
+ assert.doesNotMatch(sent[2].session.audio.input.transcription.prompt,/현재 화제는/);
+ assert.equal(sent.length,3);
+ emit('error',{error:{event_id:sent[2].event_id,code:'invalid_event'}});
+ Mic.subject({landing:{stage:'notice',topic:'dog'}});
+ assert.ok(Mic.listening);
+ assert.equal(sent.length,3);
+});

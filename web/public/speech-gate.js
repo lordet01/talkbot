@@ -1,3 +1,4 @@
+import {roomGate} from './mic-front.js';
 import {playbackGate} from './phone-audio.js';
 // Only short-lived levels and item IDs live here. Never keep a recording.
 const supported=/[\p{Script=Hangul}\p{Script=Latin}\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u;
@@ -27,7 +28,9 @@ export function rejectReason({transcript,logprobs},signal,echo='',expectNumber=f
  const equation=/\d\s*\)*\s*[+×*÷/−-]\s*\(*\s*\d/.test(text.normalize('NFKC'));
  if(!words||/^\d+$/.test(words)&&!equation&&!/^[123]$/.test(words)&&!(expectNumber&&/^\d{1,4}$/.test(words)))return 'empty';
  if(boilerplate.test(text)||/(.{2,12})\1{3,}/u.test(words))return 'background';
- const probs=logprobs?.map(x=>x.logprob).filter(Number.isFinite);
+ // Ignore ASR punctuation uncertainty. A doubtful word must never be
+ // rescued by a high-confidence full stop (or rejected by a stray comma).
+ const probs=logprobs?.filter(x=>!x.token||!(/^[\p{P}\s]+$/u.test(x.token))).map(x=>x.logprob).filter(Number.isFinite);
  if(probs?.length&&probs.reduce((a,b)=>a+b,0)/probs.length<-.85)return 'unclear';
  if(signal?.weak)return 'distant';
  if(signal?.overlap){
@@ -37,11 +40,17 @@ export function rejectReason({transcript,logprobs},signal,echo='',expectNumber=f
  return null;
 }
 
-// Sample microphone power independently of the RTC stream. Use the quieter
-// portion of recent history and require sustained speech above that floor.
 export function assess(samples,start,end,overlap){
  const window=samples.filter(x=>x.t>=start&&x.t<=end);
  if(window.length<4)return {overlap,strong:false,weak:false};
+ // Reuse the actual thresholds the sender used, before gain. Require
+ // sustained energy and more evidence to talk over the teacher.
+ if(window.every(x=>Number.isFinite(x.limit))){
+  const above=window.filter(x=>x.active&&x.db>x.limit);
+  const close=above.filter(x=>x.db>=Math.max(overlap?-28:-36,x.limit+3));
+  return {overlap,weak:above.length<3,strong:close.length>=4};
+ }
+ // Native microphone fallback without a running Web Audio gate.
  const history=samples.filter(x=>x.t<start&&x.t>start-4000).map(x=>x.db).sort((a,b)=>a-b);
  const floor=history.length>=15?history[Math.floor(history.length*.2)]:-65;
  const threshold=Math.max(-36,Math.min(-28,floor+10));
@@ -52,32 +61,70 @@ export function assess(samples,start,end,overlap){
 
 export async function monitor(stream,manual,speaker=null){
  const Audio=window.AudioContext||window.webkitAudioContext;
- let context,timer,processed;
+ let context,timer,processed,worker;
  const samples=[];
- const close=()=>{clearInterval(timer);processed?.stop();context?.close().catch(()=>{});samples.length=0};
+ const close=()=>{
+  clearInterval(timer);
+  if(worker){worker.port.onmessage=null;worker.port.close();worker.disconnect()}
+  processed?.stop();context?.close().catch(()=>{});samples.length=0;
+ };
  if(manual)return {close,samples};
  try{
   context=new Audio({latencyHint:'interactive'});
+  const keep=(db,gate)=>{
+   samples.push({t:performance.now(),db,limit:gate?.limit,active:gate?.active});
+   if(samples.length>800)samples.shift();
+  };
   const source=context.createMediaStreamSource(stream);
   const hp=context.createBiquadFilter();
-  hp.type='highpass';hp.frequency.value=105;
-  const meter=context.createAnalyser();
-  meter.fftSize=1024;
-  source.connect(hp);hp.connect(meter);
-  const wave=new Float32Array(meter.fftSize);
+  hp.type='highpass';hp.frequency.value=145;
+  source.connect(hp);
+
   if(context.state==='suspended')await Promise.race([context.resume(),new Promise(r=>setTimeout(r,180))]);
+  // Render on the audio thread so drawing the character or a quiz cannot
+  // delay the opening edge of a quiet syllable. Older WebKit falls back to
+  // the same detector driving native Web Audio nodes.
+  if(context.state==='running'&&context.audioWorklet&&window.AudioWorkletNode){
+   try{
+    await context.audioWorklet.addModule(new URL('./mic-front.js',import.meta.url));
+    worker=new window.AudioWorkletNode(context,'talky-input',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
+    const out=context.createMediaStreamDestination();
+    out.channelCount=1;
+    worker.port.onmessage=({data})=>keep(data.db,data);
+    worker.onprocessorerror=()=>{
+     if(!worker)return;
+     hp.disconnect();worker.disconnect();hp.connect(out);
+     // Disable adaptive evidence once audio processing has failed.
+     samples.length=0;clearInterval(timer);
+    };
+    hp.connect(worker);worker.connect(out);
+    processed=out.stream.getAudioTracks()[0];
+    if(speaker)timer=setInterval(()=>worker.port.postMessage(speaker.level()),20);
+    return {close,samples,processed};
+   }catch{hp.disconnect();worker?.disconnect();worker?.port.close();worker=null}
+  }
+  const meter=context.createAnalyser();
+  meter.fftSize=1024;hp.connect(meter);
+  const wave=new Float32Array(meter.fftSize);
   // Keep the native RTC track on browsers where Web Audio cannot start.
   // The short delay preserves consonants while the gate detects an onset.
   const gate=speaker?playbackGate():null;
-  let volume,until=0;
+  const adapt=roomGate();
+  let volume;
   if(context.state==='running'){
    const delay=context.createDelay(.1);
-   delay.delayTime.value=.065;
+   delay.delayTime.value=.09;
    volume=context.createGain();
    volume.gain.value=0;
    const out=context.createMediaStreamDestination();
    out.channelCount=1;
-   hp.connect(delay);delay.connect(volume);volume.connect(out);
+   hp.connect(delay);delay.connect(volume);
+   // Bound unexpected peaks without compressing quiet consonants.
+   if(context.createWaveShaper){
+    const limiter=context.createWaveShaper();
+    limiter.curve=Float32Array.from({length:2049},(_,i)=>.98*Math.tanh((i-1024)/1024/.98));
+    volume.connect(limiter);limiter.connect(out);
+   }else volume.connect(out);
    processed=out.stream.getAudioTracks()[0];
   }
   timer=setInterval(()=>{
@@ -86,18 +133,13 @@ export async function monitor(stream,manual,speaker=null){
    let sum=0;
    for(const v of wave)sum+=v*v;
    const db=10*Math.log10(sum/wave.length+1e-10);
-   samples.push({t:performance.now(),db});
+
    if(volume){
     const now=context.currentTime;
-    if(gate){
-     const result=gate(now,db,speaker.level());
-     if(result.open)until=now+(result.shield ? .09 : .32);
-     else if(result.shield)until=Math.min(until,now+.025);
-    }else if(db>-39)until=now+.32;
-    const open=now<until;
-    volume.gain.setTargetAtTime(open?1:0,now,open ? .004 : .025);
-   }
-   if(samples.length>800)samples.shift();
+    const result=adapt(now,db,gate?.(now,db,speaker.level()));
+    keep(db,result);
+    volume.gain.setTargetAtTime(result.open?result.gain:0,now,result.open ? .005 : .022);
+   }else keep(db);
   },20);
  }catch{close();processed=null}
  return {close,samples,processed};

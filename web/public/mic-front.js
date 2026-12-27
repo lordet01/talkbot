@@ -1,0 +1,85 @@
+import {playbackGate} from './phone-audio.js';
+
+// A rolling noise estimate from the unamplified mic, independent of RTC.
+// 20 ms ticks. Keep levels only. No audio recordings or per-frame sorting.
+export function roomGate(){
+ const history=new Uint8Array(160),bins=new Uint16Array(101);
+ let pos=0,count=0,floor=-60,mask=0,until=0,peak=-100;
+ return (now,db,playback)=>{
+  const shield=!!playback?.shield;
+  // Do not learn the device speaker as room noise.
+  if(!shield){
+   const slot=Math.max(0,Math.min(100,Math.round(db+100)));
+   if(count===history.length)bins[history[pos]]--;else count++;
+   bins[slot]++;history[pos]=slot;pos=(pos+1)%history.length;
+   if(count>=12&&pos%4===0){
+    let left=Math.ceil(count*.42),bin=0;
+    while(bin<100&&(left-=bins[bin])>0)bin++;
+    // Sustained vowels should not close the gate on the next syllable.
+    const raw=bin-100;
+    floor=count<=16?raw:Math.max(floor-3,Math.min(floor+(now<until ? .45 : 2),raw));
+   }
+  }
+  const limit=count<12?-23:Math.max(-45,Math.min(-12,floor+7));
+  const allowed=!shield||playback.open;
+  mask=((mask<<1)|Number(allowed&&db>limit))&7;
+  // Two observations before opening. A cup click alone can't start a word.
+  const active=allowed&&(mask===3||mask>=5);
+  if(active)until=now+(shield ? .12 : .34);
+  if(!allowed){until=0;mask=0}
+  peak=Math.max(db,peak-.45);
+  // Bring up quiet syllables only after detection. Raw dB and echo tests
+  // remain unchanged by this gain. Do not boost while the speaker is loud.
+  const gain=shield?1:10**(Math.min(11,Math.max(0,-17-peak))/20);
+  return {open:allowed&&now<until,limit,active,gain};
+ };
+}
+
+// In-memory delay is overwritten continuously. The main thread receives
+// three level statistics per 20 ms frame, never PCM or a second recording.
+export class VoiceFrames{
+ constructor(rate,report){
+  this.report=report;
+  this.adapt=roomGate();
+  this.shield=playbackGate();
+  this.delay=new Float32Array(Math.round(rate*.09));
+  this.interval=Math.round(rate*.02);
+  this.attack=1-Math.exp(-1/(rate*.004));
+  this.release=1-Math.exp(-1/(rate*.022));
+  this.at=this.count=this.power=this.gain=this.target=this.frames=0;
+  this.speaker=-100;
+ }
+ render(input,output){
+  for(let i=0;i<output.length;i++){
+   const sample=input?.[i]||0;
+   const past=this.delay[this.at];
+   this.delay[this.at]=sample;
+   if(++this.at===this.delay.length)this.at=0;
+   this.power+=sample*sample;
+   if(++this.count===this.interval){
+    const db=10*Math.log10(this.power/this.count+1e-10);
+    const now=++this.frames*.02;
+    const g=this.adapt(now,db,this.shield(now,db,this.speaker));
+    this.target=g.open?g.gain:0;
+    this.report({db,limit:g.limit,active:g.active});
+    this.count=this.power=0;
+   }
+   this.gain+=(this.target-this.gain)*(this.target>this.gain?this.attack:this.release);
+   const v=past*this.gain;
+   output[i]=Math.abs(v)<=.7?v:Math.sign(v)*(.7+.28*Math.tanh((Math.abs(v)-.7)/.28));
+  }
+ }
+}
+if(typeof registerProcessor==='function'){
+ registerProcessor('talky-input',class extends AudioWorkletProcessor{
+  constructor(){
+   super();
+   this.frames=new VoiceFrames(sampleRate,data=>this.port.postMessage(data));
+   this.port.onmessage=e=>{this.frames.speaker=e.data};
+  }
+  process(inputs,outputs){
+   this.frames.render(inputs[0]?.[0],outputs[0][0]);
+   return true;
+  }
+ });
+}

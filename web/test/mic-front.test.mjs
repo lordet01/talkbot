@@ -1,0 +1,124 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {VoiceFrames,roomGate} from '../public/mic-front.js';
+import {assess,monitor,rejectReason} from '../public/speech-gate.js';
+import {landingLine,landingTurn} from '../public/landing.js';
+import {TALKY} from '../public/friends.js';
+
+function run(rate,frames,amplitude){
+ const levels=[],processor=new VoiceFrames(rate,e=>levels.push({...e,t:levels.length*20}));
+ const samples=new Float32Array(frames*rate/50),out=new Float32Array(samples.length);
+ for(let i=0;i<samples.length;i++)samples[i]=amplitude(Math.floor(i*50/rate),i);
+ for(let i=0;i<samples.length;i+=128)processor.render(samples.subarray(i,i+128),out.subarray(i,i+128));
+ return {out,levels};
+}
+
+test('worklet retains the initial consonant, boosts soft speech and releases on silence at device sample rates',()=>{
+ for(const rate of [16000,24000,44100,48000]){
+  const {out,levels}=run(rate,160,(n,i)=>{
+   const wave=Math.sin(2*Math.PI*340*i/rate);
+   return (n>=81&&n<91 ? .018 : n===80 ? .006 : .001)*wave;
+  });
+  const slice=(a,b)=>out.slice(Math.floor(a*rate),Math.floor(b*rate));
+  assert.equal(levels.length,160);
+  assert.ok(slice(0,1.5).every(x=>!x));
+  assert.ok(slice(1.69,1.71).some(x=>Math.abs(x)>.008));
+  assert.ok(slice(1.72,1.86).some(x=>Math.abs(x)>.032));
+  assert.ok(slice(2.9,3.1).every(x=>Math.abs(x)<.0001));
+  assert.equal(assess(levels,1500,2000,false).weak,false);
+  assert.equal(assess(levels,1500,2000,true).strong,false);
+  assert.ok(levels.every(x=>Object.keys(x).sort().join(',')==='active,db,limit,t'));
+ }
+});
+
+test('an isolated clink and a sustained noise floor do not open the mic, and high peaks stay bounded',()=>{
+ const {out,levels}=run(24000,140,(n,i)=>((i%2)?1:-1)*(n===94 ? .7 : .014));
+ assert.ok(out.every(x=>x===0));
+ assert.equal(assess(levels,1600,2200,false).weak,true);
+ const loud=run(24000,130,(n,i)=>((i%2)?1:-1)*(n>80?1:.001));
+ assert.ok(loud.out.every(x=>Math.abs(x)<1));
+ assert.ok(loud.out.some(x=>x>.9));
+});
+
+test('background adaptation is per call, shields speaker spill and keeps near interruptions',()=>{
+ const gate=roomGate(),quiet=roomGate();
+ let busy,soft;
+ for(let i=0;i<120;i++){
+  busy=gate(i/50,-33);soft=quiet(i/50,-60);
+ }
+ assert.ok(busy.limit>soft.limit+10);
+ for(let i=120;i<126;i++){
+  assert.equal(gate(i/50,-27,{shield:true,open:false}).open,false);
+  soft=quiet(i/50,-39);
+ }
+ assert.ok(soft.open);
+ for(let i=126;i<130;i++)busy=gate(i/50,-18,{shield:true,open:true});
+ assert.ok(busy.open);
+});
+
+test('confidence belongs to words, and echo and language checks still precede any dialogue action',()=>{
+ const prob=(word,p,q)=>({transcript:word+'.',logprobs:[{token:word,logprob:p},{token:'.',logprob:q}]});
+ assert.equal(rejectReason(prob('Blue',-.15,-7)) ,null);
+ assert.equal(rejectReason(prob('Blue',-1.3,0)), 'unclear');
+ assert.equal(rejectReason(prob('Blue',-.1,-7),{weak:true}),'distant');
+ assert.equal(rejectReason(prob('Blue',-.1,-7),{overlap:true,strong:true},'Blue!'),'echo');
+ assert.equal(rejectReason(prob('مرحبا',0,0)),'language');
+});
+
+test('soft Korean consonants can start play without changing profiles or awarding an answer',()=>{
+ const line={...landingLine('start'),buddy:TALKY,lang:1};
+ for(const [text,topic] of [['강아디가 조아','dog'],['공뇽이 조아','dinosaur'],['기차는 영어로 모야','train']]){
+  const result=landingTurn(line,text);
+  assert.equal(result.line.landing.topic,topic);
+  assert.equal(result.credit,false);
+ }
+ assert.equal(landingTurn(line,'영어는 시러').line.landing.stage,'rest');
+ assert.equal(landingTurn(line,'내 이름은 강아디야'),null);
+ assert.equal(landingTurn(line,'강아디가 조아',{action:'stop'}),null);
+});
+
+test('an unavailable Web Audio engine leaves the native stream alone, including manual mode',async t=>{
+ const original=globalThis.window;
+ t.after(()=>{if(original===undefined)delete globalThis.window;else globalThis.window=original});
+ globalThis.window={};
+ for(const manual of [true,false]){
+  const m=await monitor({},manual);
+  assert.ok(!m.processed);assert.deepEqual(m.samples,[]);m.close();
+ }
+});
+
+test('WebKit fallback still gates the delayed track when the worklet module cannot load',async t=>{
+ const original=globalThis.window;
+ t.after(()=>{if(original===undefined)delete globalThis.window;else globalThis.window=original});
+ t.mock.timers.enable({apis:['setInterval']});
+ let samples=.002,delay,stopped=false,closed=false,worklet=false;
+ const levels=[];
+ const node=()=>({connect(){},disconnect(){}});
+ const track={stop(){stopped=true}};
+ globalThis.window={AudioWorkletNode:class{},webkitAudioContext:class{
+  state='running';currentTime=1;
+  audioWorklet={async addModule(){worklet=true;throw Error('module unavailable')}};
+  createMediaStreamSource(){return node()}
+  createBiquadFilter(){return {...node(),frequency:{}}}
+  createAnalyser(){return {...node(),getFloatTimeDomainData(w){w.fill(samples)}}}
+  createDelay(){delay={};return {...node(),delayTime:delay}}
+  createGain(){return {...node(),gain:{setTargetAtTime(level){levels.push(level)}}}}
+  createWaveShaper(){return node()}
+  createMediaStreamDestination(){return {stream:{getAudioTracks:()=>[track]}}}
+  async close(){closed=true}
+ }};
+ const m=await monitor({},false);
+ t.after(m.close);
+ assert.equal(m.processed,track);
+ assert.ok(worklet);
+ assert.equal(delay.value,.09);
+ t.mock.timers.tick(900);
+ assert.ok(levels.length&&levels.every(x=>x===0));
+ samples=.025;
+ t.mock.timers.tick(160);
+ assert.ok(levels.at(-1)>1);
+ m.close();
+ assert.ok(stopped&&closed);
+ t.mock.timers.tick(500);
+ assert.equal(m.samples.length,0);
+});

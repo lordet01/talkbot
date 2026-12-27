@@ -1525,6 +1525,7 @@ function resetView(){
 }
 function setLine(next){
  line=next;
+ Mic.subject(next);
  if(typeof line.immersion==='boolean')s.immersion=line.immersion;
  if(s.lang!==line.lang||line.clip===null&&s.caption===2)s.caption=0;
  s.lang=profile.lang=line.lang;s.buddy=profile.buddy=line.buddy;

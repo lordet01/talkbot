@@ -1,6 +1,6 @@
 import {androidMedia,microphone,speakerSession} from './phone-audio.js';
 import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
-import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,vocabulary} from './landing.js';
+import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,vocabulary} from './landing.js';
 import {TALKY,isFriend,voiceDirection,narrationDirection} from './friends.js';
 // The server negotiates a single call. Opus and the event channel stay on WebRTC.
 export const Mic=(()=>{
@@ -187,6 +187,7 @@ export const Mic=(()=>{
    // exactly one interpretation, without replaying room noise or stale audio.
    // Extra story context stays in this call. Send at most eight previous
    // exchanges to the model, as before.
+   subject(null);
    const prior={recent:c.recent?.slice(-8)||[],teacher:turn.teacher?.slice(0,160)};
    remember(turn.child,turn.teacher);
    const response={metadata:reactOnly?{reaction:'1',tutor:mode}:{tutor:mode}};
@@ -213,6 +214,23 @@ export const Mic=(()=>{
     !teach?'For this turn speak Korean only. Do not infer fatigue or suggest a break.':''
    ].join('\n');
    return response;
+ }
+ // Supply just the authored bilingual subject. Do not constrain the child's
+ // next language or include names, history, or an expected answer transcript.
+ function subject(line){
+  const c=current;
+  if(!c||c.dc?.readyState!=='open'||c.skipHints)return;
+  const {stage,topic}=line?.landing||{};
+  const word=['word','listen','phrase','meaning','wordAgain','notice','invite','offerWord','offerTerm','shareTerm','favouriteColour'].includes(stage)
+    ?vocabulary(topic==='bunny'?'rabbit':topic||''):null;
+  const cue=word?word[0]+' ('+word[1]+')':'';
+  if((c.cue||'')===cue)return;
+  c.cue=cue;
+  // The initial WebRTC session event need not echo the ASR prompt.
+  const asr=c.asr||{model:'gpt-4o-transcribe',prompt:transcriptionPrompt({lang:1,buddy:c.buddy})};
+  const prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+asr.prompt;
+  send(c,{type:'session.update',event_id:'asr-topic-'+(++c.cueId),session:{type:'realtime',
+   audio:{input:{transcription:{model:asr.model,prompt}}}}});
  }
  function request(c,phrase,lang,guide,reactOnly=false,difficulty="",answerId,mode='',turn){
   if(c!==current||c.dc?.readyState!=='open')return;
@@ -290,7 +308,7 @@ export const Mic=(()=>{
   if(!accepted.length)return;
   const text=accepted.map(t=>t.transcript.trim()).join(' ');
   c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text,
-   speechAt:turns.find(t=>t.event).start+490,
+   speechAt:turns.find(t=>t.event).start+590,
    uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
  }
  function event(c,e){
@@ -311,11 +329,14 @@ export const Mic=(()=>{
    case 'session.created':case 'session.updated':
     // Per-response instructions replace the session prompt. Keep the teacher,
     // safety rules and last question when applying the short-turn reminder.
-    if(e.session?.instructions)c.instructions=e.session.instructions;
+    if(e.type==='session.created'&&e.session?.audio?.input?.transcription?.prompt){
+    c.asr=e.session.audio.input.transcription;c.cueId=0;
+   }
+   if(e.session?.instructions)c.instructions=e.session.instructions;
     return;
    case 'input_audio_buffer.speech_started':{
     if(!id||c.turns.has(id))return;
-    c.turns.set(id,{start:now-490,overlap:!c.manual&&!!(c.clipText||c.speaking||now-c.ended<410),
+    c.turns.set(id,{start:now-590,overlap:!c.manual&&!!(c.clipText||c.speaking||now-c.ended<410),
      echo:c.clipText||c.page?.script||c.echo,hint:c.page?.onSpeech||c.clipSpeech});
     listen(c,id,c.turns.get(id));
     return;
@@ -324,7 +345,7 @@ export const Mic=(()=>{
     const turn=c.turns.get(id);
     if(!turn)return;
     release(c,id);
-    turn.signal=assess(c.meter.samples,turn.start,now-350,turn.overlap);
+    turn.signal=assess(c.meter.samples,turn.start,now-375,turn.overlap);
     yieldHint(c,turn,turn.signal);
     turn.timer=setTimeout(()=>finish(c,id,null),5000);
     return;
@@ -361,6 +382,7 @@ export const Mic=(()=>{
     break;
    }
    case 'error':
+    if(e.error?.event_id?.startsWith('asr-topic-')){c.skipHints=true;return}
     if(['response_cancel_not_active','output_audio_buffer_clear_failed','item_delete_invalid_item_id'].includes(e.error?.code))return;
     return fail(c,'REALTIME');
    case 'response.done':{
@@ -422,7 +444,7 @@ export const Mic=(()=>{
   audio.autoplay=true;audio.setAttribute('playsinline','');audio.hidden=true;
   document.body.append(audio);
   const c=current={api,notify,audio,manual,speaking:false,turns:new Map(),ended:-Infinity,echo:'',
-   pageNumber:0,pageIds:new Set(),cancelledPages:new Set()};
+   cueId:0,pageNumber:0,pageIds:new Set(),cancelledPages:new Set()};
   c.timeout=setTimeout(()=>fail(c,'TIMEOUT'),19000);
   try{
    if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)throw Error('UNSUPPORTED');
@@ -472,5 +494,5 @@ export const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,hold,remember,get recent(){return current?.recent||[]},localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(...args){if(current)request(current,...args)},get receiving(){return !!current?.turns.size},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,hold,subject,remember,get recent(){return current?.recent||[]},localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(...args){if(current)request(current,...args)},get receiving(){return !!current?.turns.size},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();

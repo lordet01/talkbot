@@ -65,12 +65,14 @@ try{
  await page.addInitScript(coached=>{
   window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];window.directions=[];window.readings=[];
   document.addEventListener('click',()=>window.clicks++);
-  // Keep a strong mock foreground signal, including during a barge-in.
+  // A steady tone is correctly learned as background. Give the simulated
+  // VAD a short foreground burst followed by its end-of-speech delay.
+  let foreground=false;
   window.AudioContext=class{
    state='running';currentTime=0;
    createMediaStreamSource(){return {connect(){}}}
    createBiquadFilter(){return {frequency:{},connect(){}}}
-   createAnalyser(){return {getFloatTimeDomainData(wave){wave.fill(.25)}}}
+   createAnalyser(){return {getFloatTimeDomainData(wave){wave.fill(foreground ? .25 : .002)}}}
    createDelay(){return {delayTime:{},connect(){}}}
    createGain(){return {gain:{setTargetAtTime(){}},connect(){}}}
    createMediaStreamDestination(){return {stream:{getAudioTracks:()=>[{stop(){},enabled:true}]}}}
@@ -96,11 +98,15 @@ try{
   let channel,counter=0;
   function emit(type,data={}){channel.onmessage({data:JSON.stringify({type,...data})})}
   window.startSpeech=()=>{
+   foreground=true;
    const item_id='speech'+(++counter);
    emit('input_audio_buffer.speech_started',{item_id});
    return item_id;
   };
-  window.finishSpeech=(item_id,text)=>{
+  window.finishSpeech=async(item_id,text)=>{
+   await new Promise(resolve=>setTimeout(resolve,190));
+   foreground=false;
+   await new Promise(resolve=>setTimeout(resolve,440));
    emit('input_audio_buffer.speech_stopped',{item_id});
    emit('conversation.item.input_audio_transcription.completed',{item_id,transcript:text});
   };

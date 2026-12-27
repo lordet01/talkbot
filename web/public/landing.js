@@ -76,6 +76,16 @@ export const tutorDirection=[
  'Start by getting acquainted. Match the child’s tone, answer their question or join their pretend play. Never start an unrelated activity, meal or outing. Let a shared moment stand without another question.',
  'Do not teach on every turn. After they try, continue playing in Korean. Never demand repetition or discuss levels, scores or recording. If unsure or reluctant, use Korean only and give them time.'
 ].join(' ');
+export function transcriptionPrompt(state){
+ const shortTurns=[
+  '가까운 한 아이만 받아쓰세요. 주로 한국어로 놀다가 영어 인사나 단어를 따라 말합니다. 발음이 서툴고 받침이 약할 수 있습니다.',
+  '한국어와 영어는 각각 들리는 언어로 적으세요. 짧은 대답, 동물 소리, 기차 소리도 말입니다. 주변 대화나 기기 소리뿐이면 적지 마세요.',
+  '발음 참고: 안녕, 부끄러워, 쫑긋, 멍멍, 야옹, 크아앙, 칙칙폭폭, 강아지, 토끼, 고양이, 공룡, 기차, 사과, 그림책, 파란색. Hi, hello, bunny, cat, dog, train, sea, apple, blue.',
+  state.buddy===TALKY?'토끼 영어 선생님은 토키(Talky)입니다.':''
+ ].join(' ');
+ return (welcoming(state)?shortTurns+' ':'')+
+  'Transcribe only the foreground learner talking with their language tutor. Keep short English replies in English, including yes, no, and polite offers. The learner may switch between English, Korean, Japanese and Mandarin. Keep each phrase in its spoken language. Ignore background voices, music and echoes. Never translate, complete an answer or guess numbers. 한국어 계산 질문은 연산 기호와 수를 들리는 그대로 받아쓰세요. 계산하지 마세요.';
+}
 export const resting=stage=>['rest','quiet','easy','restHello','watch','korean','listeningOnly','justPlay','justSound'].includes(stage);
 export const requestsEnglish=text=>/(?:영어로|영어표현|영어단어|howdoyousay.+inenglish)/.test(normal(text))&&!refuse.test(normal(text));
 // Keep the English question for matching answer cues, without playing an
@@ -357,7 +367,12 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(!line||!welcoming(line)||line.math||line.study||line.safety||line.care||safetyRisk(text)||supportive(text))return null;
  const active=line.landing;
  if(line.lang===0&&!active)return null;
- const t=normal(text);
+ // Limit common child pronunciations to the play router. The original
+ // words remain intact for captions, safety, commands and progress.
+ const t=normal(text).replace(/강아디(?=가|는|랑|를|이름|좋|조아|$)/g,'강아지')
+  .replace(/공뇽(?=이|을|할|좋|조아|$)/g,'공룡').replace(/조아(해|요|해요)?$/,'좋아$1')
+  .replace(/영어로모야$/,'영어로뭐야').replace(/시퍼$/,'싶어')
+  .replace(/^영어(는)?시러$/,'영어$1싫어').replace(/^해써$/,'했어');
  const {stage}=active||{};
  const topic=Object.prototype.hasOwnProperty.call(topics,active?.topic)?active.topic:'hello';
  // Resolve a demonstrative only from a currently active word, never from
