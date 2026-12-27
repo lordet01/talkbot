@@ -118,10 +118,9 @@ Firebase 전용 프로젝트 `dorani-talkbot-7fa3`의 Google 제공자가 활성
 서버 경로는 `~/works/dorani`다. 공개 접점은 터널과 연결되는 app 한 개다. 호스트의 13500 포트는 루프백에서만 열린다. 텍스트용 tutor는 토키데이 내부 Docker 네트워크에만 연결된다. GPU와 기존 서비스는 사용하지 않는다.
 
 - 신규 설치는 프로젝트 루트에서 `sh web/ops/bootstrap.sh`로 진행한다. 이미 설치된 서버에서는 초기화하지 않는다.
-- 프로젝트 루트에서 `sh web/ops/check.sh`로 검사하고 관련 변경만 `main`에 커밋해 푸시한다. node1.gpu의 `talkyday-main.timer`가 약 30초 간격으로 공개 저장소의 main을 확인한다. 즉시 확인하려면 서버에서 `systemctl --user start talkyday-main.service`를 실행한다. 다른 브랜치와 PR, 미커밋 파일은 배포하지 않는다.
-- 서버는 이전에 검증한 커밋을 이어 가는 변경만 받는다. 실행할 이미지로 네트워크와 운영 데이터가 없는 임시 컨테이너에서 문법, 서비스, 영어 학습, 반복 대화 검사를 진행한다. 동일 버전이 정상 응답하면 재시작을 생략한다. 변경이 있으면 DB와 터널을 유지하고 웹 컨테이너만 교체한다. 새 앱이 서버 안에서 정상 응답하지 않으면 이전 앱으로 복구한다.
-- 서버에서 `cat main-sync/verified`로 공개 검증을 마친 커밋과 릴리스를 확인한다. 실패 원인은 `journalctl --user -u talkyday-main.service -n 80`에서 확인한다. 빌드나 앱 검사 실패 시 다음 커밋으로 재시도한다. 일시 오류를 해결하고 같은 커밋을 다시 검사하려면 서버 작업 폴더에서 `truncate -s 0 main-sync/failed` 후 서비스를 실행한다.
-- 첫 설치 및 검토한 배포 도구 갱신은 Git 저장소 루트에서 `sh web/ops/install-main-sync.sh "$(git rev-parse origin/main)"`으로 한다. 서버 로그인 없이도 사용자 타이머가 동작하도록 설정된 환경이 필요하다. Dockerfile이나 Compose 변경은 검토 후 `sh web/ops/deploy.sh`로 직접 배포한다. 호스트의 스크립트와 서비스 설정은 새 커밋에서 자동으로 교체하지 않는다. 작업 중 자동 배포를 멈추려면 서버에서 `systemctl --user disable --now talkyday-main.timer`를 실행하고 진행 중인 배포가 끝났는지 확인한다. 재개할 때는 `systemctl --user enable --now talkyday-main.timer`를 실행한다.
+- 웹앱 변경은 `main`에 커밋한 뒤 Git 저장소 루트에서 `sh web/ops/deploy.sh --publish-main`을 실행한다. 한 번의 명령으로 커밋한 소스만 임시 폴더에 추출하고 의존성 설치, 문법 검사, 서비스와 대화 테스트, GitHub 푸시, 운영 배포와 공개 검증까지 진행한다. 일반 `git push`나 다른 기기에서의 병합만으로는 배포되지 않는다. 서버에 GitHub 자격 증명이나 상시 배포 작업을 두지 않는다.
+- 푸시 전 검사에 실패하면 배포하지 않는다. 푸시 뒤에는 원격 main이 검사한 커밋과 일치해야 배포한다. 동일 버전이 정상 응답하면 재시작을 생략한다. 변경이 있으면 DB와 터널을 유지하고 웹 컨테이너만 교체한다. 새 앱이 서버 안에서 정상 응답하지 않으면 이전 앱으로 복구한다.
+- 검증 후 서버의 `releases/<릴리스>/verified-commit`에는 해당 Git 커밋을 남긴다. 푸시 후 배포 오류가 있으면 문제를 해결한 다음 같은 명령으로 재시도한다. 최초 설치나 복구 때는 Git 푸시 없이 작업본을 배포하는 `sh web/ops/deploy.sh`를 사용할 수 있다.
 - 배포 명령은 마지막에 https://talkyday.xyz/ 의 GET·HEAD 버전과 주요 JS·CSS를 로컬 파일과 대조한다. 공개 검증만 다시 하려면 `node web/ops/verify-release.mjs` 뒤에 원하는 버전 태그를 붙인다. 공개 검증이 실패하면 배포된 컨테이너 상태와 터널 응답을 확인한다.
 - 홈 화면은 표시 중일 때 15초마다, 다시 활성화되거나 연결이 복구될 때, 대화를 끝내고 홈으로 돌아올 때 버전을 확인한다. 대화, 기록 열람, 설정, 로그인 중에는 자동 새로고침을 미룬다. 새로고침 때 쿠키와 학습 정보를 지우지 않는다. 자동 갱신 도입 전에 열어 둔 탭은 최초 한 번 직접 새로고침한다.
 - 서버 작업 폴더에서 `docker compose -p dorani ps`로 앱 상태를, `cat public-origin`으로 마지막 배포 주소를 확인한다. 임시 터널의 로그는 `docker compose -p dorani-edge -f web/ops/edge.yml logs`, 고정 터널의 로그는 `docker compose -p dorani-fixed -f web/ops/talkyday.yml logs`로 조회한다.

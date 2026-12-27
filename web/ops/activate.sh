@@ -12,27 +12,13 @@ if test -n "$previous" && test "$origin" = https://talkyday.xyz &&
    diff -qr "releases/$previous/web" "$target/web" >/dev/null &&
    diff -qr "releases/$previous/sites" "$target/sites" >/dev/null &&
    curl -fsS --max-time 3 -H "Host: talkyday.xyz" http://127.0.0.1:13500/ | grep -F "name=\"talkyday-release\" content=\"$previous\"" >/dev/null; then
-  unchanged=1
-  image=$previous
-else
-  unchanged=0
-  image=$release
-  (cd "$target" && docker build -f web/Dockerfile -t "dorani-web:$release" .) > "$release.log" 2>&1 || { tail -12 "$release.log" >&2; exit 1; }
-fi
-# Test the exact candidate image before it can access live credentials or data.
-if test -n "${2:-}"; then
-  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
-    --tmpfs /tmp:size=96m,mode=1777 --pids-limit 256 --memory 768m --cpus 2 \
-    -v "$2/web/test:/srv/web/test:ro" -v "$2/web/ops:/srv/web/ops:ro" -v "$2/docs:/srv/docs:ro" \
-    "dorani-web:$image" sh ops/check.sh >&2
-fi
-if test "$unchanged" = 1; then
   test "$release" != "$previous"
   find "$target" -depth -delete
   echo "Unchanged release $previous. Skipping restart." >&2
   printf "%s %s\n" "$previous" "$origin"
   exit 0
 fi
+(cd "$target" && docker build -f web/Dockerfile -t "dorani-web:$release" .) > "$release.log" 2>&1 || { tail -12 "$release.log" >&2; exit 1; }
 # The fixed domain is committed only after the named tunnel passes its HTTPS check.
 current=$(sed -n "s/^PUBLIC_ORIGIN=//p" .env 2>/dev/null || true)
 case "$current" in
