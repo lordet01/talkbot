@@ -1,3 +1,4 @@
+import {playbackGate} from './phone-audio.js';
 // Only short-lived levels and item IDs live here. Never keep a recording.
 const supported=/[\p{Script=Hangul}\p{Script=Latin}\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u;
 const letter=/\p{L}/u;
@@ -49,7 +50,7 @@ export function assess(samples,start,end,overlap){
  return {overlap,weak:speech<threshold,strong:speech>=Math.max(-28,threshold+4)};
 }
 
-export async function monitor(stream,manual){
+export async function monitor(stream,manual,speaker=null){
  const Audio=window.AudioContext||window.webkitAudioContext;
  let context,timer,processed;
  const samples=[];
@@ -67,6 +68,7 @@ export async function monitor(stream,manual){
   if(context.state==='suspended')await Promise.race([context.resume(),new Promise(r=>setTimeout(r,180))]);
   // Keep the native RTC track on browsers where Web Audio cannot start.
   // The short delay preserves consonants while the gate detects an onset.
+  const gate=speaker?playbackGate():null;
   let volume,until=0;
   if(context.state==='running'){
    const delay=context.createDelay(.1);
@@ -87,7 +89,11 @@ export async function monitor(stream,manual){
    samples.push({t:performance.now(),db});
    if(volume){
     const now=context.currentTime;
-    if(db>-39)until=now+.32;
+    if(gate){
+     const result=gate(now,db,speaker.level());
+     if(result.open)until=now+(result.shield ? .09 : .32);
+     else if(result.shield)until=Math.min(until,now+.025);
+    }else if(db>-39)until=now+.32;
     const open=now<until;
     volume.gain.setTargetAtTime(open?1:0,now,open ? .004 : .025);
    }

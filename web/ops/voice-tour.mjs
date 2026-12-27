@@ -20,7 +20,9 @@ const api=makeApp({env,verify:async()=> 'guardian-test',transport:async (url,opt
 }}).listen(34926,'127.0.0.1');
 await once(api,'listening');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--disable-audio-input']});
-const page=await browser.newPage({viewport:{width:390,height:844}});
+const android=process.argv.includes('--android');
+const page=await browser.newPage({viewport:{width:390,height:844},userAgent:android?'Mozilla/5.0 (Linux; Android 14) Chrome/138.0.0.0 Mobile Safari/537.36':undefined});
+if(android)await page.addInitScript(()=>localStorage.setItem('talkbot.install.v1','added'));
 const failures=[];
 const rapport=process.argv.includes('--rapport');
 const compact=process.argv.includes('--compact');
@@ -76,7 +78,9 @@ try{
   };
   window.micStarts=window.micStops=0;
   const track={stop(){window.micStops++},enabled:true};
-  navigator.mediaDevices.getUserMedia=async()=>{
+  window.captureOptions=[];
+  navigator.mediaDevices.getUserMedia=async options=>{
+   window.captureOptions.push(options.audio.echoCancellation);
    window.micStarts++;
    if(window.denyMic)throw new DOMException('Denied','NotAllowedError');
    return {getAudioTracks:()=>[track],getTracks:()=>[track]};
@@ -154,7 +158,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(rapport||voices||interests);
+  assert.ok(rapport||voices||interests||compact);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -335,9 +339,19 @@ try{
   await stopped(3);await wait('.rejoin');await noKeyboard();
   await press('voice');await wait('[data-do=allow]');
   assert.equal(await page.evaluate(()=>window.micStarts),4);
-  await press('close');await press('settings');await press('soundSettings');await press('manual');
+  await press('close');await press('settings');await press('soundSettings');
+  if(android){
+   assert.deepEqual(await page.evaluate(()=>window.captureOptions),Array(4).fill({exact:false}));
+   const option=page.locator('[data-do=mediaSound]');
+   assert.equal(await option.getAttribute('aria-checked'),'true');
+   await press('mediaSound');
+   assert.equal(await option.getAttribute('aria-checked'),'false');
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('dorani-appearance'))[5]),false);
+  }else assert.equal(await page.locator('[data-do=mediaSound]').count(),0);
+  await press('manual');
   await press('close');await press('voice');await press('allow');await wait('.hold');
   await noKeyboard();
+  assert.equal(await page.evaluate(()=>window.captureOptions.at(-1)),true);
   await press('home');await wait('[data-do=start]');await stopped(4);
   assert.deepEqual(failures,[]);
   console.log('Compact voice-only layout, consent, microphone denial, retry, stop, restart, backgrounding and opt-in push-to-talk passed.');

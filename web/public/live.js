@@ -13,6 +13,7 @@ import {chooseGame,beginGame,gameView,gameInput,gameChoose,gameRequest,interestF
 import {letterCard,mountLetter} from './letters.js';
 import {recordsCard,mountRecords} from './records.js';
 import {makeHistory} from './history.js';
+import {androidMedia} from './phone-audio.js';
 import {Mic} from './mic.js';
 import {asksToRepeat} from './speech-gate.js';
 import {spokenHelp,waitForAnswer,asksForTime,asksForModel} from './spoken-help.js';
@@ -40,7 +41,7 @@ const buddies = [
  ['별빛 요정','안녕, 난 루루야!','반짝반짝, 루루를 불러 줘!'],
  ['호주 토끼 선생님','안녕, 토키 선생님이야!','우리말로 놀면서 영어도 배워 보자!']
 ].map((copy,i)=>[roster[i].id,roster[i].name,...copy]);
-const s={lang:1,immersion:false,buddy:TALKY,hint:0,caption:0,show:false,home:true,skin:'cream',size:'normal',art:'normal',auto:true,manual:false};
+const s={lang:1,immersion:false,buddy:TALKY,hint:0,caption:0,show:false,home:true,skin:'cream',size:'normal',art:'normal',auto:true,manual:false,mediaSound:true};
 const hero=byId('portrait'), talk=byId('talk'), audio=byId('audio'), dialog=byId('dialog'), overlay=byId('overlay');
 const face=makeFace(hero.querySelector('.hero'),audio);
 const icon=(name,cl='')=>`<svg class="ico ${cl}" aria-hidden="true"><use href="#${name}"></use></svg>`;
@@ -170,6 +171,8 @@ function options(content){
 function soundSettings(){
  return options(
   btn('auto','대사 자동 재생 <span class="switch"></span>','auto',`role="switch" aria-checked="${s.auto}"`)+
+  (androidMedia()?'<div>'+btn('mediaSound','미디어 음량으로 듣기 <span class="switch"></span>','auto',`role="switch" aria-checked="${s.mediaSound}"`)+
+   '<small>토키가 자기 목소리에 대답하면 이 기능을 꺼 주세요.</small></div>':'')+
   btn('manual','시끄러운 곳에서 눌러 말하기 <span class="switch"></span>','auto',`role="switch" aria-checked="${s.manual}"`)+
   '<div><h3>함께 쉬기 알림</h3><div class="segments">'+[[0,'끄기'],[5,'5분'],[10,'10분'],[15,'15분']].map(([n,label])=>radio('break:'+n,label,breakMinutes===n)).join('')+'</div></div>');
 }
@@ -222,7 +225,7 @@ function toggleTablet(){
 window.addEventListener('resize',placeTablet);
 function editLook(key,value){
  if(key==='restore')Object.assign(s,{skin:'cream',size:'normal',art:'normal'});
- else if(key==='auto'||key==='manual')s[key]=!s[key];
+ else if(key==='auto'||key==='manual'||key==='mediaSound')s[key]=!s[key];
  else s[key]=value;
  applyLook();saveLook();renderPanel();
 }
@@ -294,11 +297,11 @@ function welcomeAccount(){
 let breakMinutes=0,breakTimer=null;
 try{const n=Number(localStorage.getItem('talky-break'));if([5,10,15].includes(n))breakMinutes=n}catch{}
 const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function saveLook(){try{localStorage.setItem('dorani-appearance',JSON.stringify([s.skin,s.size,s.art,s.auto,s.manual]))}catch{}}
+function saveLook(){try{localStorage.setItem('dorani-appearance',JSON.stringify([s.skin,s.size,s.art,s.auto,s.manual,s.mediaSound]))}catch{}}
 function restoreLook(){
  try{
-  const [skin,size,art,auto,manual]=JSON.parse(localStorage.getItem('dorani-appearance'));
-  if(['cream','mint','sky','lilac'].includes(skin)&&['normal','large'].includes(size)&&['small','normal','large'].includes(art)&&typeof auto==='boolean')Object.assign(s,{skin,size,art,auto,manual:manual===true});
+  const [skin,size,art,auto,manual,mediaSound]=JSON.parse(localStorage.getItem('dorani-appearance'));
+  if(['cream','mint','sky','lilac'].includes(skin)&&['normal','large'].includes(size)&&['small','normal','large'].includes(art)&&typeof auto==='boolean')Object.assign(s,{skin,size,art,auto,manual:manual===true,mediaSound:mediaSound!==false});
  }catch{}
  applyLook();
 }
@@ -1474,7 +1477,7 @@ async function startVoice(){
  stopAudio();problem='마이크 연결 중…';spokenLine='';
  face.warm();
  const tag=profile.historyTag;
- const promise=Mic.start((path,fields)=>api(path,{...fields,tag}),voiceEvent,s.manual,s.buddy);paint();await promise;
+ const promise=Mic.start((path,fields)=>api(path,{...fields,tag}),voiceEvent,s.manual,s.buddy,s.mediaSound,audio);paint();await promise;
 }
 function play(mode='line'){
  if(Mic.listening&&mode!=='math'&&mode!=='study'&&line?.text&&!line.math){
@@ -2005,7 +2008,7 @@ async function action(name,value){
    breakMinutes=n;try{localStorage.setItem('talky-break',String(n))}catch{}
    renderPanel();return;
   }
-  case 'skin':case 'size':case 'art':case 'auto':case 'manual':case 'restore':editLook(name,value);break;
+  case 'skin':case 'size':case 'art':case 'auto':case 'manual':case 'mediaSound':case 'restore':editLook(name,value);break;
   case 'tablet':toggleTablet();break;
   case 'fullscreen':
    await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen());

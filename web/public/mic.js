@@ -1,3 +1,4 @@
+import {androidMedia,microphone,speakerSession} from './phone-audio.js';
 import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
 import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,vocabulary} from './landing.js';
 import {TALKY,isFriend,voiceDirection,narrationDirection} from './friends.js';
@@ -43,6 +44,7 @@ export const Mic=(()=>{
   c.stream?.getTracks().forEach(t=>t.stop());
   c.dc?.close();c.pc?.close();
   c.audio.pause();c.audio.srcObject=null;c.audio.remove();
+  c.speaker?.close();
   if(c.id)c.api('realtime/close',{id:c.id}).catch(()=>{});
  }
  function idle(c){
@@ -85,7 +87,7 @@ export const Mic=(()=>{
   idle(c);
   const tag=String(++c.pageNumber);
   return new Promise(resolve=>{
-   const page=c.page={tag,resolve,onPlayout,onSpeech,script:onSpeech?text:''};
+   const page=c.page={tag,resolve,onPlayout,onSpeech,script:onSpeech||c.speaker?text:''};
    // A timer can abandon a page. It must never advance one.
    page.timer=setTimeout(()=>{if(c.page===page)cancelPage(c)},Math.min(75000,18000+text.length*170));
    const instructions=narrationDirection(c.buddy,text,slow);
@@ -383,7 +385,7 @@ export const Mic=(()=>{
   if(!on)release(c);
   if(on){c.queue=null;idle(c);interrupt(c)}
  }
- async function start(api,notify,manual=false,expectedBuddy=TALKY){
+ async function start(api,notify,manual=false,expectedBuddy=TALKY,mediaSound=true,player=null){
   stop();
   const audio=document.createElement('audio');
   audio.autoplay=true;audio.setAttribute('playsinline','');audio.hidden=true;
@@ -393,9 +395,14 @@ export const Mic=(()=>{
   c.timeout=setTimeout(()=>fail(c,'TIMEOUT'),19000);
   try{
    if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)throw Error('UNSUPPORTED');
-   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false,channelCount:1}});
+   const media=mediaSound&&androidMedia();
+   // Warm under the user's gesture, before permission and SDP round trips.
+   if(media)c.speaker=speakerSession(player);
+   const input=await microphone(navigator.mediaDevices,media);
+   const stream=input.stream;
    if(c!==current){stream.getTracks().forEach(t=>t.stop());return}
-   c.stream=stream;c.meter=await monitor(stream,manual);
+   if(!input.media){c.speaker?.close();c.speaker=null}
+   c.stream=stream;c.meter=await monitor(stream,manual,c.speaker);
    if(c!==current){c.meter.close();return}
    const track=stream.getAudioTracks()[0];
    track.enabled=!manual;
@@ -404,6 +411,7 @@ export const Mic=(()=>{
    pc.ontrack=e=>{
     if(c!==current)return;
     audio.srcObject=e.streams[0]||new MediaStream([e.track]);
+    c.speaker?.attach(audio,audio.srcObject);
     audio.play().catch(()=>fail(c,'PLAYBACK'));
     if(e.track.kind==='audio')notify({type:'remote-audio',stream:audio.srcObject,receiver:e.receiver});
    };
