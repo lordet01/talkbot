@@ -940,7 +940,7 @@ async function handlePicnic(result,e){
  }
  setLine({buddy:s.buddy,lang:s.lang,clip:null,phase:'chat',examples:[],text:phrase,ko:'',
    ...(guided(s)?{landing:{stage:'chat',topic:'hello'}}:{})});
- picnicResult={title:view.title,chooseOutfit:receipt?.complete===1&&!!receipt.completedScene,fruit:state.id==='basket'?(state.choice==='banana'?'🍌':'🍎'):'',sceneIndex:receipt?.completedScene?Math.max(0,receipt.complete-1):receipt?.complete||0,
+ picnicResult={title:view.title,completedScene:receipt?.completedScene,chooseOutfit:receipt?.complete===1&&!!receipt.completedScene,fruit:state.id==='basket'?(state.choice==='banana'?'🍌':'🍎'):'',sceneIndex:receipt?.completedScene?Math.max(0,receipt.complete-1):receipt?.complete||0,
   label:receipt?.completedScene?receipt.completedScene+' 그림 완성!':receipt?.earned?'소풍 그림 조각을 모았어!':'함께 놀아서 즐거웠어!'};
  draw();face.react('joy');journal.add('assistant',phrase,'voice','',{source:'worksheet'});
  if(Mic.listening)await sayTeacher(phrase);
@@ -951,7 +951,11 @@ function conversation(){
  if(picnicGame)return renderPicnicGame();
  if(book.round)return worksheet();
  const showPicnic=line.phase==='picnic'||picnicResult||proposal?.action==='picnic';
- const header='<div class="voice-line"><span class="speaker">'+icon('bubble')+current()[1]+'</span>'+voiceStatus()+(showPicnic?picnicStrip(profile?.picnic):'')+'</div>';
+ // While celebrating the last piece, show the completed picture. Start
+ // the new one at zero only after the next activity begins.
+ const strip=picnicResult?.completedScene&&!profile?.picnic?.finished?
+  {...profile.picnic,scene:picnicResult.completedScene,within:3,complete:picnicResult.sceneIndex}:profile?.picnic;
+ const header='<div class="voice-line"><span class="speaker">'+icon('bubble')+current()[1]+'</span>'+voiceStatus()+(showPicnic?picnicStrip(strip):'')+'</div>';
  if(proposal)return `<div class="talk-view live voice-scene">${header}
    <div class="prompt"><h1 class="phrase voice-proposal">${esc(proposal.text)}</h1>
    <p class="meaning">“응” 또는 “다른 거”라고 말해 봐.</p></div></div>`;
@@ -989,7 +993,7 @@ function conversation(){
     ${picnicResult?renderPicnicResult():book.reward?discovery():''}
     ${heading}
     ${translated?'<p class="meaning">'+esc(gloss)+'</p>':''}
-    ${showPicnic?picnicStrip(profile?.picnic):''}
+    ${showPicnic?picnicStrip(strip):''}
    </div>
    <div class="actions">${controlsForAudio}${assist}</div>
   </div>

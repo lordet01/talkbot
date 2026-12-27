@@ -482,3 +482,12 @@ test('no premature clarification when the remaining VAD fragment is still pendin
  assert.ok(!events.some(e=>e.type==='weak'));
  assert.ok(events.some(e=>e.transcript==='안녕'));
 });
+
+test('the learner can call the teacher after listening and then return to bilingual speech',async t=>{
+ const {sent}=await fixture(t);
+ Mic.subject({landing:{stage:'listeningOnly'}});
+ assert.equal(sent.at(-1).session.audio.input.transcription.language,'ko');
+ Mic.subject({landing:{stage:'word',topic:'train'}});
+ assert.equal(sent.at(-1).session.audio.input.transcription.language,undefined);
+ assert.match(sent.at(-1).session.audio.input.transcription.prompt,/기차/);
+});

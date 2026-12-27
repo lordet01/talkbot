@@ -64,6 +64,8 @@ export function recoverWord(hit,raw,stage,topic){
  if(!listen&&!preference&&!request&&margin<.004)return null;
  if(text.endsWith('배고파')&&(cost>.15||margin<.03))return null;
  if((opening||feeling||listen)&&cost>(margin>.02 ? .18 : .145))return null;
+ if(listen&&/영어|책|동화|소리|음악|게임/.test(compact))return null;
+ if(listen&&stage==='chat'&&(cost>.131||margin<.01))return null;
  if(preference&&!/^(?:(?:나|난|나는|나도) )?(?:강아지|고양이|기차|공룡|토끼|자동차|그림책)[가이] 좋아(?:해)?$/.test(text))return null;
  if(preference&&ratio<.805)return null;
  if(request&&cost>.15&&margin<.025&&(!topic||!text.startsWith(topic)))return null;
@@ -75,7 +77,7 @@ export function recoverWord(hit,raw,stage,topic){
   if(animal[topic]!==text&&!(topic==='기차'&&text==='뿌뿌'))return null;
  }
  if(!sound&&/^(?:멍멍|야옹|칙칙폭폭|부릉부릉|깡충깡충)$/.test(compact))return null;
- if(listen&&!['watch','easy','quiet','rest','start','returning','gesture','called','meet'].includes(stage))return null;
+ if(listen&&!['watch','easy','quiet','rest','start','returning','gesture','called','meet','chat'].includes(stage))return null;
  if(preference&&/싫|말고|못|안좋|좋지|아니|어디|왜|뭐|얼마|자막/.test(compact))return null;
  if(!request&&/영어|우리말|한국어|그림책|뭐야|뭘|어디|할래|말해|아파/.test(compact))return null;
  if(!/^[가-힣 ]+$/.test(text)||compact.length>text.length+5)return null;

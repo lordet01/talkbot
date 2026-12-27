@@ -196,7 +196,7 @@ export const Mic=(()=>{
    // A pet can have an unfamiliar name. Keep only the animal's vocabulary
    // cue while the child is telling the same story, never the name itself.
    const pet=storyAnimal(c.recent);
-   subject(pet&&/이름|꼬리/.test(turn.child)?{landing:{stage:'pet'}}:null);
+   subject({landing:{stage:pet&&/이름|꼬리/.test(turn.child)?'pet':'chat'}});
    const response={metadata:reactOnly?{reaction:'1',tutor:mode}:{tutor:mode}};
    response.conversation='none';
    response.input=[{type:'message',role:'user',content:[
@@ -238,7 +238,8 @@ export const Mic=(()=>{
   const word=story?storyAnimal(c.recent):
    linked?vocabulary(topic==='bunny'?'rabbit':topic||''):null;
   c.localTopic=word?.[0];
-  const cue=line?.activityOptions?'놀이 선택지 '+line.activityOptions:word?word[0]+' ('+word[1]+')':['bookChat','bookCheck'].includes(stage)?'그림책 속 등장인물':'';
+  const listening=stage==='listeningOnly'||stage==='watch'||stage==='easy';
+  const cue=listening?'한국어로 조용히 듣거나 선생님을 다시 부르는 상황. 목소리를 내기 쑥스러워서 당분간 말은 안 하고 듣기만 하고 싶다고 표현할 수 있습니다':line?.activityOptions?'놀이 선택지 '+line.activityOptions:word?word[0]+' ('+word[1]+')':['bookChat','bookCheck'].includes(stage)?'그림책 속 등장인물':'';
   // Keep the existing peer connection and speaking voice. Short responses
   // to an English model and open Korean play have different ASR error modes.
   const play=stage==='listeningOnly'||!!word&&['notice','invite','justPlay','justSound','role','babyRole'].includes(stage);
@@ -248,7 +249,11 @@ export const Mic=(()=>{
   const effects=play&&word?' 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
   const book=['bookChat','bookCheck'].includes(stage)?' 책에 나오는 등장인물을 들을 수 있어요. 예를 들어 강아지, 토끼, 고양이, 공룡, 사람. 없는 말은 쓰지 마세요.':'';
   const prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
-  updateRecognizer(c,'asr-topic-'+(++c.cueId),recognitionInput(prompt,play));
+  const input=recognitionInput(prompt,play);
+  // Apply the language hint only within the Korean listening exchange.
+  // Vocabulary practice and spontaneous English retain automatic detection.
+  if(stage==='listeningOnly')input.transcription.language='ko';
+  updateRecognizer(c,'asr-topic-'+(++c.cueId),input);
  }
  function updateRecognizer(c,event_id,input){
   send(c,{type:'session.update',event_id,session:{type:'realtime',audio:{input}}});
@@ -334,14 +339,23 @@ export const Mic=(()=>{
   clearTimeout(turn.timer);
   // Wait only for an in-flight, near-end segment, never on a normal turn
   // where the local result has already arrived before the transcript.
-  if(!turn.waited&&!turn.overlap&&!c.word&&c.meter.waiting){
-   turn.waited=true;
-   turn.timer=setTimeout(()=>finish(c,id,e),240);
-   return;
+  if(c.stage&&!turn.overlap&&!c.word&&c.meter.waiting){
+   // A transcript can arrive during the second half of the same
+   // utterance. Only delay while there is live near-end evidence.
+   turn.waitUntil??=performance.now()+850;
+   if(performance.now()<turn.waitUntil){
+    turn.timer=setTimeout(()=>finish(c,id,e),85);
+    return;
+   }
   }
   turn.done=true;
   let reason=e?rejectReason(e,turn.signal,turn.echo,c.expectNumber):'unclear';
   // A clear greeting remains actionable if only the name was uncertain.
+  if(reason==='unclear'&&turn.signal?.strong&&!turn.overlap&&c.stage&&
+    /^(?:토키야|토끼야|토키 선생님|선생님)[.!?~ ]*$/.test(e?.transcript?.trim()||'')){
+   // Respond to an isolated call by name. Never score it or act on a command.
+   e={...e,transcript:e.transcript.trim(),local:true};reason=null;
+  }
   if(reason==='unclear'&&turn.signal?.strong&&!turn.overlap&&c.stage&&
     /^(?:안녕|안뇽)[ ,!~]*(?:토키|토끼|토비|톡이|토기|토피)야[.!?~ ]*$/.test(e?.transcript||'')){
    e={...e,transcript:'안녕',local:true};reason=null;
@@ -359,11 +373,18 @@ export const Mic=(()=>{
   resetWord(c);c.handled=performance.now();c.turns.clear();
   const accepted=turns.filter(t=>t.event).map(t=>t.event);
   const raw=turns.map(t=>t.raw).filter(Boolean).join(' ');
-  const allowed=turns.every(t=>!t.overlap&&!t.signal?.weak&&(!t.reason||t.reason==='unclear'||t.reason==='empty'));
+  const allowed=turns.some(t=>!t.signal?.weak)&&turns.every(t=>!t.overlap&&
+   (!t.reason||t.reason==='unclear'||t.reason==='empty'));
   const fragments=turns.length>1;
+  // Some recognizers split at a weak medial consonant. Require a
+  // single acoustic segment spanning the fragments and reject compound
+  // inputs, commands and contradictory topics.
+  const spanning=x&&x.start<=turns[0].start+920&&x.end>=turns.at(-1).start&&
+   x.end-x.start<3100&&turns.length<=3&&x.margin>.009&&x.cost<.167;
+  const sameQuestion=spanning&&x.text.startsWith(c.localTopic||'!')&&x.text.includes(' 영어로 ');
+  const singleFragment=spanning&&x.margin>.019&&x.cost<.135&&accepted.length===1&&letters(raw).length<=4;
   const aligned=x&&x.end>=turns.at(-1).start&&x.start<=performance.now()&&
-   (!fragments||x.start<=turns[0].start+900&&x.end-x.start<3100&&
-    x.margin>.014&&x.cost<.16&&x.text.startsWith(c.localTopic||'!')&&x.text.includes(' 영어로 '));
+   (!fragments||spanning&&(!raw||!accepted.length||sameQuestion||singleFragment));
   let repaired='';
   if(aligned&&allowed&&!c.expectNumber){
    const named=vocabulary(raw);

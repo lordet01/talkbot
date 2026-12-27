@@ -211,3 +211,14 @@ test('a short click during local classification does not discard the previous wo
  assert.deepEqual(accepted,['안녕']);
  decoder.close();
 });
+
+test('name endings apply only to a whole greeting and listening repair respects the requested subject',async()=>{
+ const {recoverWord}=await import('../public/speech-repair.js');
+ const start={...landingLine('start'),lang:1,buddy:TALKY};
+ assert.equal(landingTurn(start,'안녕 토키얌!').line.landing.stage,'called');
+ assert.notEqual(landingTurn(start,'안녕, 토키야 어제 기차 탔어')?.line?.landing?.stage,'called');
+ const acoustic={text:'그냥 듣고 싶어',cost:.105,margin:.035,ratio:.93};
+ assert.equal(recoverWord(acoustic,'','chat'),acoustic.text);
+ for(const text of ['싫어','동화 듣고 싶어','영어 말고','그만','엄마'])
+  assert.equal(recoverWord(acoustic,text,'watch'),null);
+});
