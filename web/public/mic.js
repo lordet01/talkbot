@@ -259,18 +259,22 @@ export const Mic=(()=>{
   // A new topic has no fixed vocabulary or expected answer.
   const short=practice&&!!word;
   const asking=!!word&&['invite','justSound'].includes(stage);
-  const play=opening||stage==='listeningOnly'||sound||asking||openTopic;
-  if((c.cue||'')===cue&&!!c.soundPlay===play&&!!c.practice===short&&!!c.asking===asking)return;
-  c.cue=cue;c.soundPlay=play;c.practice=short;c.asking=asking;
+  const play=opening||stage==='listeningOnly'||sound||asking;
+  const filtered=openTopic&&!!c.meter?.filtered;
+  if((c.cue||'')===cue&&!!c.soundPlay===play&&!!c.practice===short&&!!c.asking===asking&&!!c.filtered===filtered)return;
+  c.cue=cue;c.soundPlay=play;c.practice=short;c.asking=asking;c.filtered=filtered;
   const base=c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy});
   const effects=sound?' 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
   const book=['bookChat','bookCheck'].includes(stage)?' 책에 나오는 등장인물을 들을 수 있어요. 예를 들어 강아지, 토끼, 고양이, 공룡, 사람. 없는 말은 쓰지 마세요.':'';
   let prompt;
-  if(openTopic)prompt='한국 어린이와의 대화입니다. 좋아하는 놀이나 동물, 탈것을 이야기하거나 짧은 영어 인사를 합니다. 아이가 말한 명사를 빠뜨리지 마세요. 영어는 영어로 적으세요. 들리는 말만 적고 추측하지 마세요. Ignore distant voices. Never translate.';
+  if(openTopic)prompt='아이와 한국어로 좋아하는 것, 하고 싶은 것을 이야기하고 있습니다. 말하는 사람의 첫 음절과 명사를 듣고 그대로 적으세요. 새 주제나 거절, 선생님에게 하는 질문도 들리는 대로 적으세요. 영어는 영어로 적으세요. 발음이 서툴어도 들리지 않는 말은 넣지 마세요. Ignore distant voices. Never translate.';
   else if(asking)prompt='현재 화제는 '+cue+'. 우리말로 이야기하며 영어 낱말을 알아보는 중입니다. 아이가 무엇을 영어로 어떻게 부르는지 물을 수 있습니다. 첫 음절과 조사에 유의하세요. 다른 언어, 다른 주제, 거절도 들린 그대로 적으세요. 추측하거나 답하지 마세요. Ignore nearby background voices. Never translate.';
   else if(short)prompt='현재 화제는 '+cue+'. Listen for a short learner utterance. Transcribe English words in English, preserve Korean or a language change as spoken. Include initial consonants. Do not guess or translate. Ignore the teacher and background.';
   else prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
+  // Do not suppress a quiet initial syllable twice on a topic change.
+  // Keep server filtering for the raw track and older Web Audio fallback.
   const input=recognitionInput(prompt,play);
+  if(filtered)input.noise_reduction=null;
   if(asking||stage==='listeningOnly')input.transcription.language='ko';
   updateRecognizer(c,'asr-topic-'+(++c.cueId),input);
  }

@@ -66,7 +66,11 @@ export function recoverWord(hit,raw,stage,topic){
  if(!compact&&(opening&&margin<.012||sound&&cost>.11&&margin<.05))return null;
  if(sound&&/뭐|누구|언제|어디|해줘|오늘|할까|친구|안녕|왜|같이|싫|아파/.test(compact))return null;
  if(opening&&/나비|친구|누구|뭐|어디|왜|오늘/.test(compact))return null;
- if(preference&&/피자|팽이|비행기|사과|바나나|친구|동생|얼마|요즘|음료|계산|사탕|나비야|커피|장난감|가격|주세요/.test(compact))return null;
+ // Even a noun outside the learning vocabulary can be a valid
+ // preference. Do not substitute a known word in a complete sentence.
+ const stated=preference&&compact.match(/^(?:나는|나도|난)?([가-힣]{2,})[이가는은](?:더)?[좋조]아(?:해)?(?:요)?$/);
+ if(stated&&!text.split(' ').some(token=>token.slice(0,-1)===stated[1]))return null;
+ if(preference&&/오늘|날씨|비가와|비가온|눈이와|눈이온|보다|말고|나비|피자|팽이|비행기|사과|바나나|친구|동생|얼마|요즘|음료|계산|사탕|나비야|커피|장난감|가격|주세요/.test(compact))return null;
  // A recognisable alternate, language request or correction always wins.
  if(/(?:먹고|자고|보고|읽고|가고)싶|싫어|무서워|하지마|잠깐|다른거|기다려|대신|nope|dont|거절/.test(compact))return null;
  if(!opening&&!feeling&&!listen&&!preference&&!request&&!sound)return null;
@@ -77,6 +81,14 @@ export function recoverWord(hit,raw,stage,topic){
  if(listen&&stage==='chat'&&(cost>.131||margin<.01))return null;
  if(preference&&!/^(?:(?:나|난|나는|나도) )?(?:강아지|고양이|기차|공룡|토끼|자동차|그림책)[가이] 좋아(?:해)?$/.test(text))return null;
  if(preference&&ratio<.805)return null;
+ // A guessed preference can steer a whole exchange. With no transcript
+ // require both a consistent duration and separation from alternatives.
+ if(preference&&!compact){
+  const clear=cost<.135&&margin>.03;
+  const durationMatch=ratio>=.90&&cost<=.16&&margin>=.012;
+  if(margin<.006||ratio<(clear ? .82 : .85))return null;
+  if(cost>.14&&margin<.035&&!durationMatch)return null;
+ }
  if(request&&cost>.15&&margin<.025&&(!topic||!text.startsWith(topic)))return null;
  if(sound&&!['notice','justPlay','justSound','invite','role','babyRole'].includes(stage))return null;
  if(preference&&(cost>.18&&margin<.033||cost>.14&&margin<.006||cost>.125&&margin<.004&&!topic&&!!compact))return null;

@@ -30,7 +30,13 @@ export function distance(a,b){
  for(let i=0;i<19;i++){const d=a[i]-b[i];sum+=d*d}
  return sum;
 }
+// Competing weather, food and comparative phrases can veto an
+// acoustic preference. The dialogue allow-list never emits these.
+const alternatives=['나비가','사과가','토끼가','기차가','강아지가','고양이가'];
 export const families=[
+ [['오늘','지금',''],['비가','눈이'],['와','온다']],
+ [['기차','강아지','나비','토끼'],['보다'],alternatives,['좋아']],
+ ...alternatives.map(noun=>[[noun],[noun],['좋아']]),
  [['','나','나는','난','나도'],['부끄러워','무서워','배고파','피곤해','쑥스러워','슬퍼','행복해','심심해','졸려','신나','배불러','더워','아파','재밌어']],
  [['','나','지금','그냥'],['듣고 싶어','먹고 싶어','자고 싶어','가고 싶어','보고 싶어','읽고 싶어','하고 싶어','놀고 싶어','알고 싶어','갖고 싶어','말하고 싶어','사고 싶어']],
  [['','안녕','안뇽','안녕하세요'],['토키야','토끼야','선생님','친구야']],

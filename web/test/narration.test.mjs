@@ -7,7 +7,7 @@ import {friends,TALKY,deviceVoice,voiceDirection} from '../public/friends.js';
 
 // No microphone, sockets or timers outside this fixture. The data channel is
 // ordered, but model completion and playout are independent state transitions.
-async function fixture(t,manual=false,buddy=TALKY){
+async function fixture(t,manual=false,buddy=TALKY,filtered=false){
  const sent=[],events=[],apiCalls=[];
  const dc={readyState:'open',close(){this.readyState='closed'},send(data){sent.push(JSON.parse(data))}};
  const track={stop(){}};
@@ -23,6 +23,24 @@ async function fixture(t,manual=false,buddy=TALKY){
   for(const [key,original] of originals)if(original)Object.defineProperty(globalThis,key,original);else delete globalThis[key];
  });
  stub('window',globalThis);
+ let processor;
+ if(filtered){
+  const node={connect(){},disconnect(){}};
+  stub('AudioContext',class {
+   state='running';
+   audioWorklet={async addModule(){}};
+   createMediaStreamSource(){return node}
+   createBiquadFilter(){return {...node,frequency:{}}}
+   createMediaStreamDestination(){return {stream:{getAudioTracks:()=>[track]}}}
+   async close(){}
+  });
+  stub('AudioWorkletNode',class{
+   constructor(){processor=this}
+   connect(){}
+   disconnect(){}
+   port={postMessage(){},close(){}};
+  });
+ }
  stub('document',{body:{append(){}},createElement:()=>({remove(){},pause(){},setAttribute(){}})});
  stub('navigator',{mediaDevices:{getUserMedia:async()=>({getAudioTracks:()=>[track],getTracks:()=>[track]})}});
  stub('performance',{now:()=>clock});
@@ -48,7 +66,7 @@ async function fixture(t,manual=false,buddy=TALKY){
   emit('conversation.item.input_audio_transcription.completed',{item_id,transcript});
  }
  function tick(ms){clock+=ms;t.mock.timers.tick(ms)}
- return {dc,sent,track,events,apiCalls,emit,create,audio,done,transcript,hear,tick};
+ return {dc,sent,track,processor,events,apiCalls,emit,create,audio,done,transcript,hear,tick};
 }
 test('device fallback prefers one installed bilingual voice and respects the requested language',()=>{
  const local=(name,lang)=>({name,lang,localService:true});
@@ -528,7 +546,7 @@ test('first hello, open play, translation and recall update the existing receive
  stage('chat');Mic.remember('우리 강아지 이름은 해님이야','해님이구나!');
  assert.equal(stage('bookAnimal','해님이').prompt,prompt);
  assert.equal(stage('word','cat').language,undefined);
- assert.equal(stage('phrase','cat').model,'gpt-4o-transcribe');
+ assert.equal(stage('phrase','cat').model,'gpt-transcribe');
  assert.ok(sent.every(e=>e.type==='session.update'));
 });
 
@@ -562,9 +580,24 @@ test('a new interest after a phrase has no noun list, previous lesson answer or 
   assert.equal(asked.transcription.language,'ko');
   const next=hear(stage,'cat');
   assert.equal(next.transcription.language,undefined);
-  assert.equal(next.noise_reduction.type,'far_field');
+  assert.equal(next.noise_reduction.type,'near_field');
+  assert.equal(next.transcription.model,'gpt-transcribe');
   assert.doesNotMatch(next.transcription.prompt,/고양이|기차|강아지|토끼|cat|dog|train/);
   assert.match(next.transcription.prompt,/영어/);
   assert.equal(hear('word','cat').noise_reduction.type,'near_field');
  }
+});
+
+test('only a working microphone filter replaces server suppression during a topic change',async t=>{
+ const {sent,processor}=await fixture(t,false,TALKY,true);
+ const stage=stage=>{
+  Mic.subject({landing:{stage,topic:'dog'}});
+  return sent.at(-1).session.audio.input.noise_reduction;
+ };
+ assert.equal(stage('restHello'),null);
+ assert.equal(stage('justSound').type,'far_field');
+ assert.equal(stage('word').type,'near_field');
+ assert.equal(stage('phrase'),null);
+ processor.onprocessorerror();
+ assert.equal(stage('phrase').type,'near_field');
 });

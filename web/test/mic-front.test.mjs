@@ -341,3 +341,31 @@ test('the fast-speech fallback cannot mutate the microphone evidence or manufact
  assert.deepEqual(recognize(rows),first);
  if(first)assert.ok(first.questions.length<=3);
 });
+
+test('competing everyday utterances and uncertain local matches cannot supply a preference',async()=>{
+ const {recoverWord}=await import('../public/speech-repair.js');
+ const x={text:'기차가 좋아',cost:.1,margin:.062,ratio:.98};
+ const hear=(raw,patch={})=>recoverWord({...x,...patch},raw,'restHello');
+ assert.equal(hear(''),x.text);
+ assert.equal(hear('',{cost:.15,margin:.016,ratio:.94}),x.text);
+ assert.equal(hear('',{cost:.15,margin:.016,ratio:.85}),null);
+ for(const alt of ['오늘 비가 와','지금 눈이 온다','기차보다 나비가 좋아','나비가 나비가 좋아','나는 피자가 좋아']){
+  assert.equal(hear(alt),null,alt);
+  assert.equal(hear('',{text:alt}),null,alt);
+ }
+ for(const raw of ['나는 쿠키가 좋아','소방차는 더 좋아요','나 병아리가 조아'])
+  assert.equal(hear(raw),null,raw);
+ for(const patch of [{ratio:.81},{cost:.15,margin:.03,ratio:.85},{margin:.005},{cost:.17,margin:.027}])
+  assert.equal(hear('',patch),null);
+});
+
+test('a child may decline English or ask the teacher a personal question without a forced exercise',()=>{
+ const line={...landingLine('start'),lang:1,buddy:TALKY};
+ const stage=raw=>landingTurn(line,raw)?.line?.landing.stage;
+ for(const raw of ['영어 시러','영어랜 시러','영어가 시러요','영어를 시러'])
+  assert.equal(stage(raw),'rest',raw);
+ for(const raw of ['호키는 뭐 좋아해?','혹시 넌 뭐 좋아해?','혹시 너는 뭘 좋아해요?'])
+  assert.equal(stage(raw),'favourite',raw);
+ assert.notEqual(stage('동생은 뭐 좋아해?'),'favourite');
+ assert.notEqual(stage('영어 실력이 좋아'),'rest');
+});

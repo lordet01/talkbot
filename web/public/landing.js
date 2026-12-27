@@ -408,7 +408,7 @@ export function landingTurn(line,text,cmd,recent=[]){
   .replace(/공뇽(?=이|을|할|좋|조아|$)/g,'공룡').replace(/조아(해|요|해요)?$/,'좋아$1')
   .replace(/^우야(?=토끼|토키)/,'우와').replace(/^(나|난|조금|좀)?뿌끄러워(요)?$/,'$1부끄러워$2')
   .replace(/영어로모야$/,'영어로뭐야').replace(/시퍼$/,'싶어')
-  .replace(/^영어(는)?시러$/,'영어$1싫어').replace(/^해써$/,'했어');
+  .replace(/^영어(?:는|를|가|란|랜|린)?시러(?:요)?$/,'영어싫어').replace(/^해써$/,'했어');
  const {stage}=active||{};
  const topic=Object.prototype.hasOwnProperty.call(topics,active?.topic)?active.topic:'hello';
  // Resolve a demonstrative only from a currently active word, never from
@@ -515,7 +515,7 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(active&&/^(?:(?:너|네|선생님|토키)(?:의)?)?이름(?:이|은)?뭐(?:야|예요|니)$/.test(idea))return next('who','hello');
  if(active&&/^(?:나|저)?(?:다시|또)?왔어(?:요)?$/.test(idea))return next('back','hello');
  if(active&&/^(?:나랑|우리|같이|우리둘이)?친구(?:하자|할래|해줘|해줄래|해요|가되자)$/.test(idea))return next('friend','hello');
- if(active&&line.buddy===TALKY&&/^(?:너는?|넌|토키는|토끼는|포키는|선생님은|(?:또)?혹시(?:는)?)?(?:뭐|뭘|무엇을)(?:가|를)?좋아(?:해|하니|해요)$/.test(idea))return next('favourite','hello');
+ if(active&&line.buddy===TALKY&&/^(?:너는?|넌|토키는|토끼는|포키는|호키는|선생님은|(?:또)?혹시(?:는|넌|너는)?)?(?:뭐|뭘|무엇을)(?:가|를)?좋아(?:해|하니|해요)$/.test(idea))return next('favourite','hello');
  if(stage==='whyPlay'&&agreed)return next('justSound');
  if(stage==='favourite'&&(agreed||/^(?:나도|나도좋아|나도좋아해)$/.test(idea)))return next('storySound','dog');
  if(active&&/^(?:지금|너|너는|선생님|토키는)?(?:지금)?뭐(?:하고있어|해|하니|하세요|해요)$/.test(idea))return next('busy','hello');

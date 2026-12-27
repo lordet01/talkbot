@@ -99,8 +99,10 @@ export async function monitor(stream,manual,speaker=null,onWord=null){
      keep(data.db,data);
      local?.frame(data,performance.now());
     };
+    let filtered=true;
     worker.onprocessorerror=()=>{
-     if(!worker)return;
+     if(!filtered)return;
+     filtered=false;
      local?.close();local=null;hp.disconnect();worker.disconnect();hp.connect(out);
      // Disable adaptive evidence once audio processing has failed.
      samples.length=0;clearInterval(timer);
@@ -108,8 +110,9 @@ export async function monitor(stream,manual,speaker=null,onWord=null){
     hp.connect(worker);worker.connect(out);
     processed=out.stream.getAudioTracks()[0];
     if(speaker)timer=setInterval(()=>worker.port.postMessage(speaker.level()),20);
-    return {close,samples,processed,get waiting(){return local?.waiting},playing(active){
-     worker.port.postMessage(active);local?.reset();
+    return {close,samples,processed,get filtered(){return filtered},get waiting(){return local?.waiting},playing(active){
+     if(filtered)worker.port.postMessage(active);
+     local?.reset();
     }};
    }catch{hp.disconnect();worker?.disconnect();worker?.port.close();worker=null}
   }
