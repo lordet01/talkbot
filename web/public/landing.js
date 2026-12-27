@@ -8,7 +8,7 @@ import {asksToRepeat} from './speech-gate.js';
 const topics={
  bunny:['토끼','깡충깡충, 토끼다!',/토끼|토깽|깡충|깡총|쫑긋|긴귀|귀가길|귀길|귀크|토키야/,/^(?:버니|바니|래빗|래빗트)$/,'Hi, bunny!','안녕, 토끼야!','같이 깡충 뛰어 보자!','Shall we hop?'],
  dog:['강아지','강아지가 왔네. 멍멍!',/강아지|멍멍|댕댕/,/^도그$/,'Hi, dog!','안녕, 강아지야!','같이 달려 보자!','Shall we run?'],
- cat:['고양이','야옹! 고양이가 살금살금.',/고양이|야옹|냥이/,/^캣$/,'Hi, cat!','안녕, 고양이야!','같이 놀자!','Shall we play?'],
+ cat:['고양이','야옹! 고양이가 왔네.',/고양이|야옹|냥이/,/^캣$/,'Hi, cat!','안녕, 고양이야!','같이 놀자!','Shall we play?'],
  dinosaur:['공룡','크앙! 공룡 발소리가 쿵쿵!',/공룡|티라노|트리케라|브라키오/,/^(?:다이노소어|다이너소어)$/,'Hi, dinosaur!','안녕, 공룡아!','우리도 쿵쿵 걸어 보자.','Shall we stomp?'],
  train:['기차','기차가 출발해. 칙칙폭폭!',/기차|기관차|칙칙폭폭/,/^트레인$/,'A train!','기차다!','기차 타고 떠나 보자!','Shall we ride?'],
  car:['자동차','부릉부릉, 자동차다!',/자동차|붕붕|부릉|소방차|경찰차/,/^카$/,'A car!','자동차다!','같이 타고 떠나 보자!','Shall we ride?'],
@@ -113,7 +113,10 @@ const opening=stage=>['meet','called','wave','namedWave','who'].includes(stage);
 // Match the whole utterance. "Hi, Talky, I saw a dog" has an idea of
 // its own. Nor should "Hi, bunny!" interrupt the current practice phrase.
 function salutation(t){
+ // With split VAD, either the address or the hello may be repeated.
+ // Match the *whole* exchange. A sentence with a new idea takes priority.
  if(/^(?:안녕+|안뇽|안녕하세요)(?:토키야|토끼야){2}$/.test(t))return 'called';
+ if(/^(?:토키(?:야|선생님)?)?(?:안녕(?:하세요)?|안뇽){1,2}(?:토키(?:야|선생님)?){1,2}$/.test(t))return 'called';
  // Some recognizers split 토키야 into 톡이야 or soften the consonant.
  // Only accept these variants in a complete greeting, never inside a story.
  if(/^(?:안녕+|안뇽|안녕하세요|하이|hello|hi)(?:톡이야|토기야|토퀴야|토키안|토키얌|토키양)$/.test(t))
@@ -367,7 +370,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'snackCheck':return topic==='apple'?line('사과 얘기구나! 어떤 색인지 한 번 더 들려줘.'):null;
   case 'snackDetail':return snack(topic)?line('맛있겠다! '+ko+' 한 입 나눠 먹을까?'):null;
   case 'snack':return snack(topic)?line(ko+'가 먹고 싶구나! '+(topic==='apple'?'아삭아삭, 무슨 색 사과가 좋아?':topic==='banana'?'껍질을 쏙 벗겨 볼까?':'커다란 딸기 하나는 어때?')):null;
-  case 'listeningOnly':return line('편하게 들어 봐. 내 그림책 속 작은 새가 포르르 날아올랐어.');
+  case 'listeningOnly':return line('편하게 들어 봐. 작은 새가 파란 하늘을 날고 있어.');
   case 'whyPlay':return line(['dog','cat','bunny','dinosaur'].includes(topic)?ko+'랑 인사해 보려고 그랬어. '+sound:'너랑 같이 놀고 싶어서 그랬어!');
   case 'justPlay':return line(sound+' 같이 놀자!');
   case 'justSound':return line(playAlong[topic][1]);

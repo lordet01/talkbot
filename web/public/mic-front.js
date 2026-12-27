@@ -5,7 +5,7 @@ import {playbackGate} from './phone-audio.js';
 // 20 ms ticks. Keep levels only. No audio recordings or per-frame sorting.
 export function roomGate(){
  const history=new Uint8Array(160),bins=new Uint16Array(101);
- let pos=0,count=0,floor=-60,mask=0,until=0,peak=-100;
+ let strong=0,pos=0,count=0,floor=-60,mask=0,until=0,peak=-100;
  return (now,db,playback)=>{
   const shield=!!playback?.shield;
   // Do not learn the device speaker as room noise.
@@ -23,11 +23,17 @@ export function roomGate(){
   }
   const limit=count<12?-23:Math.max(-45,Math.min(-12,floor+7));
   const allowed=!shield||playback.open;
-  mask=((mask<<1)|Number(allowed&&db>limit))&7;
-  // Two observations before opening. A cup click alone can't start a word.
-  const active=allowed&&(mask===3||mask>=5);
+  // In a busy room a brief rise in background speech can look like a
+  // second speaker. Require a clear onset or a sustained quieter vowel.
+  // The 140 ms look-behind keeps its attack. Use the normal threshold
+  // immediately inside a word and leave the echo/barge-in test alone.
+  const busy=count>=12&&floor>-49&&!shield&&now>=until;
+  strong=((strong<<1)|Number(allowed&&db>limit+3.5))&7;
+  mask=((mask<<1)|Number(allowed&&db>limit+(busy?1.2:0)))&15;
+  const recent=mask&7;
+  const active=allowed&&(recent===3||recent>=5)&&(!busy||strong!==0||mask===15);
   if(active)until=now+(shield ? .12 : .34);
-  if(!allowed){until=0;mask=0}
+  if(!allowed){until=0;mask=strong=0}
   peak=Math.max(db,peak-.45);
   // Bring up quiet syllables only after detection. Raw dB and echo tests
   // remain unchanged by this gain. Do not boost while the speaker is loud.

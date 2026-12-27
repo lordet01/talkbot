@@ -462,7 +462,11 @@ test('Korean landing uses the short greeting input mode without altering immersi
 
 test('a repeated teacher name is a greeting and a shy child can greet without starting a lesson',()=>{
  const ask=(stage,text)=>landingTurn({...landingLine(stage),lang:1,buddy:5},text);
- assert.equal(ask('start','안녕 토키야. 토키야.')?.line?.landing.stage,'called');
+ for(const t of ['안녕 토키야. 토키야.','토키야. 안녕 토키 토키야.','안녕하세요? 안녕 토키야.','안녕 토키 선생님']){
+  for(const stage of ['start','returning'])assert.equal(ask(stage,t)?.line?.landing.stage,'called',t);
+ }
+ for(const t of ['안녕 안녕 토키야! 기차 좋아해','토키야 안녕. 그만','토키야, 안녕 하지 마','안녕 엄마, 안녕 토키야'])
+  assert.notEqual(ask('start',t)?.line?.landing?.stage,'called',t);
  assert.notEqual(ask('start','안녕 토키야. 토키야. 기차가 좋아')?.line?.landing.stage,'called');
  assert.equal(ask('watch','안녕')?.line?.landing.stage,'restHello');
 });

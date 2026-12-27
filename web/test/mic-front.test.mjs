@@ -56,6 +56,21 @@ test('background adaptation is per call, shields speaker spill and keeps near in
  assert.ok(busy.open);
 });
 
+test('a short rise in cafe noise does not trigger a turn but a quiet sustained vowel does',()=>{
+ const gate=roomGate();
+ let tick=0;
+ const next=db=>gate(++tick*.02,db);
+ for(let i=0;i<180;i++)next(-38);
+ // A pair of raised background frames would open a two-tick gate.
+ for(const db of [-29,-29,-38,-38,-38])assert.equal(next(db).open,false);
+ for(let i=0;i<3;i++)assert.equal(next(-29).open,false);
+ assert.equal(next(-29).active,true);
+ assert.equal(next(-30).active,true);
+ for(let i=0;i<30;i++)next(-38);
+ assert.equal(next(-26).open,false);
+ assert.equal(next(-29).active,true);
+});
+
 test('confidence belongs to words, and echo and language checks still precede any dialogue action',()=>{
  const prob=(word,p,q)=>({transcript:word+'.',logprobs:[{token:word,logprob:p},{token:'.',logprob:q}]});
  assert.equal(rejectReason(prob('Blue',-.15,-7)) ,null);

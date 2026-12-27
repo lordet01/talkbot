@@ -467,7 +467,11 @@ export const Mic=(()=>{
    case 'input_audio_buffer.speech_started':{
     if(!id||c.turns.has(id))return;
     clearTimeout(c.clarify);
-    c.turns.set(id,{start:now-770,overlap:!c.manual&&!!(c.clipText||c.speaking||now-c.ended<410),
+    // A distant utterance can begin while a guided greeting is queued
+    // and finish after playback starts. Require the same near-end evidence
+    // as during playout. Manual input and voluntary hints stay interruptible.
+    const leadIn=c.page?.expected&&!c.page.started&&!c.page.onSpeech;
+    c.turns.set(id,{start:now-770,overlap:!c.manual&&!!(c.clipText||leadIn||c.speaking||now-c.ended<410),
      echo:c.clipText||c.page?.script||c.echo,hint:c.page?.onSpeech||c.clipSpeech});
     listen(c,id,c.turns.get(id));
     return;

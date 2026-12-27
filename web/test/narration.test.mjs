@@ -529,3 +529,22 @@ test('first hello, open play, translation and recall update the existing receive
  assert.equal(stage('phrase','cat').model,'gpt-transcribe');
  assert.ok(sent.every(e=>e.type==='session.update'));
 });
+
+test('a weak fragment starting before the first guided audio cannot take over the greeting',async t=>{
+ const {emit,events,sent,create,audio,transcript,done,tick,hear}=await fixture(t);
+ const text='안녕! 난 토키야.';
+ const task=Mic.narrate(text,false,null,null,true);
+ create('greet');
+ const item_id='room';
+ emit('input_audio_buffer.speech_started',{item_id});
+ audio('started','greet');
+ emit('input_audio_buffer.speech_stopped',{item_id});
+ const type='conversation.item.input_audio_transcription.completed';
+ emit(type,{item_id,transcript:'좋아.'});
+ assert.ok(sent.some(e=>e.type==='conversation.item.delete'&&e.item_id===item_id));
+ assert.equal(events.some(e=>e.type===type),false);
+ transcript('greet',text);done('greet');audio('stopped','greet');
+ assert.equal(await task,true);
+ tick(600);hear('child','안녕!');
+ assert.deepEqual(events.filter(e=>e.type===type).map(e=>e.transcript),['안녕!']);
+});
