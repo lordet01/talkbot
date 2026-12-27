@@ -9,6 +9,7 @@ import {friends,TALKY,voiceDirection} from '../public/friends.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const published=process.argv.includes('--published');
 const upgrade=process.argv.includes('--upgrade');
+const interests=process.argv.includes('--interests');
 const voices=process.argv.includes('--voices');
 const sessions=[];
 const origin='http://127.0.0.1:34926';
@@ -153,7 +154,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(rapport||voices);
+  assert.ok(rapport||voices||interests);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -185,21 +186,45 @@ try{
  // One start gesture goes straight to the guardian notice. There is no
  // intermediate text screen or microphone toggle.
  const press=k=>page.locator('[data-do="'+k+'"]').first().click();
+ if(interests){
+  await press('settings');await press('interests');
+  const topic=key=>page.locator('[data-interest="'+key+'"]');
+  await topic('all').click();
+  await topic('train').click();
+  await topic('save').click();
+  await wait('.parent-menu');
+  await press('close');
+ }
  await press('start');await wait('[data-do=allow]');
  assert.equal(await page.evaluate(()=>window.micStarts),0);
  await press('allow');
- await page.waitForFunction(()=>window.voiceLog.at(-1)?.includes('우리말로 편하게'));
+ await page.waitForFunction(text=>window.voiceLog.at(-1)?.includes(text),interests?'기차 놀이':'우리말로 편하게');
  assert.equal(await page.locator('#words,#write,[data-do="voice"]:visible,.voice-button:visible').count(),0);
  await wait('.voice-state #voice-status');
  assert.doesNotMatch(await page.locator('.phrase').innerText(),/[a-z]/i);
  assert.equal(await page.locator('.sample-panel').count(),0);
  const clicks=await page.evaluate(()=>window.clicks);
- if(!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(voices){
+ if(interests){
+  const baseline=(await growth()).total;
+  for(const [word,pattern] of [['안녕 토키',/안녕.*기차 소리/],['칙칙폭폭',/기차.*영어로/],['응',/기차.*train/i],['train',/기차 타고/]]){
+   const n=await page.evaluate(()=>voiceLog.length);
+   await say(word);await page.waitForFunction(n=>voiceLog.length>n,n);
+   const text=await page.evaluate(()=>voiceLog.at(-1));
+   console.log(word,'→',text);
+   assert.match(text,pattern);
+   assert.doesNotMatch(text,/유튜브|시청|취향|스크린샷|소풍/);
+   if(word!=='train')assert.equal((await growth()).total,baseline);
+  }
+  await say('그만');await wait('[data-do=start]');
+  assert.equal((await growth()).total,baseline+1);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+ }else if(voices){
   const hear=async word=>{
    const n=await page.evaluate(()=>readings.length);
    await say(word);

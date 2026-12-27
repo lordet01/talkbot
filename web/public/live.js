@@ -3,6 +3,7 @@ import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,o
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
 import {TALKY,picnicVoice,friendMedia,deviceVoice,friends as roster} from './friends.js';
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
+import {mountInterests} from './interest-card.js';
 import {parentSettings,settingsArrow} from './settings.js';
 import {profileChip,profileView} from './profiles.js';
 import {profileIntent} from './profile-command.js';
@@ -392,7 +393,9 @@ async function signIn(credential){
  const owner=profile,next=await api('google',{credential});
  if(owner!==profile||!next.loggedIn)return;
  profile=next;lastCheck=Date.now();loginReady=null;notifyTabs();
- resetView();openEntry();
+ resetView();
+ if(next.firstLogin)openPanel('firstInterests');
+ else openEntry();
 }
 async function loginError(){
  if(profile?.loggedIn)return;
@@ -412,10 +415,11 @@ function voiceInfo(){
  <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}</div></div>`;
 }
 let recordAction,letterAction;
-const sheets={letters:['토키의 하루 편지',()=>letterCard(activeChild()?.name,btn,esc)],developer:['개발자 도구',developer],settings:['설정',settings],
+const interestSheet=['우리 아이 관심사',()=>'<div class="interest-card"></div>'];
+const sheets={interests:interestSheet,firstInterests:interestSheet,letters:['토키의 하루 편지',()=>letterCard(activeChild()?.name,btn,esc)],developer:['개발자 도구',developer],settings:['설정',settings],
  friends:['이야기 친구',()=>options(friends())],soundSettings:['소리와 쉬는 시간',soundSettings],displaySettings:['화면 꾸미기',displaySettings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
- voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 Google 계정에 연결된 모든 아이의 프로필, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
+ voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 Google 계정에 연결된 모든 아이의 프로필, 관심사, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
  if(panel==='profiles'){
   dialog.innerHTML=profileView({profiles:profile.profiles,activeProfile:profile.activeProfile,mode:profileMode,id:profileTarget},btn,esc);
@@ -427,6 +431,18 @@ function renderPanel(){
  const badge=panel==='install'?'<div class="app-badge"><img width="80" height="80" src="/icon-180.png" alt=""></div>':'';
  dialog.innerHTML=`<div class="dialog-head">${badge}<h2 id="dialog-title">${title}</h2>${btn('close',icon('close'),'round',captionLabel('닫기'))}</div>`+body();
  if(focus)dialog.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true});
+ if(panel==='interests'||panel==='firstInterests'){
+  const first=panel==='firstInterests';
+  mountInterests({root:dialog.querySelector('.interest-card'),owner:profile,child:activeChild(),first,
+   current:()=>profile,api,esc,expired:message=>{refreshAccount();if(message)toast(message)},
+   finish:saved=>{
+    if(first){
+     shut();
+     if(location.hash)openEntry();
+    }else openPanel('settings');
+    if(saved)toast(profile.interests.topics.length?'다음 대화부터 고른 주제로 시작해요.':'저장한 주제를 지웠어요.');
+   }});
+ }
  if(panel==='letters')letterAction=mountLetter({root:dialog.querySelector('.letter-card'),owner:profile,current:()=>profile,api,expired:refreshAccount});
  if(panel==='developer'&&profile?.loggedIn)recordAction=mountRecords({root:dialog.querySelector('.records-card'),owner:profile,current:()=>profile,api,journal,expired:refreshAccount});
 }
@@ -1791,6 +1807,7 @@ async function changeProfile(op,fields,byVoice=false){
   }
   profile=next;
   notifyTabs();resetView();
+  if(op==='add')return openPanel('firstInterests');
   toast(activeChild().name+' 프로필로 바꿨어.'+(next.historyEnabled?' 대화 저장 중이야.':''),true);
   if(chatting){
    await start(resumeMic);
@@ -1849,6 +1866,7 @@ async function handleProfile(intent,voice,text){
 async function action(name,value){
  if(profileSaving)return;
  switch(name){
+  case 'interests':if(profile?.loggedIn)openPanel('interests');return;
   case 'letters':if(profile?.loggedIn)openPanel('letters');return;
   case 'letter-prev':case 'letter-next':if(panel==='letters')return letterAction(name);return;
   case 'records':openRecords();return;
@@ -1873,7 +1891,7 @@ async function action(name,value){
    if(!profile?.loggedIn)return;
    const owner=profile;
    const data=await api('picnic/preferences',{tag:owner.historyTag,enabled:!owner.picnic?.personal});
-   if(profile===owner){owner.picnic=data.picnic;if(panel==='settings')renderPanel();toast(data.picnic.personal?'관심사 반영을 켰어요.':'관심 주제를 지웠어요.')}
+   if(profile===owner){owner.picnic=data.picnic;if(panel==='settings')renderPanel();toast(data.picnic.personal?'대화에서 놀이 추천을 켰어요.':'대화에서 찾은 주제만 지웠어요.')}
    return;
   }
   case 'picnic-pick':if(picnicGame)return handlePicnic(gameChoose(picnicGame,Number(value)),null);return;

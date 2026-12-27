@@ -29,10 +29,10 @@ export function profileStore(db,atomic){
  const preferred=db.prepare('SELECT learner FROM learner_profiles WHERE account=? ORDER BY preferred DESC,seq LIMIT 1');
  function login(account){
   const current=preferred.get(account);
-  if(current)return current.learner;
+  if(current)return {learner:current.learner,firstLogin:false};
   newLearner.run(account,TALKY);
   insert.run(account,account,randomUUID(),'첫째',0);
-  return account;
+  return {learner:account,firstLogin:true};
  }
 
  const session=db.prepare(`SELECT p.id FROM sessions s JOIN learner_profiles p ON s.learner=p.learner

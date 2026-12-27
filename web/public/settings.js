@@ -6,6 +6,7 @@ const paths={
  chat:'<path d="M4 17c-1-1-1-3-1-6s0-5 2-6c3-2 12-2 14 0 2 1 2 4 2 6s0 5-2 6q-2 1-8 1l-5 3v-3z"/><path d="M8 10h8m-8 4h4"/>',
  book:'<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
  face:'<circle cx="12" cy="12" r="9"/><path d="M8 10v1m8-1v1m-7 3q3 4 6 0"/>',
+ photo:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 16 5-5 5 5 3-3 5 5"/><circle cx="15.5" cy="8.5" r="1"/>',
  heart:'<path d="M12 20C-7 8 7 0 12 7c5-7 19 1 0 13Z"/>',
  sound:'<path d="M4 9h3l5-4v14l-5-4H4zm12-1q4 4 0 8m3-11q6 7 0 14"/>',
  screen:'<rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-4-3v3"/>',
@@ -39,7 +40,8 @@ export function parentSettings({profile,child,friend,buddy,install,chatting,btn,
    row('learn','book','오늘의 영어','레벨 확인 · 책장'))+
   group('대화와 화면',
    row('friends','face','이야기 친구','<span class="pref-portrait sheet pos'+buddy+'"></span>'+esc(friend))+
-   (signed?row('personal','heart','관심사 반영','',personal?'끄면 저장한 관심사를 지워요.':'좋아하는 주제를 저장해 놀이를 추천해요.',personal):'')+
+   (signed?row('interests','photo','우리 아이 관심사',profile.interests?.topics?.length?profile.interests.topics.length+'개':'','유튜브 스크린샷으로 첫 대화 주제를 골라요.'):'')+
+   (signed?row('personal','heart','대화에서 놀이 추천','',personal?'끄면 대화에서 찾은 주제만 지워요.':'대화에서 좋아하는 주제를 기억해요.',personal):'')+
    row('soundSettings','sound','소리와 쉬는 시간')+
    row('displaySettings','screen','화면 꾸미기'))+
   group('이용 안내',account+row('help','help','말로 바꾸는 방법')+

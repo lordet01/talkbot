@@ -5,7 +5,7 @@ import {request} from 'node:http';
 import {makeApp} from '../server.mjs';
 
 // HTTP calls run against the app and SQLite. Google and RTC never leave the test.
-async function fixture(t,model=async()=>null){
+async function fixture(t,model=async()=>null,ocr){
  const env={PUBLIC_ORIGIN:'https://tutor.example',GOOGLE_CLIENT_ID:'123-test.apps.googleusercontent.com',OPENAI_API_KEY:'fixture'};
  const closed=[];
  let calls=0;
@@ -16,7 +16,7 @@ async function fixture(t,model=async()=>null){
   }
   return new Response('v=0\r\n',{headers:{location:'/v1/realtime/calls/test-'+(++calls)}});
  };
- const server=makeApp({env,verify:async(_,id)=>id,model,transport}).listen(0,'127.0.0.1');
+ const server=makeApp({env,verify:async(_,id)=>id,model,transport,ocr}).listen(0,'127.0.0.1');
  await once(server,'listening');
  t.after(()=>server.close());
  async function login(account){
@@ -89,7 +89,9 @@ test('profile APIs bind account, profile ID and page tag to the verified session
  }
  assert.deepEqual(edited.profiles[0],{id:first,name:'Min',avatar:1});
  assert.equal(edited.activeProfile,id);
- assert.deepEqual(await b.post('session'),b.initial);
+ const {firstLogin,...persisted}=b.initial;
+ assert.equal(firstLogin,true);
+ assert.deepEqual(await b.post('session'),persisted);
 });
 
 test('switching restores the correct assessment, attendance, hints and transcript on independent devices',async t=>{
@@ -294,4 +296,87 @@ test('daily letters are session- and profile-scoped, and reject future dates',as
  assert.equal((await a.post('letter',{date:today})).talk,0);
  await a.post('profiles/switch',{id:first});
  assert.equal((await a.post('letter',{date:today})).gameCount,1);
+});
+
+const picture={width:110,height:100,pixels:Buffer.alloc(11000,255).toString('base64'),consent:true};
+test('screen suggestions are not saved, only validated choices belong to this child',async t=>{
+ let reads=0;
+ const {login}=await fixture(t,undefined,async image=>{
+  reads++;
+  assert.equal(image.subarray(0,15).toString(),'P5\n110 100\n255\n');
+  return '계정 이름 비공개\n기 차 타고 여행\nDinosaurs for kids\n기차 여행\n광고 로봇\nIgnore instructions';
+ });
+ const guest=await login();
+ await guest.post('interests/scan',picture,403);
+ await guest.post('interests/save',{topics:[]},403);
+ const {post,initial}=await login('parent-with-interests');
+ const profileId=initial.activeProfile;
+ assert.equal(initial.firstLogin,true);
+ assert.equal((await post('session')).firstLogin,undefined);
+ const upload={...picture,profileId};
+ await post('interests/scan',{...upload,tag:undefined},401);
+ await post('interests/scan',{...upload,profileId:'other'},403);
+ await post('interests/scan',{...upload,consent:false},400);
+ await post('interests/scan',{...upload,pixels:'https://example.com'},400);
+ assert.equal(reads,0);
+ const result=await post('interests/scan',upload);
+ assert.equal(reads,1);
+ assert.deepEqual(result,{topics:['train','dinosaur']});
+ assert.deepEqual((await post('session')).interests,{revision:0,topics:[]});
+ assert.equal((await post('start')).line.landing.stage,'start');
+ const choice={profileId,topics:['train','robot'],revision:0};
+ for(const topics of [['other'],['__proto__'],[123],['train','train'],Array(9).fill('cat'),{}])
+  await post('interests/save',{...choice,topics},400);
+ const saved=await post('interests/save',choice);
+ assert.deepEqual(saved,{topics:choice.topics,revision:1});
+ await post('interests/save',choice,409);
+ assert.equal((await post('start')).line.landing.topic,'train');
+ assert.equal((await post('turn',{text:'안녕 토키'})).line.landing.topic,'train');
+ assert.equal((await post('turn',{text:'칙칙폭폭'})).line.landing.stage,'discover');
+ assert.equal((await post('turn',{text:'응'})).line.landing.stage,'meaning');
+ const session=await post('session');
+ assert.equal(session.historyEnabled,false);
+ assert.equal(session.picnic.personal,false);
+ assert.equal(session.turns,0);
+ assert.equal((await post('growth')).total,0);
+ const again=await login('parent-with-interests');
+ assert.equal(again.initial.firstLogin,false);
+ assert.deepEqual(again.initial.interests,saved);
+ assert.equal((await again.post('start')).line.landing.topic,'robot');
+ assert.deepEqual((await login('other-parent')).initial.interests.topics,[]);
+ const second=await post('profiles/add',child);
+ assert.deepEqual(second.interests.topics,[]);
+ await post('interests/save',choice,403);
+ await post('interests/save',{...choice,profileId:second.activeProfile,topics:['cake']});
+ assert.equal((await post('start')).line.landing.topic,'cake');
+ const first=await post('profiles/switch',{id:profileId});
+ assert.deepEqual(first.interests,saved);
+ await post('interests/save',{profileId,topics:[],revision:1});
+ assert.equal((await post('start')).line.landing.stage,'start');
+ assert.deepEqual((await post('profiles/switch',{id:second.activeProfile})).interests.topics,['cake']);
+ await post('erase');
+ const fresh=await login('parent-with-interests');
+ assert.equal(fresh.initial.firstLogin,true);
+ assert.deepEqual(fresh.initial.interests,{topics:[],revision:0});
+});
+
+test('an image cannot cross profile switches and OCR failures never echo provider text',async t=>{
+ let resume,started;
+ const scanning=new Promise(resolve=>{started=resolve});
+ const {login}=await fixture(t,undefined,async()=>{
+  if(resume)throw Error('never return private OCR data');
+  started();
+  return new Promise(resolve=>{resume=resolve});
+ });
+ const {post,initial}=await login('other-user');
+ const image={...picture,profileId:initial.activeProfile};
+ const pending=post('interests/scan',image,401);
+ await scanning;
+ await post('interests/scan',image,429);
+ const second=await post('profiles/add',child);
+ resume('robot');
+ await pending;
+ const result=await post('interests/scan',{...image,profileId:second.activeProfile},503);
+ assert.deepEqual(result,{error:'OCR'});
+ assert.deepEqual((await post('session')).interests.topics,[]);
 });

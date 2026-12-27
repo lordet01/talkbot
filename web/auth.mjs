@@ -1,3 +1,4 @@
+import {interestStore} from './interests.mjs';
 import {TALKY} from './public/friends.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { createHash, randomBytes } from 'node:crypto';
@@ -123,14 +124,19 @@ export function accounts(path,secure) {
  function create(res,account){
    const token=random(),id=digest(token);
    const ttl=account?deviceSeconds:7200,expires=Date.now()+ttl*1000;
+   let firstLogin=false;
    if(account){
-     atomic(()=>db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(id,login(account),expires));
+     atomic(()=>{
+       const child=login(account);
+       firstLogin=child.firstLogin;
+       db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(id,child.learner,expires);
+     });
    }else{
      if(guests.size>=4000)guests.delete(guests.keys().next().value);
      guests.set(id,{lang:1,buddy:TALKY,turns:0,expires});
    }
    cookie(res,token,ttl);
-   return account?session.get(id,Date.now()):{id,...guests.get(id)};
+   return account?{...session.get(id,Date.now()),firstLogin}:{id,...guests.get(id)};
  }
  profiles.switch=function(res,user,profileId){
    const token=random(),id=digest(token);
@@ -181,5 +187,5 @@ export function accounts(path,secure) {
    });
  }
  const history=archive(db),letters=letterStore(db,growth);
- return {history,letters,course:courses(db,guests),support:supportStore(db,guests),profiles,growth,rewards,credit,read,renew,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
+ return {history,letters,interests:interestStore(db,atomic),course:courses(db,guests),support:supportStore(db,guests),profiles,growth,rewards,credit,read,renew,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
 }

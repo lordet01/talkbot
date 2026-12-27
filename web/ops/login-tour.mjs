@@ -2,9 +2,10 @@
 // identity verifier are simulated. Session cookies and SQLite are real.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {raster} from '../interests.mjs';
 import {makeApp} from '../server.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const dir=mkdtempSync(join(tmpdir(),'talkyday-login-'));
@@ -49,6 +50,59 @@ async function close(){
  if(ctx){await ctx.close();ctx=null}
  if(server?.listening)await new Promise(r=>server.close(r));
 }
+// Optional end-to-end OCR. Use a synthetic history page, never a real album.
+async function checkTopics(){
+ const card=page.locator('.interest-card');
+ const btn=key=>card.locator('[data-interest="'+key+'"]');
+ await card.filter({hasText:'첫째 프로필'}).waitFor();
+ for(const [width,height] of [[1024,650],[390,844],[320,568]]){
+  await page.setViewportSize({width,height});
+  await page.screenshot({path:join(out,'topics-'+width+'.png'),animations:'disabled'});
+  assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.parentElement.scrollWidth<=el.parentElement.clientWidth+1));
+ }
+ await page.setViewportSize({width:390,height:844});
+ if(!process.argv.includes('--interests'))return btn('leave').click();
+ const sample=await ctx.newPage();
+ await sample.setViewportSize({width:850,height:730});
+ const upload=async (titles,dark=false)=>{
+  await sample.setContent('<body style="margin:45px;font:700 32px sans-serif;background:'+(dark?'#141414;color:white':'white;color:#141414')+'">시청 기록<hr>'+
+   titles.map((title,i)=>'<p style="display:flex;align-items:center;gap:22px"><i style="width:188px;height:115px;border-radius:16px;background:'+
+    ['#edd198','#87cbab','#81a8db'][i]+'"></i>'+title+'</p>').join('')+'</body>');
+  const before=requests.filter(p=>p.endsWith('/scan')).length;
+  await card.locator('input[type=file]').setInputFiles({name:'private-sample.png',mimeType:'image/png',buffer:await sample.screenshot()});
+  await btn('scan').waitFor();
+  const bounds=await card.locator('canvas').boundingBox();
+  const mask={x:bounds.x+25,y:bounds.y+20};
+  await page.mouse.move(mask.x,mask.y);
+  await page.mouse.down();await page.mouse.move(mask.x+55,mask.y);await page.mouse.up();
+  assert.equal(requests.filter(p=>p.endsWith('/scan')).length,before);
+  await page.screenshot({path:join(out,'preview.png'),animations:'disabled'});
+  const request=page.waitForRequest(r=>r.url().endsWith('/interests/scan'));
+  await btn('scan').click();
+  const data=(await request).postDataJSON();
+  const redacted=Buffer.from(data.pixels,'base64');
+  const sampleY=Math.round(20*data.height/bounds.height),sampleX=Math.round(45*data.width/bounds.width);
+  assert.equal(redacted[sampleY*data.width+sampleX],68);
+  if(process.env.KEEP_SYNTHETIC_OCR)writeFileSync(join(out,dark?'dark.pgm':'light.pgm'),raster(data));
+  assert.deepEqual(Object.keys(data).sort(),['consent','height','pixels','profileId','tag','width']);
+  await card.locator('.topic-chip').first().waitFor({timeout:18000});
+  console.log('Reviewed topics:',await card.locator('.topic-chip[aria-pressed=true]').allTextContents());
+ };
+ await upload(['기차 여행을 떠나요','꼬마 기차와 놀아요','Dinosaurs for kids']);
+ await btn('train').and(card.locator('[aria-pressed=true]')).waitFor();
+ await page.screenshot({path:join(out,'review.png'),animations:'disabled'});
+ await btn('dinosaur').click();
+ await btn('save').click();
+ await card.waitFor({state:'hidden'});
+ await click('settings');await click('interests');
+ await btn('train').waitFor();
+ assert.equal(await btn('dinosaur').count(),0);
+ await upload(['Robot friends','우리 로봇 이야기','Robots for kids'],true);
+ assert.equal(await btn('robot').getAttribute('aria-pressed'),'true');
+ assert.equal(await btn('train').getAttribute('aria-pressed'),'true');
+ await btn('save').click();await page.locator('.parent-menu').waitFor();await click('close');
+ await sample.close();
+}
 const control=name=>page.locator('[data-do="'+name+'"]').first();
 const wait=name=>control(name).waitFor();
 const click=name=>control(name).click();
@@ -76,6 +130,7 @@ try{
  assert.ok(requests.every(p=>p==='/api/session'));
  await click('google');await wait('start');
  assert.equal(verifications,1);
+ await checkTopics();
  const cookie=(await ctx.cookies(origin)).find(c=>c.name==='local_dorani');
  assert.ok(cookie.httpOnly&&cookie.expires>Date.now()/1000+390*86400);
  assert.equal(await page.evaluate(()=>document.cookie.includes('local_dorani')),false);
@@ -85,8 +140,14 @@ try{
   assert.equal(r.status(),200);return r.json();
  };
  const acct=await post('session');
+ if(process.argv.includes('--interests')){
+  assert.deepEqual(acct.interests.topics,['robot','train']);
+  assert.equal((await post('start')).line.landing.topic,'robot');
+  await post('end');
+ }
  const child=await post('profiles/add',{tag:acct.historyTag,name:'하늘',avatar:1});
  assert.notEqual(child.activeProfile,acct.activeProfile);
+ assert.deepEqual(child.interests.topics,[]);
  await page.reload();await wait('start');
  await page.locator('.profile-chip').filter({hasText:'하늘'}).waitFor();
  const loaded=sdk;

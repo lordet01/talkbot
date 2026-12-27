@@ -1,5 +1,6 @@
 // A conversation-local invitation. The lesson stays English, but listening to
 // a model, speaking Korean or declining an invitation is never an English turn.
+import {themes,isTheme} from './interests.js';
 import {friends,TALKY} from './friends.js';
 import {safetyRisk,supportive} from './safety.js';
 import {asksToRepeat} from './speech-gate.js';
@@ -56,7 +57,7 @@ export function tutorCommand(text,command,immersion=false,stage){
  // "영어로 들려줘" answers the offer just made. "영어로만 대화하자"
  // still switches the whole session to English.
  if(/^(?:영어로?소풍(?:놀이|대화|연습)|소풍영어(?:놀이|대화|연습))(?:해줘|할래|하자|시작)?$/.test(t))return {action:'switch',lang:1,picnic:true};
- if(!immersion&&['offerWord','offerTerm','notice','invite','shareTerm'].includes(stage)&&hearWord.test(t))return null;
+ if(!immersion&&['interest','interestHello','interestPlay','discover','offerWord','offerTerm','notice','invite','shareTerm'].includes(stage)&&hearWord.test(t))return null;
  if(immersion&&/영어/.test(t)&&!command&&(refuse.test(t)||stuck.test(t)))
   return {action:'switch',lang:1,guided:true,stage:refuse.test(t)?'rest':'easy'};
  if(/^(?:영어로만(?:(?:얘기|이야기|대화|말)?(?:해줘|하자|해주세요|해줄래|해))?|(?:speak)?englishonly(?:please)?)$/.test(t))
@@ -99,6 +100,7 @@ function salutation(t){
 // practice credit or implicit permission to move to English on silence.
 export function openingHint(line){
  const stage=line?.landing?.stage;
+ if(stage==='interest'||stage==='interestHello'||stage==='interestPlay')return '같이 해 보고 싶으면 응 하고 말해 줘. 다른 놀이도 좋아.';
  if(stage==='returning')return '그냥 안녕, 하고 불러도 좋아. 천천히 기다릴게.';
  if(stage==='start')return '그냥 안녕, 하고 나를 불러도 돼!';
  if(stage==='gesture')return '그냥 안녕 하고 말해도 돼.';
@@ -109,6 +111,10 @@ const refuse=/싫|하기싫|안할래|안해|안놀|안좋아|하지마|말하�
 // Small checked vocabulary for direct word requests and for recovery when
 // a free-form reply drifts. Never interpolate an arbitrary transcript in a script.
 const everyday=[
+ ['굴착기','excavator','굴착기로 뭘 만들까?'],['로켓','rocket','로켓 타고 어디로 떠날까?'],
+ ['상어','shark','상어랑 같이 헤엄쳐 볼까?'],['블록','block','블록으로 뭘 만들고 싶어?'],
+ ['공주','princess','공주가 사는 성은 어떤 색일까?'],['음악','music','어떤 소리를 더 넣어 볼까?'],
+ ['그림책','book','다음 장에 누가 나올까?'],
  ['나비','butterfly','나비가 날개를 팔랑팔랑 움직이네. 어디로 날아갈까?'],
  ['무지개','rainbow','무지개를 그린다면 어떤 색부터 칠할까?'],
  ['우산','umbrella','우산에 빗방울이 떨어지면 어떤 소리가 날까?'],
@@ -123,13 +129,13 @@ const everyday=[
  ['우주선','spaceship','우주선을 타고 어디로 갈까?'],
  ['놀이터','playground'],['그네','swing'],['미끄럼틀','slide'],['유치원','kindergarten'],
  ['선생님','teacher'],['친구','friend'],['엄마','mom'],['아빠','dad'],['동생','younger sibling'],
- ['기린','giraffe'],['사자','lion'],['곰','bear'],['원숭이','monkey'],['고래','whale'],
- ['물고기','fish'],['게','crab'],['새','bird'],['강아지','dog'],['고양이','cat'],['토끼','rabbit'],
- ['공룡','dinosaur'],['자동차','car'],['기차','train'],['공','ball'],['사과','apple'],
+ ['기린','giraffe'],['사자','lion'],['곰','bear'],['원숭이','monkey'],['고래','whale','고래 등에 올라타면 어떤 기분일까?'],
+ ['물고기','fish'],['게','crab'],['새','bird'],['강아지','dog','강아지한테 어떤 이름을 지어 줄까?'],['고양이','cat','고양이가 어디에 숨었을까?'],['토끼','rabbit','토끼랑 같이 깡충 뛰어 볼까?'],
+ ['공룡','dinosaur','어떤 공룡을 만나고 싶어?'],['자동차','car','자동차에 누구를 태워 줄까?'],['기차','train','기차 타고 어디로 갈까?'],['공','ball','공을 높이 던질까, 살살 굴릴까?'],['사과','apple'],
  ['딸기','strawberry'],['바나나','banana'],['당근','carrot'],['초콜릿','chocolate'],['아이스크림','ice cream'],
  ['생일','birthday'],['생일 케이크','birthday cake'],['수영','swimming'],['바다','sea'],
  ['해변','beach'],['하늘','sky'],['구름','cloud'],['우주','space'],['별','star'],['달','moon'],
- ['꽃','flower'],['나무','tree'],['공원','park'],['로봇','robot'],['비행기','airplane'],
+ ['꽃','flower'],['나무','tree'],['공원','park'],['로봇','robot','우리 로봇은 뭘 잘할까?'],['비행기','airplane','비행기 타고 어디로 날아갈까?'],
  ['노란색','yellow'],['파란색','blue'],['빨간색','red'],['초록색','green'],['보라색','purple'],
  ['분홍색','pink'],['하얀색','white'],['주황색','orange'],['검은색','black']
 ].sort((a,b)=>b[0].length-a[0].length);
@@ -159,6 +165,14 @@ function lookupWord(t){
 }
 const row=(en,ko)=>({en,ko});
 export function landingLine(stage='start',topic='hello',buddy=TALKY){
+ if(['interest','interestHello','interestPlay','discover'].includes(stage)){
+  if(!isTheme(topic))return null;
+  const [ko,,play,react]=themes[topic];
+  const intro='안녕! 난 영어 선생님 '+friends[buddy].name+'야. ';
+  const text=stage==='discover'?react+' '+ko+topicParticle(ko)+' 영어로 뭐라고 하는지 들어 볼래?':
+   stage==='interestHello'?'안녕, 반가워! '+play:stage==='interestPlay'?play:intro+ko+' 놀이 해 볼까?';
+  return {text,ko:'',examples:[],landing:{stage,topic}};
+ }
  if(['meaning','practised','dislike','colour','offerTerm','shareTerm'].includes(stage)){
   const word=everyday.find(([,en])=>en===topic);
   if(!word)return null;
@@ -280,6 +294,18 @@ export function landingTurn(line,text,cmd){
  const joining=opening(stage)||stage==='again'||stage==='gesture';
  const agreed=yes.test(idea)||englishYes.test(idea);
  const animal=line.buddy===TALKY?'bunny':'hello';
+ // A parent's suggestion is an invitation. Follow the child's own ideas.
+ if(['interest','interestHello','interestPlay','discover'].includes(stage)&&isTheme(active.topic)){
+  const key=active.topic,[ko,,,,imitate]=themes[key];
+  if(hello&&stage==='interest')return next('interestHello',key);
+  if(hearWord.test(idea)||stage==='discover'&&agreed)return next('meaning',key);
+  if(!correction&&!refuse.test(t)&&stage!=='discover'){
+   const joined=agreed||imitate.test(idea)||/^(했어|해봤어|나도했어|이렇게|같이하자|해봐|나도할래)$/.test(idea);
+   if(stage==='interest'&&!imitate.test(idea)&&(joined||idea===ko||idea===ko+'좋아'||idea===ko+'좋아해'))
+    return next('interestPlay',key);
+   if(joined)return next('discover',key);
+  }
+ }
  if(hello){
   if(stage==='gesture'||stage==='watch')return next('offerWord',animal);
   if(resting(stage))return next('restHello','hello');

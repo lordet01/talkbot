@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extname } from 'node:path';
 import { loginConfig, accounts, verifyGoogle, digest } from './auth.mjs';
+import {raster,recognize,suggest} from './interests.mjs';
 import {entryLine,landingLine} from './public/landing.js';
 import { begin, view, turn, generate, useCalculation } from './lesson.mjs';
 import { arithmetic, mathLine } from './public/arithmetic.js';
@@ -106,7 +107,7 @@ function serve(req,res,path,officialSite,release){
    return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'"></head>')
     .replace(/(src|href)="([^"]+\.(?:js|css)|\/media\/Things\.png)"/g,'$1="$2?v='+release+'"'));
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -153,7 +154,7 @@ async function body(req,maxBytes){
  }catch{}
  throw failure(400,'JSON');
 }
-export function makeApp({env=process.env,model=generate,verify=verifyGoogle,transport=fetch}={}){
+export function makeApp({env=process.env,model=generate,verify=verifyGoogle,transport=fetch,ocr=recognize}={}){
  const origin=env.PUBLIC_ORIGIN||'http://127.0.0.1:3400';
  const isLocal=/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
  if(!isLocal&&(!origin.startsWith('https://')||new URL(origin).origin!==origin))throw Error('Invalid PUBLIC_ORIGIN');
@@ -169,7 +170,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
  const rtc=calls(env,transport);
  const users=accounts(env.DB_FILE||':memory:',!isLocal);
  const conversations=new Map(),limits=new Map(),inFlight=new Set();
- let activeLLM=0;
+ let activeLLM=0,scanning=false;
  const cleanup=setInterval(()=>{
    const now=Date.now();
    for(const [k,v] of conversations)if(now-v.at>900000)conversations.delete(k);
@@ -201,7 +202,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
  }
  function profile(u){
   return {loggedIn:!!u.learner,loginRequired,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
-      ...registry(u),
+      ...registry(u),interests:u.learner?users.interests.read(u.learner):null,
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
  }
@@ -244,7 +245,15 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   if(req.method!=='POST'||!path.startsWith('/api/'))throw failure(405,'METHOD');
   if(req.headers.origin!==origin||req.headers['x-dorani']!=='web')throw failure(403,'ORIGIN');
   limit('total',360);
-  const data=await body(req,path==='/api/realtime'?30000:path==='/api/history/append'?120000:10000);
+  const scan=path==='/api/interests/scan';
+  if(scan){
+   const owner=users.read(req);
+   if(!owner?.learner)throw failure(403,'LOGIN');
+   limit('images:'+owner.account,6);
+   limit('images',20);
+   if(scanning)throw failure(429,'SLOW_DOWN');
+  }
+  const data=await body(req,scan?2001024:path==='/api/realtime'?30000:path==='/api/history/append'?120000:10000);
   let u=users.read(req);
   const send=x=>response(res,200,x);
   if(path==='/api/session'){
@@ -281,6 +290,22 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    }else throw failure(404,'NOT_FOUND');
    return send(profile(u));
   }
+  if(scan||path==='/api/interests/save'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   if(data.profileId!==users.profiles.active(u))throw failure(403,'PROFILE');
+   if(!scan)return send(users.interests.save(u.learner,data));
+   if(scanning)throw failure(429,'SLOW_DOWN');
+   const image=raster(data);
+   let topics;
+   scanning=true;
+   try{topics=suggest(await ocr(image))}
+   catch{throw failure(503,'OCR')}
+   finally{scanning=false}
+   // Cookie rotation, logout or removal while the worker was reading.
+   if(users.profiles.active(u)!==data.profileId)throw failure(401,'SESSION');
+   return send({topics});
+  }
   if(path==='/api/letter'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -316,7 +341,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    try{uid=await verify(auth,data.credential,users.consume(u.id))}catch{throw failure(401,'GOOGLE')}
    if(!uid)throw failure(401,'GOOGLE');
    forget(u,false);users.revoke(res,u);
-   return send(profile(users.create(res,uid)));
+   const next=users.create(res,uid);
+   return send({...profile(next),firstLogin:next.firstLogin});
   }
   if(path==='/api/logout'||path==='/api/erase'){
    const erase=path==='/api/erase'&&!!u.learner;
@@ -340,6 +366,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   if(path==='/api/start'){
    rtc.close(u);
    const state=begin({...u,welcome:true});
+   const topic=u.lang<=1&&users.interests.next(u.learner);
+   if(topic)state.reply=landingLine('interest',topic,u.buddy);
    const {rev,profile:saved}=users.course.read(u);
    const p=tune(u,saved);
    state.english=coach(p);

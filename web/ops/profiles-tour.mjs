@@ -172,6 +172,7 @@ try{
  await view.locator('input[name=avatar][value="2"]').check();
  await capture('add');
  await control('profile-save').click();
+ await page.locator('.interest-card').filter({hasText:'하늘 프로필'}).locator('[data-interest="leave"]').click();
  await view.waitFor({state:'hidden'});
  await chip.filter({hasText:'하늘'}).first().waitFor();
  const created=await post('session');

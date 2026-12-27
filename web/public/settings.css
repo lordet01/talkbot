@@ -1,13 +1,13 @@
 /* The account strip and every group share the same left and right edges. */
-.overlay[data-panel=settings],.overlay[data-panel=displaySettings],.overlay[data-panel=soundSettings],.overlay[data-panel=friends]{
+.overlay[data-panel=interests],.overlay[data-panel=firstInterests],.overlay[data-panel=settings],.overlay[data-panel=displaySettings],.overlay[data-panel=soundSettings],.overlay[data-panel=friends]{
  grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);
  padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));background:#17333775
 }
-.overlay[data-panel=settings] #dialog,.overlay[data-panel=displaySettings] #dialog,.overlay[data-panel=soundSettings] #dialog,.overlay[data-panel=friends] #dialog{
+.overlay[data-panel=interests] #dialog,.overlay[data-panel=firstInterests] #dialog,.overlay[data-panel=settings] #dialog,.overlay[data-panel=displaySettings] #dialog,.overlay[data-panel=soundSettings] #dialog,.overlay[data-panel=friends] #dialog{
  --inset:22px;width:min(100%,464px);max-height:100%;padding:0 var(--inset) 20px;
  scrollbar-width:thin;scroll-padding-top:80px;text-align:left;background:#faf8f1;border:none
 }
-.overlay[data-panel=settings] .dialog-head,.overlay[data-panel=friends] .dialog-head,.overlay[data-panel=soundSettings] .dialog-head,.overlay[data-panel=displaySettings] .dialog-head{
+.overlay[data-panel=interests] .dialog-head,.overlay[data-panel=firstInterests] .dialog-head,.overlay[data-panel=settings] .dialog-head,.overlay[data-panel=friends] .dialog-head,.overlay[data-panel=soundSettings] .dialog-head,.overlay[data-panel=displaySettings] .dialog-head{
  margin:0;position:sticky;top:0;z-index:1;padding:15px 0 12px;background:#faf8f1
 }
 #dialog .settings-view.parent-menu{display:grid;gap:19px;grid-template-columns:minmax(0,1fr);font-size:calc(1rem * var(--type))}
@@ -52,8 +52,8 @@
 .pref-back .pref-arrow{transform:rotate(180deg);color:inherit;margin-left:0}
 @media(hover:hover){.pref-row:hover{background:#f5f9f6}.pref-profile:hover{background:#d4efdf}}
 @media(max-width:520px){
- .overlay[data-panel=settings]{align-items:end;padding:env(safe-area-inset-top,0px) 0 0}
- .overlay[data-panel=settings] #dialog{width:100%;border-radius:27px 27px 0 0;--inset:17px;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ .overlay[data-panel=interests],.overlay[data-panel=firstInterests],.overlay[data-panel=settings]{align-items:end;padding:env(safe-area-inset-top,0px) 0 0}
+ .overlay[data-panel=interests] #dialog,.overlay[data-panel=firstInterests] #dialog,.overlay[data-panel=settings] #dialog{width:100%;border-radius:27px 27px 0 0;--inset:17px;padding-bottom:max(20px,env(safe-area-inset-bottom))}
 }
 @media(max-width:365px){
  .overlay[data-panel=settings] #dialog{--inset:12px}
@@ -62,3 +62,27 @@
  .pref-list .pref-row+.pref-row:before{left:55px}
  .pref-row .pref-detail,.pref-manage{font-size:.8em}
 }
+
+/* Parent review, scoped to the currently selected child. */
+#dialog .interest-card{font-size:calc(1rem * var(--type));display:grid;grid-template-columns:minmax(0,1fr);gap:12px;text-align:left;color:#173c38;line-height:1.45;word-break:keep-all}
+#dialog .interest-card p{margin:0;font:inherit;font-size:.9em;line-height:1.5;color:#49635d}
+#dialog .interest-card h3{font:inherit;font-size:1.08em;letter-spacing:-.03em;font-weight:850;margin:4px 0 0}
+#dialog .interest-card h3+p{margin-top:-8px}
+.taste-child{display:flex;gap:12px;align-items:center;background:#dff3ea;border-radius:19px;padding:14px;color:#135348}
+.taste-child .profile-face{width:46px;height:46px;border-radius:50%;flex:none;border:2px solid white}
+.taste-child strong{font-size:1.09em;overflow-wrap:anywhere}
+#dialog .taste-upload{padding:16px;background:white;border:1px solid #e8e6d9;border-radius:20px;display:grid;gap:12px}
+#dialog .taste-upload h3{margin-top:0}
+#dialog .interest-card button{font-size:1em;line-height:1.4;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:750}
+#dialog .interest-card .taste-primary{min-height:50px;background:#087360;color:white;border-radius:15px;padding:10px 14px;box-shadow:0 3px #045143}
+#dialog .interest-card .taste-link{justify-self:start;color:#096954;font-size:.92em;text-decoration:underline;text-underline-offset:4px}
+#dialog .interest-card .taste-leave{color:#4b625d;background:#eeece3;border-radius:15px}
+#dialog .interest-card .taste-privacy{font-size:.82em;margin:0 4px;color:#566960}
+.interest-card [role=status]:empty{display:none}
+.interest-card [role=status]{background:#fff0ca;color:#6e4a0f;padding:12px 15px;border-radius:14px;font-weight:650}
+.taste-preview{background:#ecebe6;border-radius:18px;display:grid;place-items:center;padding:8px}
+.taste-preview canvas{width:auto;height:auto;max-width:100%;max-height:min(35vh,300px);touch-action:none;cursor:crosshair}
+.taste-chips{display:flex;flex-wrap:wrap;gap:8px}
+#dialog .interest-card .topic-chip{border-radius:16px;padding:8px 12px;border:1.5px solid #dcdcd2;background:white;gap:5px;font-size:.95em;color:#365850}
+#dialog .topic-chip[aria-pressed=true]{background:#def3ea;border-color:#087360;color:#045545}
+#dialog .interest-card .taste-total{display:flex;align-items:center;justify-content:space-between;gap:4px;font-weight:700}
