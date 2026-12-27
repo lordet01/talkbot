@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {Mic} from '../public/mic.js';
 import {sessionFor} from '../realtime.mjs';
 import {begin} from '../lesson.mjs';
+import {friends,TALKY,deviceVoice,voiceDirection} from '../public/friends.js';
 
 // No microphone, sockets or timers outside this fixture. The data channel is
 // ordered, but model completion and playout are independent state transitions.
-async function fixture(t,manual=false){
+async function fixture(t,manual=false,buddy=TALKY){
  const sent=[],events=[],apiCalls=[];
  const dc={readyState:'open',close(){this.readyState='closed'},send(data){sent.push(JSON.parse(data))}};
  const track={stop(){}};
@@ -33,7 +34,7 @@ async function fixture(t,manual=false){
   async setRemoteDescription(){dc.onopen()}
   close(){}
  });
- await Mic.start(async path=>{apiCalls.push(path);return {id:'same-call',sdp:'answer'}},e=>events.push(e),manual);
+ await Mic.start(async path=>{apiCalls.push(path);return {id:'same-call',sdp:'answer',buddy}},e=>events.push(e),manual,buddy);
  const emit=(type,data={})=>dc.onmessage({data:JSON.stringify({type,...data})});
  emit('session.created',{session:{instructions:'Talky, an Australian rabbit. Sydney accent. Last question: Unrelated history.'}});
  function create(id,metadata=sent.at(-1)?.response?.metadata){
@@ -49,6 +50,51 @@ async function fixture(t,manual=false){
  function tick(ms){clock+=ms;t.mock.timers.tick(ms)}
  return {dc,sent,track,events,apiCalls,emit,create,audio,done,transcript,hear,tick};
 }
+test('device fallback prefers one installed bilingual voice and respects the requested language',()=>{
+ const local=(name,lang)=>({name,lang,localService:true});
+ const list=[local('K','ko-KR'),local('E','en-AU'),local('Jamie','en_US'),local('Jamie','ko-KR'),{name:'E',lang:'ko-KR',localService:false}];
+ for(const buddy of friends.keys()){
+  assert.equal(deviceVoice(list,buddy,'ko-KR').name,'Jamie');
+  assert.equal(deviceVoice([...list].reverse(),buddy,'en-AU').name,'Jamie');
+  assert.equal(deviceVoice(list.slice(0,2),buddy,'ko-KR').name,'K');
+  assert.equal(deviceVoice(list.slice(0,1),buddy,'en-AU'),undefined);
+ }
+});
+test('each teacher has a distinct preset independent of the chosen language',()=>{
+ assert.equal(new Set(friends.map(f=>f.voice)).size,friends.length);
+ for(const [buddy,f] of friends.entries())for(const lang of [0,1,2,3]){
+  const session=sessionFor(begin({buddy,lang,welcome:true}));
+  assert.equal(session.audio.output.voice,f.voice);
+  assert.ok(session.instructions.includes(voiceDirection(buddy)));
+  assert.equal(session.instructions.includes('Sydney'),buddy===TALKY);
+ }
+});
+for(const [buddy,friend] of friends.entries())test(friend.name+' keeps the same speaker through bilingual prompts, stories, chat and games',async t=>{
+ const {sent,apiCalls,emit,create,audio,done}=await fixture(t,false,buddy);
+ const check=()=>{
+  const r=sent.at(-1).response;
+  assert.equal(r.instructions.split(voiceDirection(buddy)).length,2);
+  assert.equal(r.voice,undefined);
+  assert.equal(r.audio,undefined);
+  assert.equal(r.instructions.includes('Sydney'),buddy===TALKY);
+ };
+ // The first utterance can be queued before session.created, or after an
+ // older character's name appeared in a conversation. Neither selects a voice.
+ for(const [i,text] of ['같이 놀자! Let’s play!','I like apples. 사과가 좋아!','The cat is sleeping.'].entries()){
+  const task=Mic.narrate(text,i===2);
+  check();
+  const id='read'+i;
+  create(id);audio('started',id);done(id);audio('stopped',id);
+  assert.equal(await task,true);
+ }
+ emit('session.created',{session:sessionFor(begin({buddy,welcome:true}))});
+ const turn={teacher:'뭐가 좋아?',child:'나비가 좋아'};
+ for(const [i,args] of [[null,0,'',false,'','id','teacher',turn],[null,1],[null,1,'',true],['그림을 골라 줘. Pick one!'],[null,0]].entries()){
+  Mic.reply(...args);check();create('reply'+i);done('reply'+i);
+ }
+ assert.deepEqual(apiCalls,['realtime']);
+ assert.equal(sent.some(e=>e.type==='session.update'),false);
+});
 async function unsettled(promise){
  const pending=Symbol();
  assert.equal(await Promise.race([promise,Promise.resolve(pending)]),pending);

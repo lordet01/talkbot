@@ -2,7 +2,7 @@
 // node web/ops/record-talky.mjs --render [book-id]  (requires ffmpeg and API access)
 // node web/ops/record-talky.mjs --check             (local only)
 import {books} from '../public/readers.js';
-import {TALKY,friends} from '../public/friends.js';
+import {TALKY,friends,narrationDirection} from '../public/friends.js';
 import {begin,view} from '../lesson.mjs';
 import {sessionFor} from '../realtime.mjs';
 import {createHash} from 'node:crypto';
@@ -85,7 +85,7 @@ async function render(){
    for(let attempt=0;attempt<2&&!done;attempt++){
     const chunks=[];let transcript='';
     send({type:'response.create',response:{conversation:'none',input:[],max_output_tokens:512,
-     instructions:'You are '+talky.role+'. Read the following English line out loud, verbatim, once. Gentle, lively Sydney Australian English with clear vowels at a relaxed pace for a preschooler. Only speak the exact supplied words. No intro, explanations, answers or sound effects. '+JSON.stringify(text)}});
+     instructions:narrationDirection(TALKY,text)}});
     const result=await wait(e=>{
      if(e.type==='response.output_audio.delta')chunks.push(Buffer.from(e.delta,'base64'));
      if(e.type==='response.output_audio_transcript.done')transcript=e.transcript;

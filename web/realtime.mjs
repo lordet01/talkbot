@@ -1,4 +1,4 @@
-import {friends,TALKY} from './public/friends.js';
+import {friends,TALKY,voiceDirection} from './public/friends.js';
 import {randomUUID} from 'node:crypto';
 import {digest} from './auth.mjs';
 import {view} from './lesson.mjs';
@@ -17,6 +17,7 @@ export function sessionFor(state){
   instructions:[
    teacherPlan(state),
    'You are '+name+', '+role+', a playful AI language teacher for young children. Teach listening and speaking through everyday conversation in character.',
+   voiceDirection(state.buddy),
    state.buddy===TALKY?'When speaking English, use clear, gentle Australian English with a natural Sydney accent. Keep vowels clear, never caricature the accent. Reuse one familiar word in a fresh situation when it fits. Let the child do the talking. Your English name is Talky.':'',
    'Only address the nearby learner. Ignore other speakers, TV, music, room noise and echoes of yourself. If no clear speech is directed at you, stay silent. Never complete a background conversation. Never invent a learner answer or an unrelated word.',
    'Use only Korean, English, Japanese or Mandarin. A short answer refers to your last question. Answer what the learner asked before introducing anything new.',
@@ -63,7 +64,7 @@ export function calls(env,request=fetch){
   while(starts.length&&starts[0]<now-3600000)starts.shift();
   if(opening.has(user.id)||starts.length>=30||(!current.has(user.id)&&current.size>=3))throw error(429,'CALL_LIMIT');
   starts.push(now);close(user);
-  const id=randomUUID(),entry={id,owner:user.learner};
+  const id=randomUUID(),entry={id,owner:user.learner},buddy=chat.state.buddy;
   current.set(user.id,entry);opening.add(user.id);
   try{
    const form=new FormData();
@@ -83,7 +84,7 @@ export function calls(env,request=fetch){
    }
    if(!entry.call||!answer.startsWith('v=0'))throw error(502,'REALTIME');
    entry.timer=setTimeout(()=>close(user,id),600000).unref();
-   return {id,sdp:answer};
+   return {id,sdp:answer,buddy};
   }catch(e){close(user,id);throw e.status?e:error(502,'REALTIME')}
   finally{opening.delete(user.id)}
  }

@@ -1,7 +1,7 @@
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,resting,spokenPrompt,tutorCommand} from './landing.js';
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
-import {TALKY,picnicVoice,friendMedia,friends as roster} from './friends.js';
+import {TALKY,picnicVoice,friendMedia,deviceVoice,friends as roster} from './friends.js';
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
 import {parentSettings,settingsArrow} from './settings.js';
 import {profileChip,profileView} from './profiles.js';
@@ -681,10 +681,9 @@ async function playSample(index,slow=false,viaVoice=false,lead=''){
   if(!synth||!window.SpeechSynthesisUtterance){failed();return}
   t.device=true;
   const u=new SpeechSynthesisUtterance(text);
-  u.lang='en-AU';u.rate=slow?.65:.83;
-  const v=synth.getVoices().filter(x=>x.localService);
-  const voice=v.find(x=>/^en[-_]AU/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang));
-  if(voice)u.voice=voice;
+  u.lang=s.buddy===TALKY?'en-AU':'en-US';u.rate=slow?.65:.83;
+  const voice=deviceVoice(synth.getVoices(),s.buddy,u.lang);
+  if(voice){u.voice=voice;u.lang=voice.lang}
   u.onstart=()=>{if(t===lessonTrack){track.start();face.boundary(text,0)}};
   u.onboundary=e=>{if(t===lessonTrack){track.boundary(e.charIndex);face.boundary(text,e.charIndex)}};
   u.onend=()=>handOff(t);u.onerror=failed;
@@ -700,8 +699,8 @@ async function playSample(index,slow=false,viaVoice=false,lead=''){
   t.live=false;
   if(ok)handOff(t);else failed();
  };
- const clip=(!Mic.active||s.buddy===TALKY)&&exampleClip(p.rows[index],clips);
- if(!clip)return speak();
+ const clip=s.buddy===TALKY&&exampleClip(p.rows[index],clips);
+ if(!clip?.url)return speak();
  t.media=true;
  Mic.clipEcho(text,onSpeech);
  audio.src=clip.url;audio.playbackRate=slow?.73:1;
@@ -738,7 +737,7 @@ function welcomeVoice(word,e,cmd){
   stopAudio();proposal=null;paused=false;heard='';guide='';
   const lang=cmd.lang??s.lang;
   const stage=cmd.picnic?'picnic':cmd.guided?(cmd.stage||'together'):cmd.lang===1?'englishChat':cmd.lang===0?'korean':null;
-  const next=stage==='englishChat'?englishConversation(line.landing,s.buddy):stage?landingLine(stage):entryLine(lang,s.buddy);
+  const next=stage==='englishChat'?englishConversation(line.landing,s.buddy):stage?landingLine(stage,undefined,s.buddy):entryLine(lang,s.buddy);
   setLine({...next,lang,immersion:cmd.lang===1&&!cmd.guided,buddy:s.buddy,clip:null,phase:cmd.picnic?'picnic':'chat'});
   draw();sayTeacher(line.text,false,false,'prompt');progress(false,null,'',undefined,next.landing||{stage});return true;
  }
@@ -1026,9 +1025,8 @@ function speakLocally(text,mode='study',lang='en-AU',continuous=false,slow=false
  if(!synth||!window.SpeechSynthesisUtterance){toast('이 기기에서는 화면으로 같이 보자.');return}
  const utterance=new SpeechSynthesisUtterance(text);
  utterance.lang=lang;
- const voices=synth.getVoices().filter(v=>v.localService);
- const voice=voices.find(v=>v.lang.replace('_','-')===lang)||voices.find(v=>v.lang.slice(0,2)===lang.slice(0,2));
- if(voice)utterance.voice=voice;
+ const voice=deviceVoice(synth.getVoices(),s.buddy,lang);
+ if(voice){utterance.voice=voice;utterance.lang=voice.lang}
  utterance.rate=slow?.68:mode==='study'?.85:.93;
  const source=unit;
  const finish=failed=>{
@@ -1105,7 +1103,7 @@ function playLesson({continuous=false,slow=false,translate=false}={}){
  if(panel||s.home||document.hidden||Mic.held)return;
  paused=false;
  const read=unit?.kind==='read';
- if(read&&unit.recording&&!translate&&(!Mic.active||s.buddy===TALKY)){
+ if(read&&unit.recording&&!translate&&s.buddy===TALKY){
   stopAudio();
   const task=story={unit,continuous,call:Mic.id};
   Mic.clipEcho(unit.en);
@@ -1126,7 +1124,8 @@ function playLesson({continuous=false,slow=false,translate=false}={}){
   const notice=unit?.notice?unit.notice+' ':'';
   return sayTeacher(notice+prompt,continuous&&read,slow,unit?(read?'book':'lesson'):null);
  }
- if(Mic.active||read)return;
+ if(Mic.active)return;
+ if(read)return speakLocally(translate?unit.ko:unit.en,'study',translate?'ko-KR':'en-US',continuous&&!translate,slow);
  speakLocally(unit?speakCard():line?.text,'study','en-AU',false,slow);
 }
 function finishRecap(){
@@ -1459,9 +1458,14 @@ async function startVoice(){
  stopAudio();problem='마이크 연결 중…';spokenLine='';
  face.warm();
  const tag=profile.historyTag;
- const promise=Mic.start((path,fields)=>api(path,{...fields,tag}),voiceEvent,s.manual);paint();await promise;
+ const promise=Mic.start((path,fields)=>api(path,{...fields,tag}),voiceEvent,s.manual,s.buddy);paint();await promise;
 }
 function play(mode='line'){
+ if(Mic.listening&&mode!=='math'&&mode!=='study'&&line?.text&&!line.math){
+  if(narrator)stopAudio();
+  else if(!busy&&!thinking)sayTeacher(line.text,false,mode==='slow');
+  return;
+ }
  if(mode==='welcome'){
   if(playing==='welcome')stopAudio();
   else if(!busy&&(line?.landing||line?.practiceQuestion))speakLocally(line.text,'welcome','ko-KR');
@@ -1475,7 +1479,8 @@ function play(mode='line'){
  if(mode==='math'){if(playing==='math')stopReading();else if(!busy&&!thinking&&!Mic.speaking)readMath();return}
  if(!line||line.clip===null)return;
  if(playing===mode){stopAudio();return}
- if(Mic.active)stopVoice();
+ if(Mic.active)return;
+ if(s.buddy===TALKY&&!line.recording?.url)return speakLocally(line.text,'study','en-AU',false,mode==='slow');
  stopAudio();const seq=playSeq;
  audio.src=line.recording?.url||friendMedia(picnicVoice(s.buddy)+'-'+line.clip+'.m4a');
  audio.playbackRate=mode==='slow'?.8:1;

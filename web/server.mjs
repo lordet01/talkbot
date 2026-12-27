@@ -1,5 +1,5 @@
 import {adjustSupport,initialSupport,observations} from './public/coaching.js';
-import {isFriend,TALKY} from './public/friends.js';
+import {friends,isFriend,TALKY} from './public/friends.js';
 import {followUp} from './public/worksheet.js';
 import { calls } from './realtime.mjs';
 import http from 'node:http';
@@ -20,7 +20,8 @@ const client=new URL('./public/',import.meta.url);
 const narration=JSON.parse(readFileSync(new URL('story-audio/index.json',client),'utf8'));
 function clipFor(name,text){
  const clip=narration[name];
- return clip?.text===text?{url:'/story-audio/'+name+'.m4a',poses:clip.poses}:undefined;
+ return clip?.text===text&&clip.voice===friends[TALKY].voice?
+  {url:'/story-audio/'+name+'.m4a',poses:clip.poses}:undefined;
 }
 const recordings=Object.entries(narration).filter(([name])=>/^example-\d+$/.test(name))
  .sort(([a],[b])=>Number(a.split('-')[1])-Number(b.split('-')[1]))

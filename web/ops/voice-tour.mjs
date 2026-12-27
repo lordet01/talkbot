@@ -5,12 +5,18 @@ import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {makeApp} from '../server.mjs';
 import {books} from '../public/readers.js';
+import {friends,TALKY,voiceDirection} from '../public/friends.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const published=process.argv.includes('--published');
 const upgrade=process.argv.includes('--upgrade');
+const voices=process.argv.includes('--voices');
+const sessions=[];
 const origin='http://127.0.0.1:34926';
 const env={PUBLIC_ORIGIN:origin,APP_RELEASE:upgrade?'vTest1':'',GOOGLE_CLIENT_ID:'123-test.apps.googleusercontent.com',OPENAI_API_KEY:'fixture'};
-const api=makeApp({env,verify:async()=> 'guardian-test',transport:async url=>new Response('v=0\r\n',{headers:{location:url+'/fixture'}})}).listen(34926,'127.0.0.1');
+const api=makeApp({env,verify:async()=> 'guardian-test',transport:async (url,options)=>{
+ if(options.body)sessions.push(JSON.parse(options.body.get('session')));
+ return new Response('v=0\r\n',{headers:{location:url+'/fixture'}});
+}}).listen(34926,'127.0.0.1');
 await once(api,'listening');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--disable-audio-input']});
 const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -54,7 +60,7 @@ try{
   assert.ok((await enabled.json()).enabled);
  }
  await page.addInitScript(coached=>{
-  window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];window.directions=[];
+  window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];window.directions=[];window.readings=[];
   document.addEventListener('click',()=>window.clicks++);
   // Keep a strong mock foreground signal, including during a barge-in.
   window.AudioContext=class{
@@ -113,6 +119,7 @@ try{
      }
      if(msg.type!=='response.create')return;
      const {metadata,instructions}=msg.response;
+     if(metadata?.narration)window.readings.push(instructions);
      if(!metadata?.narration&&!metadata?.worksheet)window.directions.push(instructions);
      const id='r'+(++counter),response={id,metadata,status:'completed'};
      const text=(metadata?.narration||metadata?.worksheet)?instructions.split('"').at(-2):metadata?.reaction?'Thanks for sharing!':window.practiceQuestions.shift()||'We can play together!';
@@ -146,7 +153,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(rapport);
+  assert.ok(rapport||voices);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -187,12 +194,38 @@ try{
  assert.doesNotMatch(await page.locator('.phrase').innerText(),/[a-z]/i);
  assert.equal(await page.locator('.sample-panel').count(),0);
  const clicks=await page.evaluate(()=>window.clicks);
- if(!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(upgrade){
+ if(voices){
+  const hear=async word=>{
+   const n=await page.evaluate(()=>readings.length);
+   await say(word);
+   await page.waitForFunction(n=>readings.length>n,n);
+   return page.evaluate(()=>readings.at(-1));
+  };
+  for(const buddy of [TALKY,0,1,2,3,4]){
+   const f=friends[buddy],profile=voiceDirection(buddy);
+   const first=buddy===TALKY?await page.evaluate(()=>readings.at(-1)):await hear(f.name+' 불러 줘');
+   assert.ok(first.includes(profile),f.name);
+   const session=sessions.at(-1);
+   assert.equal(session.audio.output.voice,f.voice);
+   assert.ok(session.instructions.includes(profile));
+   for(const [command,expected] of [['영어로만 이야기해 줘',/[A-Za-z]/],['한국어로 말해 줘',/[가-힣]/]]){
+    const next=await hear(command);
+    assert.ok(next.includes(profile));
+    assert.match(await page.evaluate(()=>voiceLog.at(-1)),expected);
+    assert.equal(sessions.at(-1),session);
+   }
+   console.log(f.name,f.voice,'KO → EN → KO, one session');
+  }
+  assert.equal(sessions.length,6);
+  assert.equal(await page.evaluate(()=>window.micStarts),6);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+ }else if(upgrade){
   const check=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')));
   version='vTest2';
   await check();await page.waitForTimeout(300);

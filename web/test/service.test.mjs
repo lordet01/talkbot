@@ -193,6 +193,7 @@ test('voice requires Google login and adult confirmation, closes the correct cal
  assert.equal(input.transcription.model,'gpt-4o-transcribe');
  assert.ok(configSent.include.includes('item.input_audio_transcription.logprobs'));
  assert.equal(configSent.audio.output.voice,'marin');
+ assert.equal(live.body.buddy,5);
  assert.match(configSent.instructions,/Talky.*Australian rabbit/);
  assert.match(configSent.instructions,/Australian English/);
  assert.equal(JSON.stringify(live.body).includes('fixture-only'),false);
