@@ -375,3 +375,29 @@ test('progress remains paired with the completed answer when voice replies are i
  assert.deepEqual(events.filter(e=>e.answerId).map(e=>[e.response.id,e.answerId]),[['new','learner-second']]);
  assert.doesNotMatch(JSON.stringify(sent),/learner-first|learner-second|learner-interrupted/);
 });
+
+test('a guided line cancels a stray preamble and ignores the old buffer on its single retry',async t=>{
+ const {sent,emit,create,audio,done,transcript}=await fixture(t);
+ const line='기차다! 영어로는 A train!';
+ const result=Mic.narrate(line,false,null,null,true);
+ create('wrong');audio('started','wrong');
+ emit('response.output_audio_transcript.delta',{response_id:'wrong',delta:'키보드가 보여?'});
+ await unsettled(result);
+ assert.ok(sent.some(e=>e.type==='response.cancel'&&e.response_id==='wrong'));
+ assert.ok(sent.some(e=>e.type==='output_audio_buffer.clear'));
+ assert.equal(sent.filter(e=>e.type==='response.create').length,2);
+ create('retry');audio('started','retry');
+ audio('cleared','wrong');done('wrong','cancelled');
+ transcript('retry','“기차다. 영어로는 A Train.”');done('retry');audio('stopped','retry');
+ assert.equal(await result,true);
+});
+test('a second off-script introduction cannot create a narration loop',async t=>{
+ const {sent,create,transcript}=await fixture(t);
+ const result=Mic.narrate('같이 놀자!',false,null,null,true);
+ create('first');transcript('first','이상한 이야기');
+ await unsettled(result);
+ create('second');transcript('second','오늘은 무슨 날일까?');
+ assert.equal(await result,false);
+ assert.equal(sent.filter(e=>e.type==='response.create').length,2);
+ assert.equal(Mic.pending,false);
+});

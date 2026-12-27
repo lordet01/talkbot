@@ -7,6 +7,18 @@ import {welcoming,tutorDirection} from './public/landing.js';
 
 const endpoint='https://api.openai.com/v1/realtime/calls';
 const langs=['Korean','English','Japanese','Mandarin Chinese'];
+function transcriptionPrompt(state){
+ const shortTurns=[
+  '한국어와 영어를 섞어 말하는 유아 영어 회화입니다. 들리는 발음만 원래 언어로 적고 모르면 비워 두세요.',
+  '영어 한 단어도 한글로 번역하지 마세요. 짧은 영어 인사, 동물과 색깔 이름, 의성어가 나옵니다.',
+  '예시 어휘: Hi, Hello, bunny, dog, cat, dinosaur, whale, train, car, apple, banana, fast, slow, blue, red, yellow, purple, green, sea, sky, flower, butterfly.',
+  '우리말 발음 참고: 부끄러워, 쫑긋, 했어, 크아앙, 야옹, 멍멍, 왈왈, 뿌뿌, 칙칙폭폭, 고래, 티라노, 꽃, 우산.',
+  '소리가 없을 때 예시를 전사하지 마세요.',
+  state.buddy===TALKY?'토끼 영어 선생님 이름은 토키(Talky)입니다.':''
+ ].join(' ');
+ return (welcoming(state)?shortTurns+' ':'')+
+  'Transcribe only the foreground learner talking with their language tutor. Keep short English replies in English, including yes, no, and polite offers. The learner may switch between English, Korean, Japanese and Mandarin. Keep each phrase in its spoken language. Ignore background voices, music and echoes. Never translate, complete an answer or guess numbers. 한국어 계산 질문은 연산 기호와 수를 들리는 그대로 받아쓰세요. 계산하지 마세요.';
+}
 export function sessionFor(state){
  const {name,role,voice}=friends[state.buddy];
  const context=JSON.stringify({previous:state.history.slice(-4),lastQuestion:state.reply?.math?null:view(state).text});
@@ -32,7 +44,7 @@ export function sessionFor(state){
   ].join('\n'),
   audio:{
    input:{noise_reduction:{type:'far_field'},transcription:{model:'gpt-4o-transcribe',
-    prompt:(welcoming(state)?'한국어로 대화하다가 짧은 영어 인사나 낱말도 말합니다. '+(state.buddy===TALKY?'토끼 영어 선생님 이름은 토키(Talky)입니다. ':'')+'들리는 대로만 적으세요. ':'')+'Transcribe only the foreground learner talking with their language tutor. Keep short English replies in English, including yes, no, and polite offers. The learner may switch between English, Korean, Japanese and Mandarin. Keep each phrase in its spoken language. Ignore background voices, music and echoes. Never translate, complete an answer or guess numbers. 한국어 계산 질문은 연산 기호와 수를 들리는 그대로 받아쓰세요. 계산하지 마세요.'},
+    prompt:transcriptionPrompt(state)},
     turn_detection:{type:'server_vad',threshold:0.72,prefix_padding_ms:480,silence_duration_ms:520,create_response:false,interrupt_response:false}},
    output:{voice}
   }

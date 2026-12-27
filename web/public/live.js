@@ -749,7 +749,7 @@ function welcomeVoice(word,e,cmd){
   draw();sayTeacher(line.text,false,false,'prompt');progress(false,null,'',undefined,next.landing||{stage});return true;
  }
  if(!welcoming(s))return false;
- const result=landingTurn(line,word,cmd);
+ const result=landingTurn(line,word,cmd,Mic.recent);
  if(!result)return false;
  proposal=null;recap=null;paused=false;
  stopAudio();guide='';spokenLine='';thinking=false;
@@ -1094,7 +1094,7 @@ async function sayTeacher(text,continuous=false,slow=false,source=null){
  if(profileGreeting){text='프로필을 바꿨어. '+(profile.historyEnabled?'이 프로필은 대화를 저장해. ':'')+text;profileGreeting=false}
  const task=narrator={continuous,call:Mic.id,unit};
  playing='study';updatePlayer();paint();
- const completed=await Mic.narrate(text,slow);
+ const completed=await Mic.narrate(text,slow,null,null,source==='guided');
  if(narrator!==task||task.call!==Mic.id||task.unit!==unit)return;
  narrator=null;playing='';updatePlayer();paint();
  if(completed&&source&&unit?.kind!=='test')journal.add('assistant',text,'voice','',{source});
@@ -1248,9 +1248,13 @@ async function voiceEvent(e){
   case 'weak':
    if(!Mic.speaking&&!thinking&&!playing){
     problem='목소리가 작게 들려. 조금 가까이에서 말해 줘.';
-    const question=proposal||unit;
+    const question=proposal||unit||(welcoming(s)&&!book.round&&line?.landing);
     if(e.near&&question&&question!==clarified&&!paused&&!busy){
-     clarified=question;sayTeacher('한 번만 더 말해 줄래?');
+     clarified=question;
+     // An unclear sound earns no credit. Model the current word once,
+     // without advancing the activity or inventing the child's answer.
+     const sample=['meaning','wordAgain','word','listen','phrase'].includes(question.stage)&&line.samples?.[0];
+     sayTeacher(sample?'같이 천천히 해 보자. '+sample.en:'한 번만 더 말해 줄래?',false,!!sample);
     }
    }
    break;
@@ -1276,7 +1280,9 @@ async function voiceEvent(e){
      }catch(err){if(owner===profile&&call===Mic.id)sayTeacher(err.message==='LOCKED'?'먼저 소풍 그림을 함께 완성해 보자!':'조금 뒤에 다시 골라 줄래?')}
      return;
     }
-    const namedGame=gameRequest(word);
+    // A first request to play trains can be pretend play. Do not launch
+    // the English choice game before the child has even met the teacher.
+    const namedGame=line.landing&&['start','returning'].includes(line.landing.stage)&&/^(?:토키야)?기차놀이(?:하자|할래|해줘)?$/.test(word.replace(/[\s.!?]/g,''))?null:gameRequest(word);
     if(namedGame){
      Mic.localAnswer(e.itemIds,false);proposal=null;
      await routeStudy({action:'picnic',id:namedGame},word,e);return;

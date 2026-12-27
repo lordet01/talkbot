@@ -6,17 +6,17 @@ import {safetyRisk,supportive} from './safety.js';
 import {asksToRepeat} from './speech-gate.js';
 
 const topics={
- bunny:['토끼','깡충깡충, 토끼다!',/토끼|토깽|깡충|깡총|쫑긋|긴귀|귀가길|귀길|귀크|토키야/,/^(?:버니|바니|래빗|래빗트)$/,'Hi, bunny!','안녕, 토끼야!','같이 깡충 뛸까?','Shall we hop?'],
- dog:['강아지','멍멍! 강아지가 왔네.',/강아지|멍멍|댕댕/,/^도그$/,'Hi, dog!','안녕, 강아지야!','같이 달릴까?','Shall we run?'],
- cat:['고양이','야옹! 고양이가 살금살금.',/고양이|야옹|냥이/,/^캣$/,'Hi, cat!','안녕, 고양이야!','같이 놀까?','Shall we play?'],
- dinosaur:['공룡','크앙! 공룡 발소리가 쿵쿵!',/공룡|티라노|트리케라|브라키오/,/^(?:다이노소어|다이너소어)$/,'Hi, dinosaur!','안녕, 공룡아!','우리도 쿵쿵 걸을까?','Shall we stomp?'],
- train:['기차','칙칙폭폭! 기차가 출발해.',/기차|기관차|칙칙폭폭/,/^트레인$/,'A train!','기차다!','기차 타고 갈까?','Shall we ride?'],
- car:['자동차','부릉부릉, 자동차다!',/자동차|붕붕|부릉|소방차|경찰차/,/^카$/,'A car!','자동차다!','같이 타고 갈까?','Shall we ride?'],
- ball:['공','통통, 공이 굴러가네!',/공놀이|축구|^공(?:이|을|영어로|좋아|얘기|이야기|$)/,/^볼$/,'A ball!','공이다!','공을 굴려 볼까?','Shall we roll it?'],
- apple:['사과','아삭아삭, 사과구나!',/사과(?!했|할|해|하|드리)/,/^애플$/,'Apple, please.','사과 주세요.','같이 먹을까?','Shall we share?'],
- banana:['바나나','노란 바나나구나!',/바나나/,/^버내너$/,'Banana, please.','바나나 주세요.','같이 먹을까?','Shall we share?'],
- strawberry:['딸기','빨간 딸기구나!',/딸기/,/^스트로베리$/,'Strawberry, please.','딸기 주세요.','같이 먹을까?','Shall we share?'],
- hello:['안녕','우리 인사 놀이 하자!',/인사/,/^헬로우?$/,'Hello, friend!','안녕, 친구야!','같이 놀까?','Shall we play?']
+ bunny:['토끼','깡충깡충, 토끼다!',/토끼|토깽|깡충|깡총|쫑긋|긴귀|귀가길|귀길|귀크|토키야/,/^(?:버니|바니|래빗|래빗트)$/,'Hi, bunny!','안녕, 토끼야!','같이 깡충 뛰어 보자!','Shall we hop?'],
+ dog:['강아지','멍멍! 강아지가 왔네.',/강아지|멍멍|댕댕/,/^도그$/,'Hi, dog!','안녕, 강아지야!','같이 달려 보자!','Shall we run?'],
+ cat:['고양이','야옹! 고양이가 살금살금.',/고양이|야옹|냥이/,/^캣$/,'Hi, cat!','안녕, 고양이야!','같이 놀자!','Shall we play?'],
+ dinosaur:['공룡','크앙! 공룡 발소리가 쿵쿵!',/공룡|티라노|트리케라|브라키오/,/^(?:다이노소어|다이너소어)$/,'Hi, dinosaur!','안녕, 공룡아!','우리도 쿵쿵 걸어 보자.','Shall we stomp?'],
+ train:['기차','칙칙폭폭! 기차가 출발해.',/기차|기관차|칙칙폭폭/,/^트레인$/,'A train!','기차다!','기차 타고 떠나 보자!','Shall we ride?'],
+ car:['자동차','부릉부릉, 자동차다!',/자동차|붕붕|부릉|소방차|경찰차/,/^카$/,'A car!','자동차다!','같이 타고 떠나 보자!','Shall we ride?'],
+ ball:['공','통통, 공이 굴러가네!',/공놀이|축구|^공(?:이|을|영어로|좋아|얘기|이야기|$)/,/^볼$/,'A ball!','공이다!','공을 같이 굴려 보자.','Shall we roll it?'],
+ apple:['사과','아삭아삭, 사과구나!',/사과(?!했|할|해|하|드리)/,/^애플$/,'Apple, please.','사과 주세요.','같이 나눠 먹자!','Shall we share?'],
+ banana:['바나나','노란 바나나구나!',/바나나/,/^버내너$/,'Banana, please.','바나나 주세요.','같이 나눠 먹자!','Shall we share?'],
+ strawberry:['딸기','빨간 딸기구나!',/딸기/,/^스트로베리$/,'Strawberry, please.','딸기 주세요.','같이 나눠 먹자!','Shall we share?'],
+ hello:['안녕','우리 인사 놀이 하자!',/인사/,/^헬로우?$/,'Hello, friend!','안녕, 친구야!','같이 놀자!','Shall we play?']
 };
 // Short, playable Korean turns. Enjoy the child's idea together before
 // offering a word. An answer to this first question is not permission to teach.
@@ -56,6 +56,9 @@ export function tutorCommand(text,command,immersion=false,stage){
  const t=normal(text).replace(/^(?:토키야|토키선생님)/,'').replace(/^(?:이제|다시|지금부터)/,'');
  // "영어로 들려줘" answers the offer just made. "영어로만 대화하자"
  // still switches the whole session to English.
+ // Prefer the final, explicit language request, even if ASR mishears
+ // "말고" as "말로". Do not turn vocabulary questions into a switch.
+ if(/^(?:영어(?:는|로)?(?:말고|말로|아니고|대신)?)?(?:우리말|한국말|한국어)로(?:만)?(?:놀자|놀래|놀아요|얘기하자|이야기하자|말해줘|대화하자)$/.test(t))return {action:'switch',lang:0};
  if(/^(?:영어로?소풍(?:놀이|대화|연습)|소풍영어(?:놀이|대화|연습))(?:해줘|할래|하자|시작)?$/.test(t))return {action:'switch',lang:1,picnic:true};
  if(!immersion&&['interest','interestHello','interestPlay','discover','offerWord','offerTerm','notice','invite','shareTerm'].includes(stage)&&hearWord.test(t))return null;
  if(immersion&&/영어/.test(t)&&!command&&(refuse.test(t)||stuck.test(t)))
@@ -73,7 +76,7 @@ export const tutorDirection=[
  'Start by getting acquainted. Match the child’s tone, answer their question or join their pretend play. Never start an unrelated activity, meal or outing. Let a shared moment stand without another question.',
  'Do not teach on every turn. After they try, continue playing in Korean. Never demand repetition or discuss levels, scores or recording. If unsure or reluctant, use Korean only and give them time.'
 ].join(' ');
-export const resting=stage=>['rest','quiet','easy','restHello','watch','korean'].includes(stage);
+export const resting=stage=>['rest','quiet','easy','restHello','watch','korean','listeningOnly','justPlay','justSound'].includes(stage);
 export const requestsEnglish=text=>/(?:영어로|영어표현|영어단어|howdoyousay.+inenglish)/.test(normal(text))&&!refuse.test(normal(text));
 // Keep the English question for matching answer cues, without playing an
 // English-only recording over the teacher's Korean lead-in.
@@ -93,7 +96,7 @@ function salutation(t){
  const plain=t.replace(/^(?:토키(?:야|선생님|쌤)?|talky|talkie|tokki|toki|선생님)|(?:토키(?:야|선생님|쌤)?|talky|talkie|tokki|toki|선생님)$/g,'');
  const named=plain!==t;
  if(/^(?:안녕+|안녀엉|안뇽)(?:하세요|하세용|반가워|안녕)?$/.test(plain))return named?'called':'meet';
- if(/^(?:hi+|hello+|하이+|헬로우?|헬루)(?:hi|hello)?$/.test(plain))return named?'namedWave':'wave';
+ if(/^(?:hi+|hello+|하이+|헬로우?|헬루)(?:hi|hello|teacher|there)?$/.test(plain))return named?'namedWave':'wave';
  if(named&&!plain)return 'called';
 }
 // For non-readers, model the current game once and wait. No answer,
@@ -129,7 +132,7 @@ const everyday=[
  ['우주선','spaceship','우주선을 타고 어디로 갈까?'],
  ['놀이터','playground'],['그네','swing'],['미끄럼틀','slide'],['유치원','kindergarten'],
  ['선생님','teacher'],['친구','friend'],['엄마','mom'],['아빠','dad'],['동생','younger sibling'],
- ['기린','giraffe'],['사자','lion'],['곰','bear'],['원숭이','monkey'],['고래','whale','고래 등에 올라타면 어떤 기분일까?'],
+ ['기린','giraffe'],['사자','lion'],['곰','bear'],['원숭이','monkey'],['고래','whale','고래가 물을 뿜네! 어떤 소리가 날까?'],
  ['물고기','fish'],['게','crab'],['새','bird'],['강아지','dog','강아지한테 어떤 이름을 지어 줄까?'],['고양이','cat','고양이가 어디에 숨었을까?'],['토끼','rabbit','토끼랑 같이 깡충 뛰어 볼까?'],
  ['공룡','dinosaur','어떤 공룡을 만나고 싶어?'],['자동차','car','자동차에 누구를 태워 줄까?'],['기차','train','기차 타고 어디로 갈까?'],['공','ball','공을 높이 던질까, 살살 굴릴까?'],['사과','apple'],
  ['딸기','strawberry'],['바나나','banana'],['당근','carrot'],['초콜릿','chocolate'],['아이스크림','ice cream'],
@@ -137,7 +140,7 @@ const everyday=[
  ['해변','beach'],['하늘','sky'],['구름','cloud'],['우주','space'],['별','star'],['달','moon'],
  ['꽃','flower'],['나무','tree'],['공원','park'],['로봇','robot','우리 로봇은 뭘 잘할까?'],['비행기','airplane','비행기 타고 어디로 날아갈까?'],
  ['노란색','yellow'],['파란색','blue'],['빨간색','red'],['초록색','green'],['보라색','purple'],
- ['분홍색','pink'],['하얀색','white'],['주황색','orange'],['검은색','black']
+ ['분홍색','pink'],['하얀색','white'],['주황색','orange'],['검은색','black'],['회색','gray']
 ].sort((a,b)=>b[0].length-a[0].length);
 const topicParticle=ko=>(ko.charCodeAt(ko.length-1)-44032)%28?'은':'는';
 const wordPatterns=everyday.map(([ko,en])=>[
@@ -160,11 +163,88 @@ export function offTrack(line){
   /([가-힣a-z]{2,})(?:[,， ]+\1){2}|또 다른 표현|채점|점수를|비밀번호|전화번호|시스템 프롬프트|그 말만 듣고 멈|말하고 멈출|(?:이라고|라고) 말해볼게/i.test(line);
 }
 function lookupWord(t){
- const direct=t.match(/^(?:토키야)?(.+?)(?:이|가|은|는|을|를)?영어로(?:뭐야|뭐지|뭐라고해|뭐라고하지|어떻게말해|뭐라고말해|뭔데|알려줘|해줘|뭐예요|뭐에요|뭐야요)$/);
+ const direct=t.replace(/^(?:이제|그럼|저기|근데|그러면)/,'').match(/^(?:토키야)?(.+?)(?:이|가|은|는|을|를)?영어로(?:뭐야|뭐지|뭐라고해|뭐라고하지|어떻게말해|뭐라고말해|뭔데|알려줘|해줘|뭐예요|뭐에요|뭐야요)$/);
  return direct&&everyday.find(([ko])=>normal(ko)===direct[1]);
+}
+// Only closed vocabulary may become a narrated story fact. Real names,
+// unrecognised answers and complex situations stay in ordinary conversation.
+const petNames=['콩','콩이','두부','초코','쿠키','뭉치','별이','보리','구름이','바둑이','솜이','나비','호두','초롱이'];
+const petStatement=/^(?:그림책속|우리집|우리)?(강아지|고양이|토끼|공룡)(?:의)?이름(?:은|이)?([가-힣]+?)(?:이야|야|이에요|예요)$/;
+const destinationPattern=/^(?:우리|같이)?(.+?)(?:에|으로|로)(?:가자|갈래|가고싶어)$/;
+const place=ko=>/^(바다|해변|공원|놀이터|유치원|우주)$/.test(ko);
+const likedColour=/^(?:나는|난|나)?(빨간|노란|파란|초록|보라|분홍|하얀|주황|검은|회)색(?:이|을|은)?(?:가장|제일|너무|정말)?좋아(?:해|요|해요)?$/;
+// Resolve only explicit statements made by this learner during this call.
+// Don't treat the latest vocabulary drill as evidence of a preference.
+function storyCue(t,active,recent){
+ const {stage,topic}=active;
+ if(stage==='practised'&&topic==='umbrella'&&/^(?:톡|툭|똑|후두둑){1,4}$/.test(t))return ['rain'];
+ if(stage==='favourite'&&/^(?:나도|나|나는|난)?그림책(?:이|을|도)?(?:좋아|좋아해|좋아해요)$/.test(t))return ['bookChat'];
+ const book=t.match(/^(?:그|내)?(.+?)(?:이|가)?(?:나오는|나온)(?:그림)?책(?:이야|이에요)$/);
+ const drawing=t.match(/^(?:나|난|나는|내가)?(.+?)(?:그림)?(?:을|를)?그렸어(?:요)?$/);
+ const destination=t.match(destinationPattern);
+ if(/^(?:우리|아까우리|우리아까)?어디(?:로|에)?가(?:고있었지|기로했지|기로했어|고있었어|고있어)$/.test(t)){
+  for(let i=recent.length-1;i>=0;i--){
+   const child=normal(recent[i].child);
+   const key=child.match(destinationPattern)?.[1];
+   if(key){
+    const item=place(key)&&everyday.find(([ko])=>ko===key);
+    return item?['destination',item[1]]:undefined;
+   }
+   if(/말고|안갈|가지마|그만/.test(child))break;
+  }
+ }
+ const sight=t.match(/^(?:저기|여기)(.+?)(?:이|가)?보여$/);
+ const noun=(book||drawing||destination||sight)?.[1];
+ if(noun){
+  const word=everyday.find(([ko])=>normal(ko)===noun);
+  if(word){
+   if(book)return ['bookAnimal',word[1]];
+   if(drawing)return ['drawing',word[1]];
+   if(destination&&place(noun))return ['journey',word[1]];
+   if(sight&&/^(고래|물고기|강아지|고양이|코끼리|토끼|나비|새|곰|공룡)$/.test(noun))return ['sight',word[1]];
+  }
+ }
+ if(stage==='practised'&&topic==='butterfly'&&/^(?:나비가)?꽃(?:에|이|위에)앉았어$/.test(t))return ['landed'];
+ if(/^(?:같이|우리|우리같이)?기차(?:를)?타자$/.test(t)&&['justPlay','justSound','rest','chat'].includes(stage))return ['trainPlay','train'];
+ const umbrella=/^(?:내|우리)?우산(?:이|은)?([가-힣]+색)(?:이야|이에요)$/;
+ const umbrellaKey=word=>everyday.find(([ko])=>ko===word&&ko.endsWith('색'))?.[1];
+ const colourKey=umbrellaKey(t.match(umbrella)?.[1]);
+ if(colourKey)return ['umbrellaColour',colourKey];
+ if(/^(?:내|우리)?우산(?:이|은)?무슨색(?:이었지|이더라|이었어)$/.test(t)){
+  for(let i=recent.length-1;i>=0;i--){
+   const child=normal(recent[i].child);
+   const colour=umbrellaKey(child.match(umbrella)?.[1]);
+   if(colour)return ['umbrellaRecall',colour];
+   if(/우산.*색/.test(child)&&!child.includes('무슨'))break;
+  }
+ }
+ const pet=t.match(petStatement);
+ if(pet&&petNames.includes(pet[2]))return ['pet',pet[2]];
+ if(stage==='pet'&&/^소리(?:를)?흔들(?:어|고있어)$/.test(t))return ['checkWag'];
+ if(stage==='pet'&&/^(?:지금)?꼬리(?:를)?흔들(?:어|고있어)$/.test(t))return ['wag'];
+ const recall=t.match(/^(?:그|우리|아까)?(강아지|고양이|토끼|공룡)(?:의)?이름(?:이|은)?뭐(?:였지|였어|더라|야)$/);
+ const colour=/^(?:내가|나|나는|난)(?:어떤|무슨)색(?:깔)?을?좋아한다고(?:말)?했(?:지|어|더라)$/.test(t);
+ if(!recall&&!colour)return;
+ for(let i=recent.length-1;i>=0;i--){
+  const child=normal(recent[i].child);
+  if(colour){
+   if(likedColour.test(child))return ['recallColour',vocabulary(child)[1]];
+   if(/색.*(?:좋아|싫어)/.test(child))return;
+  }else if(child.includes(recall[1])&&child.includes('이름')){
+   const fact=child.match(petStatement);
+   if(fact?.[1]===recall[1]&&petNames.includes(fact[2]))return ['petRecall',fact[2]];
+   if(!/뭐|기억/.test(child))return;
+  }
+ }
 }
 const row=(en,ko)=>({en,ko});
 export function landingLine(stage='start',topic='hello',buddy=TALKY){
+ if(stage==='pet'||stage==='petRecall'){
+  if(!petNames.includes(topic))return null;
+  const call=topic+(topicParticle(topic)==='은'?'이':'');
+  const text=stage==='pet'?call+'구나! 지금 뭘 하고 있어?':call+'라고 했지!';
+  return {text,ko:'',examples:[],landing:{stage,topic}};
+ }
  if(['interest','interestHello','interestPlay','discover'].includes(stage)){
   if(!isTheme(topic))return null;
   const [ko,,play,react]=themes[topic];
@@ -173,14 +253,26 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
    stage==='interestHello'?'안녕, 반가워! '+play:stage==='interestPlay'?play:intro+ko+' 놀이 해 볼까?';
   return {text,ko:'',examples:[],landing:{stage,topic}};
  }
- if(['meaning','practised','dislike','colour','offerTerm','shareTerm'].includes(stage)){
+ if(['meaning','practised','dislike','colour','offerTerm','shareTerm','favouriteColour','recallColour','umbrellaColour','umbrellaRecall','whichColour','drawing','bookAnimal','journey','destination','sight','wordAgain'].includes(stage)){
   const word=everyday.find(([,en])=>en===topic);
   if(!word)return null;
   const [ko,en,follow]=word;
+  const say=text=>({text,ko:'',examples:[],landing:{stage,topic}});
+  if(stage==='favouriteColour')return ko.endsWith('색')?say(ko+'을 좋아하는구나! 그 색으로 뭘 그려 볼까?'):null;
+  if(stage==='recallColour')return ko.endsWith('색')?say(ko+'을 좋아한다고 했어!'):null;
+  if(stage==='umbrellaColour')return ko.endsWith('색')?say(ko+' 우산이구나! 빗속에서도 눈에 쏙 띄겠다.'):null;
+  if(stage==='whichColour')return ko.endsWith('색')&&en!=='gray'?say('아까 말한 '+ko+'이 궁금해, 아니면 회색이 궁금해?'):null;
+  if(stage==='umbrellaRecall')return ko.endsWith('색')?say('우산은 '+ko+'이었어!'):null;
+  if(stage==='drawing')return say(ko+' 그림이구나! 어떤 색이 제일 마음에 들어?');
+  if(stage==='bookAnimal')return say('그림책에 '+ko+(topicParticle(ko)==='은'?'이':'가')+' 나오는구나! '+(/^(강아지|토끼|고양이|공룡|곰|나비|사자|코끼리)$/.test(ko)?'이름도 있어?':'어떤 이야긴지 궁금해.'));
+  if(stage==='sight')return say('우와, '+ko+'! 지금 뭘 하고 있어?');
+  if(stage==='journey')return place(ko)?say('좋아, '+ko+'에 가자! 거기서 뭘 하고 싶어?'):null;
+  if(stage==='destination')return place(ko)?say('우리 '+ko+'에 가기로 했어!'):null;
+  if(stage==='wordAgain')return {...say('응, '+ko+'! 영어로는 '+en+'.'),samples:[row(en,ko)]};
   if(stage==='shareTerm')return {text:ko+' 좋아하는구나! '+(en==='butterfly'?'나랑 두 손으로 나비처럼 팔랑팔랑해 볼까?':ko+' 그림을 상상해 볼까?'),ko:'',examples:[],landing:{stage,topic}};
   if(stage==='offerTerm')return {text:(en==='butterfly'?'팔랑팔랑! ':'')+ko+topicParticle(ko)+' 영어로 뭐라고 하는지 들어 볼래?',ko:'',examples:[],landing:{stage,topic}};
   if(stage==='colour')return {text:ko+topicParticle(ko)+' 여러 색이 있어. 네 눈엔 무슨 색으로 보여?',ko:'',examples:[],landing:{stage,topic}};
-  if(stage==='practised')return {text:follow||'응, '+ko+'! 또 뭐가 떠올라?',ko:'',examples:[],landing:{stage,topic}};
+  if(stage==='practised')return say(follow||'응, '+ko+'! 또 뭐가 떠올라?');
   if(stage==='dislike')return {text:ko+topicParticle(ko)+' 별로구나. 그럼 뭘 좋아해?',ko:'',examples:[],landing:{stage,topic}};
   return {text:ko+topicParticle(ko)+' 영어로 '+en+'!',ko:'',examples:[],landing:{stage,topic},samples:[row(en,ko)]};
  }
@@ -200,6 +292,13 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'englishChat':return topic!=='hello'?
     line(phrase+' '+ask,row('Yes!','응!'),row('No, thanks.','아니, 괜찮아.')):
     line('Hi! I’m happy to talk with you. How are you?',row('I’m happy!','기분이 좋아!'),row('I’m sleepy.','졸려.'));
+  case 'rain':return line('톡톡톡! 우산 위에서 빗방울이 춤추네.');
+  case 'bookChat':return line('우리 둘 다 그림책을 좋아하네! 네 책엔 누가 나와?');
+  case 'checkWag':return line('혹시 꼬리를 흔든다고 했어?');
+  case 'wag':return line('꼬리를 살랑살랑! 누구한테 인사하는 걸까?');
+  case 'landed':return line('나비가 꽃에 살포시 앉았구나! 무슨 색 꽃이야?');
+  case 'shareSnack':return line('같이 먹으면 더 맛있겠다! 엄마한테도 한 입 줄까?');
+  case 'trainPlay':return line('칙칙폭폭! 기차에 탔어. 어디로 갈까?');
   case 'busy':return line(rabbit?'네 얘기를 들으려고 두 귀를 쫑긋하고 있었어!':'네 얘기를 듣고 있어. 불러 줘서 반가워!');
   case 'compliment':return line('고마워! 부끄러워서 내 볼이 발그레해졌어.');
   case 'back':return line('왔구나! 다시 만나서 반가워. 오늘은 어떤 기분이야?');
@@ -224,7 +323,15 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'restHello':return line('안녕! '+name+' 선생님 여기 있어. 우리말로 편하게 얘기하자.');
   case 'notice':return line((here?'맞아, 난 귀가 긴 토끼야!':sound)+' '+playAlong[topic][0]);
   case 'invite':return line(playAlong[topic][1]+' '+ko+topicParticle(ko)+' 영어로 뭐라고 하는지 들어 볼래?');
+  case 'snackCheck':return topic==='apple'?line('사과 얘기구나! 어떤 색인지 한 번 더 들려줘.'):null;
+  case 'snackDetail':return snack(topic)?line('맛있겠다! '+ko+' 한 입 나눠 먹을까?'):null;
   case 'snack':return snack(topic)?line(ko+'가 먹고 싶구나! '+(topic==='apple'?'아삭아삭, 무슨 색 사과가 좋아?':topic==='banana'?'껍질을 쏙 벗겨 볼까?':'커다란 딸기 하나는 어때?')):null;
+  case 'listeningOnly':return line('응, 편하게 들어. 내 그림책 속 작은 새가 포르르 날아올랐어.');
+  case 'whyPlay':return line(['dog','cat','bunny','dinosaur'].includes(topic)?ko+'랑 인사해 보려고 그랬어. '+sound:'너랑 같이 놀고 싶어서 그랬어!');
+  case 'justPlay':return line(sound+' 같이 놀자!');
+  case 'justSound':return line(playAlong[topic][1]);
+  case 'role':return line('좋아! 네가 '+ko+' 역할이구나. 나는 뭘 할까?');
+  case 'babyRole':return line('내가 아기 '+ko+' 할게. '+sound);
   case 'rest':return line('알겠어. 우리말로 편하게 얘기하자. 네 얘기를 들을게.');
   case 'quiet':return line('알겠어. 말하고 싶을 때 불러 줘.');
   case 'easy':return line('괜찮아. 듣기만 해도 돼. 우리말로 얘기하자!');
@@ -236,7 +343,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'agree':return line('응, 좋아! 영어로는 Yes! 같이 해 볼래?',row('Yes!','응!'));
   case 'english':return snack(topic)?
     line('냠냠! 나무 아래에 앉을까, 꽃 옆에 앉을까?',row('Under the tree.','나무 아래에.'),row('By the flowers.','꽃 옆에.')):
-    line('좋아! 빠르게 할까, 천천히 할까? Fast or slow?',row('Fast!','빠르게!'),row('Slow!','천천히!'));
+    line('빠르게 아니면 천천히, 골라 봐. Fast or slow?',row('Fast!','빠르게!'),row('Slow!','천천히!'));
   case 'fast':return line('슝! 바람처럼 빠르다! 어디까지 갈까?');
   case 'slow':return line('살금살금, 천천히 가자. 뭐가 보여?');
   case 'tree':return line('나무 그늘이 시원하네! 누구랑 같이 먹을까?');
@@ -246,25 +353,46 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
 
 // Return null to leave ordinary English chat, commands, and exercises alone.
 // Only authored lines cross the narration boundary. Never interpolate input.
-export function landingTurn(line,text,cmd){
+export function landingTurn(line,text,cmd,recent=[]){
  if(!line||!welcoming(line)||line.math||line.study||line.safety||line.care||safetyRisk(text)||supportive(text))return null;
  const active=line.landing;
  if(line.lang===0&&!active)return null;
  const t=normal(text);
  const {stage}=active||{};
  const topic=Object.prototype.hasOwnProperty.call(topics,active?.topic)?active.topic:'hello';
- const direct=lookupWord(t)||(stage==='clarify'&&everyday.find(([ko])=>normal(ko)===t));
+ // Resolve a demonstrative only from a currently active word, never from
+ // a past topic after a switch. Keep an explicit noun ahead of a pronoun.
+ const referent=['shareTerm','offerTerm','favouriteColour','notice','invite','word','meaning','practised'].includes(stage)&&
+  /^(?:그거|그건|그걸|그색|그색깔|그말)(?:은|는|을)?영어로(?:뭐야|뭐지|뭐라고해|어떻게말해|알려줘)$/.test(t)&&
+  everyday.find(([ko,en])=>(active.topic===en||active.topic==='bunny'&&ko==='토끼')&&(!t.includes('색')||ko.endsWith('색')));
+ const explicit=lookupWord(t);
+ // "그 색" and "회색" can sound alike. Ask instead of silently
+ // changing a specific colour or awarding practice credit.
+ if(stage==='favouriteColour'&&active.topic!=='gray'&&explicit?.[1]==='gray')
+  return {line:landingLine('whichColour',active.topic),credit:false};
+ const clarified=stage==='whichColour'&&everyday.find(([ko,en])=>ko.endsWith('색')&&
+  (t===ko||t===ko+'이야'||en===active.topic&&/^(그색|아까말한색|아까그색|처음거)$/.test(t)));
+ const direct=explicit||referent||clarified||(stage==='clarify'&&everyday.find(([ko])=>normal(ko)===t));
  if(direct){
   const key=Object.keys(topics).find(k=>topics[k][0]===direct[0]);
   return {line:key?landingLine('word',key,line.buddy):landingLine('meaning',direct[1]),credit:false};
  }
  if(/^(?:그래|응|어|저기)?영어로(?:뭐야|뭐지|뭐라고해|어떻게말해)$/.test(t))
   return {line:landingLine('clarify'),credit:false};
- if(stage==='meaning'){
+ if(active&&(!cmd||['greet','hint','example','play','slow'].includes(cmd.action))){
+  const cue=storyCue(t,active,recent);
+  if(cue)return {line:landingLine(cue[0],cue[1],line.buddy),credit:false};
+ }
+ if(active&&/(?:뭐였|누구였|어디였|이름이뭐|이름은뭐|기억나|색이었|말했지|했더라|간다고했|가고있었|좋아한다고했)/.test(t)&&!greeting.test(t)&&!/^(?:토키|너|선생님|네)(?:야|의)?이름/.test(t))return {free:true};
+ if(stage==='meaning'||stage==='wordAgain'){
   if(asksToRepeat(text)||['play','slow'].includes(cmd?.action))return {replay:true};
   if(t===normal(active.topic))return {line:landingLine('practised',active.topic),credit:true};
+  if(everyday.some(([ko,en])=>active.topic===en&&normal(ko)===t)){
+   if(stage==='wordAgain')return {line:landingLine('practised',active.topic),credit:false};
+   return {line:landingLine('wordAgain',active.topic),credit:false};
+  }
   // Everyday words are not identifiers in the scripted invitation bank.
-  return landingTurn({...line,landing:{stage:'chat',topic:'hello'}},text,cmd);
+  return landingTurn({...line,landing:{stage:'chat',topic:'hello'}},text,cmd,recent);
  }
  const next=(s,key=topic,credit=false)=>({line:landingLine(s,key,line.buddy),credit});
  if(stage==='english'){
@@ -284,13 +412,15 @@ export function landingTurn(line,text,cmd){
  const subject=idea.replace(/^아니(?:야)?/,'').split(/말고|아니고|아니라|대신/).at(-1);
  const named=Object.keys(topics).find(k=>topics[k][2].test(subject));
  const correction=subject!==idea&&subject.length&&!refuse.test(subject);
- const alias=active&&cmd?.buddy!=null&&cmd.lang==null&&/^(?:공룡|강아지|멍멍이)$/.test(subject);
+ const alias=active&&cmd?.buddy!=null&&cmd.lang==null&&/^(?:공룡|강아지|멍멍이)(?:이야|야)?$/.test(subject);
  const sameFriend=cmd?.action==='switch'&&cmd.lang==null&&cmd.buddy===line.buddy;
  if(cmd&&!alias&&!sameFriend&&!['greet','hint','example','play','slow'].includes(cmd.action))return null;
+ if(active&&/^(?:나|난)?(?:지금은|그냥)?(?:듣고싶어|듣기만할래|들을래|듣기만하고싶어)(?:요)?$/.test(idea))return stage==='listeningOnly'?next('quiet'):next('listeningOnly');
  if(active&&(asksToRepeat(text)||['play','slow'].includes(cmd?.action)))return {replay:true};
  const practisingBunny=topic==='bunny'&&['word','listen','phrase','play'].includes(stage);
  const bunnyHello=!practisingBunny&&line.buddy===TALKY&&/^(?:(?:hi|hello|하이|헬로우?|안녕)(?:bunny|rabbit|버니|바니|토끼야?)|토끼야?안녕)$/.test(t);
- const hello=salutation(t)||(bunnyHello?'wave':null);
+ const calledRabbit=line.buddy===TALKY&&resting(stage)&&/^(?:토끼야|토끼선생님)$/.test(t);
+ const hello=salutation(t)||(calledRabbit?'called':bunnyHello?'wave':null);
  const joining=opening(stage)||stage==='again'||stage==='gesture';
  const agreed=yes.test(idea)||englishYes.test(idea);
  const animal=line.buddy===TALKY?'bunny':'hello';
@@ -312,15 +442,18 @@ export function landingTurn(line,text,cmd){
   if(joining)return next(stage==='again'?'gesture':'again',animal);
   return next(hello,animal);
  }
+ if(active&&/^(?:(?:너|네|선생님|토키)(?:의)?)?이름(?:이|은)?뭐(?:야|예요|니)$/.test(idea))return next('who','hello');
  if(active&&/^(?:나|저)?(?:다시|또)?왔어(?:요)?$/.test(idea))return next('back','hello');
  if(active&&/^(?:나랑|우리|같이|우리둘이)?친구(?:하자|할래|해줘|해줄래|해요|가되자)$/.test(idea))return next('friend','hello');
- if(active&&line.buddy===TALKY&&/^(?:너는?|넌|토키는|선생님은)?(?:뭐|뭘|무엇을)(?:가|를)?좋아(?:해|하니|해요)$/.test(idea))return next('favourite','hello');
+ if(active&&line.buddy===TALKY&&/^(?:너는?|넌|토키는|토끼는|선생님은)?(?:뭐|뭘|무엇을)(?:가|를)?좋아(?:해|하니|해요)$/.test(idea))return next('favourite','hello');
+ if(stage==='whyPlay'&&agreed)return next('justSound');
  if(stage==='favourite'&&(agreed||/^(?:나도|나도좋아|나도좋아해)$/.test(idea)))return next('storySound','dog');
  if(active&&/^(?:지금|너|너는|선생님|토키는)?(?:지금)?뭐(?:하고있어|해|하니|하세요|해요)$/.test(idea))return next('busy','hello');
  if(active&&/^(?:너|너는|너무|진짜|토끼)?(?:예쁘다|귀엽다|귀여워|귀여워요)$/.test(idea))return next('compliment','hello');
  if(active&&/^(?:내목소리|내말|나)?(?:잘)?들려(?:요)?$/.test(idea))return next('near','hello');
  const joined=agreed||/^(?:했어|다했어|해봤어|나도|같이하자|나도할래|해볼게|따라했어|이렇게|해봐|나도했어)$/.test(idea);
- if(stage==='notice'&&(joined||playAlong[topic][2].test(idea)))return next('invite');
+ if(stage==='notice'&&/^(?:왜){1,3}(?:요)?$/.test(idea))return next('whyPlay');
+ if(stage==='notice'&&(joined||/^(맞아|맞아요)$/.test(idea)||playAlong[topic][2].test(idea)))return next('invite');
  if(stage==='shareTerm'){
   if(hearWord.test(idea))return next('meaning',active.topic);
   if(joined||active.topic==='butterfly'&&/^(?:팔랑|팔랑팔랑)$/.test(idea))return next('offerTerm',active.topic);
@@ -331,6 +464,7 @@ export function landingTurn(line,text,cmd){
   const played=/^(?:나도|나도했어|했어|됐어|다했어|했어요|이렇게|이렇게요|따라했어|해봤어|나도했지|ididit)$/.test(t)||
    (animal==='bunny'?/^(?:쫑긋|쫑끗|쫑긋쫑긋|귀쫑긋|깡충깡충|살랑살랑)$/:/^(?:짝|짝짝|손뼉)$/).test(t);
   if(played||stage==='gesture'&&agreed)return next('offerWord',animal);
+  if(stage==='watch'&&named&&!refuse.test(t)&&!/영어|어디|왜|이름|어떻게/.test(t))return next('notice',named);
   if(stage==='watch'&&!/영어/.test(t)&&!refuse.test(t))return {free:true};
   if(stuck.test(t)&&!refuse.test(t)&&!/영어/.test(t))return next('watch',animal);
   if(agreed||/^(?:어떻게|어떻게해|어떻게하는데|뭔데|뭐야|해봐|보여줘|같이하자|나도할래|어떻게해요)$/.test(t))return next('gesture',animal);
@@ -342,7 +476,22 @@ export function landingTurn(line,text,cmd){
  }
  if(active&&correction&&!named&&vocabulary(subject)&&!t.includes('영어말고'))return {free:true};
  if((active||/영어|우리말/.test(t))&&refuse.test(t)&&!(correction&&named&&!/영어말고/.test(t)))return next(stage==='rest'||stage==='quiet'?'quiet':'rest');
- if((stage==='rest'||stage==='quiet'||stage==='restHello'||stage==='korean')&&!/영어/.test(t))return {free:true};
+ // Answer personal news and role assignments before keyword-based play.
+ if(active&&/(?:이름[은이]|이름을|나오는책|나온책|그림책|꼬리를|살고있|우리집|우리반|내가키우|라고했|무슨뜻이야)/.test(subject))return {free:true};
+ if(active&&named&&!refuse.test(t)){
+  if(/^(?:나|내가|나는|난).+(?:역할|역)?(?:할래|할게|할거야|이다)$/.test(subject))return next('role',named);
+  if(/^(?:토키는|너는|넌|선생님은)아기.+(?:야|이야|해줘)$/.test(subject))return next('babyRole',named);
+ }
+ if(active&&snack(named)&&(stage==='hungry'||!['start','returning'].includes(stage)&&/먹고싶어(?:요)?$/.test(idea))&&!refuse.test(t)&&!/영어|왜|어떻게/.test(t))return next('snack',named);
+ if(['tree','flowers'].includes(stage)&&/^(?:우리)?엄마(?:랑|하고)(?:같이)?먹을래$/.test(idea))return next('shareSnack');
+ if(stage==='snack'&&(!named||named===topic)&&/빨간|노란|초록|빨강|파란|빨갛|초록색/.test(idea)&&!/영어|무슨/.test(t))return next('snackDetail');
+ if(stage==='snack'&&topic==='apple'&&named===topic&&/^[가-힣]{1,4}사과(?:야|요)?$/.test(idea)&&!refuse.test(t))return next('snackCheck');
+ if(stage==='snackCheck'&&/^(?:빨간|빨강|노란|초록|파란|녹)(?:색|사과)?(?:이야|야|요)?$/.test(idea))return next('snackDetail');
+ if(active&&resting(stage)&&!requestsEnglish(text)&&!hearWord.test(t)){
+  if(stage==='justPlay'&&(joined||playAlong[topic][2].test(idea)))return next('justSound',topic);
+  if(named&&/^(?:나|나는|난)?(?:강아지|토끼|공룡|고양이|기차|자동차|공|사과|바나나|딸기)(?:이|가|을|를)?좋아(?:해|요|해요)?$/.test(idea))return next('justPlay',named);
+  return {free:true};
+ }
  // We cannot see the child's surroundings. Don't guess a particular colour.
  const colour=subject.match(/^(?:그|저|이)?(나비|강아지|고양이|풍선|자동차|버스|공|토끼|우산|꽃)(?:은|는|이|가)?무슨색(?:이야|일까|이지|이에요|이니)$/);
  if(colour)return next('colour',vocabulary(colour[1])[1]);
@@ -350,6 +499,7 @@ export function landingTurn(line,text,cmd){
  if(/^(?:토키|토끼|선생님|너)(?:는|가|은)?누구(?:야|세요|니)$/.test(t))return next('who','hello');
  if(line.buddy===TALKY&&/^(?:너는|토키는|토끼는|토키야)?(?:왜귀가|귀가왜)(?:그렇게|이렇게)?길/.test(t))return next('ears','bunny');
  if(/^(?:나|나는|나지금)?배(?:가)?고파(?:요)?$/.test(t))return next('hungry','hello');
+ if(active&&likedColour.test(idea))return next('favouriteColour',vocabulary(idea)[1]);
  if(greeting.test(t)||sameFriend){
   if(/누구|이름/.test(t))return next('who','hello');
   return next('meet',animal);
