@@ -1,3 +1,4 @@
+import {beginGame,gameChoose} from './public/picnic-games.js';
 import {todayKey} from './growth.mjs';
 
 const scenes=[
@@ -22,11 +23,18 @@ export function rewardsStore(db,atomic){
   db.exec('ALTER TABLE picnic_rewards ADD COLUMN game TEXT');
  if(!db.prepare("PRAGMA table_info(picnic_rewards)").all().some(col=>col.name==='learning_word'))
   db.exec('ALTER TABLE picnic_rewards ADD COLUMN learning_word TEXT');
+ // A piece records participation. A later choice can finish that same
+ // activity, but never grants another piece or teaches the wrong word.
+ db.exec(`CREATE TABLE IF NOT EXISTS picnic_attempts(
+   owner TEXT NOT NULL,event TEXT NOT NULL,choices TEXT NOT NULL,
+   review TEXT,assisted INTEGER NOT NULL,finished INTEGER NOT NULL,
+   PRIMARY KEY(owner,event), FOREIGN KEY(owner,event)
+    REFERENCES picnic_rewards(owner,event) ON DELETE CASCADE);`);
  const allowed=new Set(['food','vehicles','animals','outside','colors','feelings']);
  const learning={
-  basket:['apple','banana'],toy:['train'],animal:['dog'],clothes:['umbrella'],color:['red'],
+  basket:['apple','banana'],toy:['train','teddy'],animal:['dog'],clothes:['umbrella','hat','shoes'],color:['red'],
   hide:[],story:['cat'],sound:['sun'],shop:['apple','banana'],feelings:['happy'],home:[],
-  review:['apple','banana','train','dog','cat','umbrella','ball','red','blue','sun','happy']
+  review:['hat','shoes','teddy','apple','banana','train','dog','cat','umbrella','ball','red','blue','sun','happy']
  };
  const gameIds=new Set(['basket','toy','animal','clothes','color','hide','story','sound','shop','feelings','home','review']);
  const enabled=db.prepare('SELECT personal FROM picnic_preferences WHERE owner=?');
@@ -47,7 +55,7 @@ export function rewardsStore(db,atomic){
   const personal=enabled.get(owner)?.personal===1;
   const since=todayKey(now-29*86400000),through=todayKey(now);
   const selected=personal?interest.get(owner,since,through)?.topic??null:null;
-  return {total,attempts,today,limit:3,complete,personal,interest:selected,lastWord:lastWord.get(owner)?.learning_word??null,wear:outfit.get(owner)?.wear??null,within:complete===scenes.length?0:total%3,scene:next.name,art:next.art,finished:complete===scenes.length};
+  return {total,attempts,today,limit:3,complete,personal,interest:selected,lastWord:lastWord.get(owner)?.learning_word??null,wear:outfit.get(owner)?.wear??(complete?'scarf':null),within:complete===scenes.length?0:total%3,scene:next.name,art:next.art,finished:complete===scenes.length};
  }
  function award(owner,event,now=Date.now(),record=()=>{},game=null,learned=null){
   if(game!==null&&!gameIds.has(game))throw Object.assign(Error('GAME'),{status:400});
@@ -60,6 +68,41 @@ export function rewardsStore(db,atomic){
    add.run(owner,event,todayKey(now),Number(earned),game,learned);record();
    const after=read(owner,now);
    return {...after,earned,duplicate:false,completedScene:after.complete>before.complete?scenes[before.complete].name:null};
+  });
+ }
+ // Reconstruct the steps from public option indices. Never trust a
+ // client-supplied score, answer word, date, award amount or owner.
+ function participate(owner,event,game,choices,assisted,record,now=Date.now()){
+  const invalid=()=>{throw Object.assign(Error('CHOICE'),{status:400})};
+  if(!gameIds.has(game)||!Array.isArray(choices)||choices.length<1||choices.length>5||
+     !choices.every(i=>Number.isInteger(i)&&i>=0&&i<2)||typeof assisted!=='boolean')invalid();
+  const prior=db.prepare(`SELECT r.game,a.choices,a.review,a.assisted,a.finished
+   FROM picnic_rewards r LEFT JOIN picnic_attempts a USING(owner,event)
+   WHERE r.owner=? AND r.event=?`).get(owner,event);
+  const path=choices.join('');
+  if(prior){
+   if(game!==prior.game||!prior.choices)invalid();
+   if(prior.choices.startsWith(path))return {...read(owner,now),earned:false,duplicate:true};
+   if(prior.finished||!path.startsWith(prior.choices))invalid();
+  }
+  const review=prior?prior.review:game==='review'?read(owner,now).lastWord:null;
+  let state=beginGame(game,review),done=false,learned=null;
+  for(const i of choices){
+   if(done)invalid();
+   const r=gameChoose(state,i);
+   if(!['next','retry','show','done'].includes(r.kind))invalid();
+   if(r.kind==='retry'||r.kind==='show')assisted=true;
+   state=r.state;done=r.kind==='done';learned=r.learned||null;
+  }
+  const save=()=>db.prepare(`INSERT INTO picnic_attempts VALUES(?,?,?,?,?,?)
+   ON CONFLICT(owner,event) DO UPDATE SET choices=excluded.choices,
+   assisted=max(picnic_attempts.assisted,excluded.assisted),finished=excluded.finished`)
+   .run(owner,event,path,review,Number(assisted),Number(done));
+  if(!prior)return award(owner,event,now,()=>{save();record()},game,learned);
+  return atomic(()=>{
+   save();
+   if(done&&learned)db.prepare('UPDATE picnic_rewards SET learning_word=? WHERE owner=? AND event=?').run(learned,owner,event);
+   return {...read(owner,now),earned:false,duplicate:true};
   });
  }
  function choose(owner,wear){
@@ -97,7 +140,12 @@ export function rewardsStore(db,atomic){
    WHERE owner=? AND day BETWEEN ? AND ? AND game IS NOT NULL GROUP BY game ORDER BY count DESC,game LIMIT 3`).all(owner,start,end);
   const pieces=db.prepare('SELECT coalesce(sum(awarded),0) n FROM picnic_rewards WHERE owner=? AND day BETWEEN ? AND ?').get(owner,start,end).n;
   const games=db.prepare('SELECT count(*) n FROM picnic_rewards WHERE owner=? AND day BETWEEN ? AND ? AND game IS NOT NULL').get(owner,start,end).n;
-  return {start,end,...days,activities,pieces,games,interest:read(owner,now).interest};
+  const words=db.prepare(`SELECT learning_word word FROM picnic_rewards
+   WHERE owner=? AND day BETWEEN ? AND ? AND learning_word IS NOT NULL
+   GROUP BY learning_word ORDER BY max(rowid) DESC LIMIT 8`).all(owner,start,end).map(x=>x.word);
+  const progress=db.prepare(`SELECT coalesce(sum(a.finished),0) finished,coalesce(sum(a.assisted),0) assisted
+   FROM picnic_attempts a JOIN picnic_rewards r USING(owner,event) WHERE r.owner=? AND day BETWEEN ? AND ?`).get(owner,start,end);
+  return {start,end,...days,activities,pieces,games,words,...progress,interest:read(owner,now).interest};
  }
- return {read,award,choose,setPersonal,noteInterest,weekly,prune};
+ return {read,award,participate,choose,setPersonal,noteInterest,weekly,prune};
 }

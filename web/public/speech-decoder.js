@@ -1,0 +1,110 @@
+export function features(rows){
+ const peak=Math.max(...rows.map(r=>r.db));
+ // Ignore a lone cup click at either edge. Keep one neighbouring frame
+ // for the quiet consonant before and after the vowel.
+ const useful=r=>r.db>Math.max(peak-14,r.limit-.5);
+ let start=rows.findIndex((r,i)=>useful(r)&&rows.slice(i+1,i+4).some(useful)),end=rows.length;
+ if(start<0)return [];
+ while(end>start+2&&(!useful(rows[end-1])||!rows.slice(Math.max(start,end-4),end-1).some(useful)))end--;
+ start=Math.max(0,start-1);end=Math.min(rows.length,end+1);
+ const vecs=[];
+ for(let i=start;i<end;i++){
+  const vec=new Float32Array(19);
+  let avg=0;
+  for(let b=0;b<18;b++){
+   const s=rows[i].bands[b]+(.4*(rows[i+1]?.bands[b]||0)+.4*(rows[i-1]?.bands[b]||0));
+   vec[b]=Math.log(s+10**(peak/10)*.021);
+   avg+=vec[b]/18;
+  }
+  let norm=0;
+  for(let b=0;b<18;b++)norm+=(vec[b]-=avg)**2;
+  norm=Math.sqrt(norm+1);
+  for(let b=0;b<18;b++)vec[b]/=norm;
+  vec[18]=Math.max(-.7,(rows[i].db-peak)/25);
+  vecs.push(vec);
+ }
+ return vecs;
+}
+export function distance(a,b){
+ let sum=0;
+ for(let i=0;i<19;i++){const d=a[i]-b[i];sum+=d*d}
+ return sum;
+}
+export const families=[
+ [['','나','나는','난','나도'],['부끄러워','무서워','배고파','피곤해','쑥스러워','슬퍼','행복해','심심해','졸려','신나','배불러','더워','아파','재밌어']],
+ [['','나','지금','그냥'],['듣고 싶어','먹고 싶어','자고 싶어','가고 싶어','보고 싶어','읽고 싶어','하고 싶어','놀고 싶어','알고 싶어','갖고 싶어','말하고 싶어','사고 싶어']],
+ [['','안녕','안뇽','안녕하세요'],['토키야','토끼야','선생님','친구야']],
+ [['','나는','난','나도','나'],['강아지가','고양이가','공룡이','기차가','사과가','자동차가','비행기가','바다가','그림책이','나비가','오리가','딸기가','토끼가'],['좋아','싫어','좋아해']],
+ [['강아지는','고양이는','공룡은','기차는','사과는','자동차는','비행기는','바다는','나비는','오리는','딸기는','토끼는'],['영어로 뭐야','영어로 뭐지','영어로 알려줘','한국말로 뭐야']],
+ [['멍멍','야옹','음매','꽥꽥','꼬끼오','칙칙폭폭','부릉부릉','크아앙','깡충깡충','뿌뿌','안녕','반가워','잘가','그만','싫어','아니야','뭐해','놀자','맞아','할래','해줘','안녕하세요']]
+];
+export function decode(input,bank){
+ const words=new Map(),n=input.length;
+ for(const [word,frames]of Object.entries(bank)){
+  const d=frames.map(f=>{
+   const scores=new Float32Array(n);
+   for(let j=0;j<n;j++)scores[j]=distance(input[j],f);
+   return scores;
+  });
+  words.set(word,d);
+ }
+ const out=[];
+ for(const family of families){
+  const walk=(depth,list,prev,count)=>{
+   if(depth===family.length){
+    if(count<n*.62||count>n*1.6)return;
+    const text=list.filter(Boolean).join(' '),cost=prev[n]/n+.65*(count/n-.91)**2;
+    out.push([text,cost,count]);
+    return;
+   }
+   for(const word of family[depth]){
+    if(!word){walk(depth+1,list,prev,count);continue}
+    const d=words.get(word);
+    if(!d||count+d.length>n*1.35||depth===family.length-1&&count+d.length<n*.65)continue;
+    let a=prev.slice(),b=new Float32Array(n+1);
+    for(const row of d){
+     b[0]=100;
+     for(let j=1;j<=n;j++){
+      b[j]=row[j-1]+Math.min(a[j-1],a[j]+.035,b[j-1]+.035);
+     }
+     [a,b]=[b,a];
+    }
+    walk(depth+1,list.concat(word),a,count+d.length);
+   }
+  };
+  const scores=new Float32Array(n+1).fill(100);scores[0]=0;
+  walk(0,[],scores,0);
+ }
+ return out.sort((a,b)=>a[1]-b[1]);
+}
+
+// Quantised, speaker-independent search over units, not a list of utterances.
+// Decode in a separate worker so a slow tablet never stalls audio playback.
+import {prototypes} from './speech-lexicon.js';
+function unpack(s){
+ const bytes=atob(s),out=[];
+ for(let i=0;i<bytes.length;i+=19){
+  const v=new Float32Array(19);
+  for(let j=0;j<19;j++)v[j]=(bytes.charCodeAt(i+j)-127)/120;
+  out.push(v);
+ }
+ return out;
+}
+let models;
+const canonical=text=>text.replace(/^(나는|나도|나|난) /,'').replace(/안뇽|안녕하세요/,'안녕')
+ .replace(/토끼야$/,'토키야').replace(/좋아해$/,'좋아').replace(/영어로 (뭐지|알려줘)$/,'영어로 뭐야');
+export function bestMatch(input){
+ if(input.length<14||input.length>128)return null;
+ models??=prototypes.map(bank=>Object.fromEntries(Object.entries(bank).map(([k,b])=>[k,unpack(b)])));
+ const all=models.flatMap(bank=>decode(input,bank)).sort((a,b)=>a[1]-b[1]);
+ if(!all.length)return null;
+ const [text,cost,count]=all[0],key=canonical(text);
+ const rival=all.find(([t])=>canonical(t)!==key);
+ return {text,cost,ratio:count/input.length,margin:(rival?.[1]??cost)-cost};
+}
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
+ self.onmessage=({data:{rows,start,end,epoch}})=>{
+  const hit=bestMatch(features(rows));
+  self.postMessage({...hit,start,end,epoch});
+ };
+}

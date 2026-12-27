@@ -1,3 +1,4 @@
+import {recoverWord} from './speech-repair.js';
 import {androidMedia,microphone,speakerSession} from './phone-audio.js';
 import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
 import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,recognitionInput,vocabulary,storyAnimal} from './landing.js';
@@ -38,7 +39,7 @@ export const Mic=(()=>{
   current=null;
   release(c);
   cancelPage(c);
-  clearTimeout(c.timeout);clearTimeout(c.idle);clearTimeout(c.limit);clearTimeout(c.cancelWait);
+  clearTimeout(c.localWait);clearTimeout(c.timeout);clearTimeout(c.idle);clearTimeout(c.limit);clearTimeout(c.cancelWait);
   c.meter?.close();
   for(const turn of c.turns.values())clearTimeout(turn.timer);
   c.stream?.getTracks().forEach(t=>t.stop());
@@ -84,6 +85,9 @@ export const Mic=(()=>{
  function strays(expected,transcript){
   const heard=letters(transcript);
   if(heard.length<4||expected.startsWith(heard))return false;
+  // A one-syllable variant of an onomatopoeia is not an unsolicited preamble.
+  if(/^(칙칙폭폭|부릉부릉|깡충깡충|아삭아삭|뿌뿌우리)/.test(expected)&&
+     [...heard.slice(0,4)].filter((ch,i)=>ch!==expected[i]).length===1&&heard.length<=expected.length+2)return false;
   return heard.slice(0,4)!==expected.slice(0,4)||
    heard.startsWith(expected)&&heard.length>=expected.length+4;
  }
@@ -225,13 +229,16 @@ export const Mic=(()=>{
   const c=current;
   if(!c||c.dc?.readyState!=='open'||c.skipHints)return;
   const {stage,topic}=line?.landing||{};
+  c.stage=stage;
+  if(!stage)resetWord(c);
   const practice=['word','listen','phrase','meaning','wordAgain'].includes(stage);
   const linked=practice||['notice','invite','offerWord','offerTerm','shareTerm','favouriteColour',
    'justPlay','justSound','role','babyRole','play','bookAnimal','drawing','sight','journey'].includes(stage);
   const story=['pet','petRecall','wag','checkWag'].includes(stage);
   const word=story?storyAnimal(c.recent):
    linked?vocabulary(topic==='bunny'?'rabbit':topic||''):null;
-  const cue=word?word[0]+' ('+word[1]+')':'';
+  c.localTopic=word?.[0];
+  const cue=word?word[0]+' ('+word[1]+')':['bookChat','bookCheck'].includes(stage)?'그림책 속 등장인물':'';
   // Keep the existing peer connection and speaking voice. Short responses
   // to an English model and open Korean play have different ASR error modes.
   const play=stage==='listeningOnly'||!!word&&['notice','invite','justPlay','justSound','role','babyRole'].includes(stage);
@@ -239,7 +246,8 @@ export const Mic=(()=>{
   c.cue=cue;c.soundPlay=play;
   const base=c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy});
   const effects=play&&word?' 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
-  const prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects;
+  const book=['bookChat','bookCheck'].includes(stage)?' 책에 나오는 등장인물을 들을 수 있어요. 예를 들어 강아지, 토끼, 고양이, 공룡, 사람. 없는 말은 쓰지 마세요.':'';
+  const prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
   updateRecognizer(c,'asr-topic-'+(++c.cueId),recognitionInput(prompt,play));
  }
  function updateRecognizer(c,event_id,input){
@@ -298,13 +306,65 @@ export const Mic=(()=>{
  function discard(c,id){
   send(c,{type:'conversation.item.delete',item_id:id});
  }
+ function resetWord(c){
+  clearTimeout(c.localWait);c.word=null;
+ }
+ function candidate(c,x){
+  if(c!==current||x.cost>.22||!c.stage||c.speaking||c.reading||c.page||c.pending||c.clipText||
+    c.manual||x.start<c.ended+200||x.end<=c.handled)return;
+  resetWord(c);
+  c.word=x;
+  // Some short words don't start a server VAD item. Only use a strong,
+  // independent local match if there is still no live or completed item.
+  c.localWait=setTimeout(()=>{
+   if(c!==current||c.word!==x||c.turns.size)return;
+   if(c.speaking||c.page||c.pending||c.reading||c.clipText){resetWord(c);return}
+   resetWord(c);
+   const word=recoverWord(x,'',c.stage,c.localTopic);
+   if(!word)return;
+   c.handled=performance.now();idle(c);
+   c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:word,
+    speechAt:x.start,itemIds:[],local:true});
+  },Math.max(0,x.end+1270-performance.now()));
+ }
  function finish(c,id,e){
   const turn=c.turns.get(id);
   if(!turn||turn.done||current!==c)return;
   release(c,id);
   clearTimeout(turn.timer);
+  // Wait only for an in-flight, near-end segment, never on a normal turn
+  // where the local result has already arrived before the transcript.
+  if(!turn.waited&&!turn.overlap&&!c.word&&c.meter.waiting){
+   turn.waited=true;
+   turn.timer=setTimeout(()=>finish(c,id,e),240);
+   return;
+  }
   turn.done=true;
-  const reason=e?rejectReason(e,turn.signal,turn.echo,c.expectNumber):'unclear';
+  let reason=e?rejectReason(e,turn.signal,turn.echo,c.expectNumber):'unclear';
+  // A clear greeting remains actionable if only the name was uncertain.
+  if(reason==='unclear'&&turn.signal?.strong&&!turn.overlap&&c.stage&&
+    /^(?:안녕|안뇽)[ ,!~]*(?:토키|토끼|토비|톡이|토기|토피)야[.!?~ ]*$/.test(e?.transcript||'')){
+   e={...e,transcript:'안녕',local:true};reason=null;
+  }
+  const x=c.word;
+  if(x&&x.end>=turn.start&&x.start<=performance.now()&&!turn.overlap&&!c.expectNumber&&
+    !turn.signal?.weak&&[...c.turns.values()].every(t=>t.done&&!t.event)&&(!reason||reason==='unclear'||reason==='empty')){
+   const raw=e?.transcript?.trim()||'';
+   const named=vocabulary(raw);
+   // Never overwrite an explicit subject or a multi-part story.
+   const sameSound=c.localTopic===named?.[0]&&/^(?:멍멍|야옹|칙칙폭폭|부릉부릉|깡충깡충|크아앙|뿌뿌)$/.test(x.text);
+   const previous=c.localTopic===named?.[0]&&named&&letters(raw)===named[0]&&
+    x.text.endsWith(' 좋아')&&x.margin>.025&&x.end-x.start>850;
+   const conflict=named&&!previous&&!sameSound&&!x.text.includes(named[0])||/말고|대신|아니|싫|하지마|[0-9]/.test(raw);
+   const word=conflict?null:recoverWord(x,raw,c.stage,c.localTopic);
+   if(word&&(reason||letters(raw)!==letters(word))){
+    e={transcript:word,item_id:id,local:true};
+    reason=null;
+   }
+  }
+  if(!reason||[...c.turns.values()].every(t=>t.done)){
+   resetWord(c);c.handled=performance.now();
+  }
   if(reason){
    discard(c,id);
    if(reason==='distant'||reason==='unclear')c.notify({type:'weak',near:reason==='unclear'&&turn.signal?.strong&&!turn.overlap});
@@ -322,10 +382,15 @@ export const Mic=(()=>{
   const text=accepted.map(t=>t.transcript.trim()).join(' ');
   c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text,
    speechAt:turns.find(t=>t.event).start+770,
-   uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
+   local:accepted.some(t=>t.local),uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
  }
  function event(c,e){
   if(current!==c)return;
+  if(e.type.startsWith('output_audio_buffer.')){
+   const playing=e.type==='output_audio_buffer.started';
+   c.meter.playing?.(playing);
+   if(playing)resetWord(c);
+  }
   if(e.type.startsWith('response.')||e.type.startsWith('output_audio_buffer.')){
    if(pageEvent(c,e))return;
    if(e.type==='response.created'){
@@ -477,7 +542,7 @@ export const Mic=(()=>{
    const stream=input.stream;
    if(c!==current){stream.getTracks().forEach(t=>t.stop());return}
    if(!input.media){c.speaker?.close();c.speaker=null}
-   c.stream=stream;c.meter=await monitor(stream,manual,c.speaker);
+   c.stream=stream;c.meter=await monitor(stream,manual,c.speaker,x=>candidate(c,x));
    if(c!==current){c.meter.close();return}
    const track=stream.getAudioTracks()[0];
    track.enabled=!manual;
@@ -516,5 +581,5 @@ export const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,hold,subject,remember,get recent(){return current?.recent||[]},localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(...args){if(current)request(current,...args)},get receiving(){return !!current?.turns.size},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,hold,subject,remember,get recent(){return current?.recent||[]},localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(...args){if(current)request(current,...args)},get receiving(){return !!(current?.turns.size||current?.word||current?.meter?.waiting)},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();

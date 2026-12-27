@@ -108,3 +108,27 @@ test('speaking each printed option matches tapping it, including polite Korean a
  assert.equal(gameInput(beginGame('animal'),"It's not a dog.").kind,'unknown');
  assert.equal(gameInput(beginGame('hide'),'It is under the tree.').kind,'done');
 });
+
+test('scene order, alternative activities and optional help respect child choice',async()=>{
+ const {sceneGame,gamePrompt}=await import('../public/picnic-games.js');
+ const covered=new Set();
+ for(let complete=0;complete<6;complete++){
+  const ids=[0,1,2].map(within=>sceneGame({complete,within}));
+  assert.equal(new Set(ids).size,3);
+  for(const id of ids)covered.add(id);
+ }
+ assert.equal(covered.size,12);
+ const s=beginGame('basket'),v=gameView(s);
+ assert.match(gamePrompt(v,0),/첫 번째/);
+ assert.doesNotMatch(gamePrompt(v,3),/첫 번째/);
+ assert.equal(gameInput(s,'다른 거').kind,'alternative');
+ assert.equal(gameInput(s,'잘 안 들려').kind,'unknown');
+ const b=gameInput(s,'banana').state;
+ assert.match(gameView(b).prompt,/I want a banana/);
+ assert.equal(gameInput(b,'I want a banana').learned,'banana');
+ const shop=gameInput(beginGame('shop'),'사과').state;
+ assert.equal(gameInput(shop,'Apple, please.').learned,'apple');
+ assert.equal(gameInput(beginGame('clothes'),'우산').kind,'next');
+ assert.equal(gameInput(beginGame('color'),'파란색').kind,'retry');
+ assert.equal(gameInput(beginGame('hide'),'next to the box').kind,'retry');
+});

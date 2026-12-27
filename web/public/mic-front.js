@@ -1,3 +1,4 @@
+import {spectrum} from './speech-bands.js';
 import {playbackGate} from './phone-audio.js';
 
 // A rolling noise estimate from the unamplified mic, independent of RTC.
@@ -36,13 +37,14 @@ export function roomGate(){
 }
 
 // In-memory delay is overwritten continuously. The main thread receives
-// three level statistics per 20 ms frame, never PCM or a second recording.
+// levels and short-lived spectral energies, never a recording or PCM.
 export class VoiceFrames{
- constructor(rate,report){
+ constructor(rate,report,analyse=false){
+  this.analyse=analyse&&rate>=12000?spectrum(rate):null;
   this.report=report;
   this.adapt=roomGate();
   this.shield=playbackGate();
-  this.delay=new Float32Array(Math.round(rate*.09));
+  this.delay=new Float32Array(Math.round(rate*.14));
   this.interval=Math.round(rate*.02);
   this.attack=1-Math.exp(-1/(rate*.004));
   this.release=1-Math.exp(-1/(rate*.022));
@@ -52,6 +54,7 @@ export class VoiceFrames{
  render(input,output){
   for(let i=0;i<output.length;i++){
    const sample=input?.[i]||0;
+   const bands=this.analyse?.(sample);
    const past=this.delay[this.at];
    this.delay[this.at]=sample;
    if(++this.at===this.delay.length)this.at=0;
@@ -59,9 +62,12 @@ export class VoiceFrames{
    if(++this.count===this.interval){
     const db=10*Math.log10(this.power/this.count+1e-10);
     const now=++this.frames*.02;
-    const g=this.adapt(now,db,this.shield(now,db,this.speaker));
+    const shield=this.shield(now,db,this.speaker);
+    // The far end can also hear a nearby cafe table while the tutor
+    // speaks. Keep barge-in for close voices, without opening for a clink.
+    const g=this.adapt(now,db,this.playing?{shield:true,open:shield.open&&db>-31}:shield);
     this.target=g.open?g.gain:0;
-    this.report({db,limit:g.limit,active:g.active});
+    this.report({db,limit:g.limit,active:g.active,...(bands&&!this.playing?{bands}:{})});
     this.count=this.power=0;
    }
    this.gain+=(this.target-this.gain)*(this.target>this.gain?this.attack:this.release);
@@ -74,8 +80,11 @@ if(typeof registerProcessor==='function'){
  registerProcessor('talky-input',class extends AudioWorkletProcessor{
   constructor(){
    super();
-   this.frames=new VoiceFrames(sampleRate,data=>this.port.postMessage(data));
-   this.port.onmessage=e=>{this.frames.speaker=e.data};
+   this.frames=new VoiceFrames(sampleRate,data=>this.port.postMessage(data),true);
+   this.port.onmessage=({data})=>{
+    if(typeof data==='boolean')this.frames.playing=data;
+    else this.frames.speaker=data;
+   };
   }
   process(inputs,outputs){
    this.frames.render(inputs[0]?.[0],outputs[0][0]);

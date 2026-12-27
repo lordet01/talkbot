@@ -104,5 +104,23 @@ export function archive(db){
   }
   fail(404,'NOT_FOUND');
  }
- return {enabled,handle,report,begin:()=>({journal:randomUUID(),started:Date.now()})};
+ // Re-read consent and the original journal on every request. The
+ // reward ledger contains no transcript. Restrict examples to short
+ // English learning phrases, excluding names, numbers and free-form text.
+ function examples(owner,now){
+  if(!enabled(owner))return [];
+  const start=Math.floor((now+9*3600000)/86400000)*86400000-9*3600000-6*86400000;
+  const lines=db.prepare(`SELECT l.text FROM journals j JOIN journal_lines l ON l.journal=j.id
+   JOIN journal_facts f ON f.journal=l.journal AND f.seq=l.seq
+   WHERE j.owner=? AND l.role='user' AND l.kind='voice' AND f.source='transcript'
+    AND f.received BETWEEN ? AND ? ORDER BY f.received DESC,l.seq DESC LIMIT 100`).all(owner,start,now);
+  const phrases=new Map();
+  for(const {text} of lines){
+   if(!/^(?:(?:i (?:like|want|love)|it['’]s|i see|can i have|hi,?|hello,?) )?(?:(?:a|an|the|some) )?(?:apple|banana|milk|strawberry|bread|dog|cat|ball|train|rabbit|bunny|sun|car|umbrella|red|blue|teddy|puppy|book|water|dinosaur)s?(?:,? please)?[.?!]?$/i.test(text))continue;
+   phrases.set(text.toLowerCase().replace(/[.?!]/g,''),text);
+   if(phrases.size===2)break;
+  }
+  return [...phrases.values()];
+ }
+ return {enabled,handle,report,examples,begin:()=>({journal:randomUUID(),started:Date.now()})};
 }

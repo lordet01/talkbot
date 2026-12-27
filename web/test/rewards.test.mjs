@@ -87,3 +87,31 @@ test('older reward rows migrate without losing awards and weekly counts remain p
  assert.equal(r.read('a',now).interest,null);
  db.close();
 });
+
+test('first real participation pays once, not on retries, examples, unknown choices or replay',()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec("PRAGMA foreign_keys=on; CREATE TABLE learners(id TEXT PRIMARY KEY); INSERT INTO learners VALUES ('a'),('b')");
+ const r=rewardsStore(db,fn=>{db.exec('BEGIN');try{const result=fn();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}});
+ const id='00000000-0000-0000-0000-000000000002:';
+ let stars=0;
+ const play=(round,game,choices)=>r.participate('a',id+round,game,choices,false,()=>stars++);
+ for(const bad of [[],[-1],[2],['0'],[0,1],[0,0,0,0,0,0]])assert.throws(()=>play(1,'animal',bad),/CHOICE/);
+ assert.throws(()=>play(1,'home',[1]),/CHOICE/);
+ assert.equal(play(1,'animal',[1]).earned,true);
+ assert.equal(r.read('a').lastWord,null);
+ assert.equal(play(1,'animal',[1]).duplicate,true);
+ assert.throws(()=>play(1,'animal',[0]),/CHOICE/);
+ assert.equal(play(1,'animal',[1,0]).earned,false);
+ assert.equal(r.read('a').lastWord,'dog');
+ assert.equal(stars,1);
+ assert.equal(play(2,'basket',[1]).earned,true);
+ assert.equal(r.read('a').lastWord,'dog');
+ assert.equal(play(2,'basket',[1,0]).lastWord,'banana');
+ assert.equal(play(3,'review',[0]).wear,'scarf');
+ assert.equal(play(4,'animal',[0]).earned,false);
+ assert.equal(stars,4);
+ assert.equal(r.read('b').total,0);
+ db.exec("DELETE FROM learners WHERE id='a'");
+ assert.equal(db.prepare('SELECT count(*) n FROM picnic_attempts').get().n,0);
+ db.close();
+});

@@ -530,3 +530,9 @@ html #app:not(.welcome) .brand.child-brand{min-width:0;padding:0;font-size:1rem}
 #dialog .letter-paper p:last-child{margin-bottom:0}
 #dialog .letter-foot{font-size:.78rem;color:#69776e;line-height:1.5;margin:0}
 @media(max-width:380px){.letter-picker{gap:3px}.letter-nav{padding:5px;font-size:.75rem}.letter-picker input{font-size:.8rem}.letter-paper{padding:16px}}
+.basket-drop{position:absolute;right:10%;top:12%;font-size:2rem;display:grid;text-align:center;line-height:1}
+.basket-drop>span{font-size:1.35rem;transform:translateY(.45rem)}
+@media(prefers-reduced-motion:no-preference){
+ .basket-drop>span{animation:put-fruit .65s ease-out both}
+ @keyframes put-fruit{from{opacity:0;transform:translate(-2.5rem,-1rem) rotate(-15deg)}to{opacity:1;transform:translateY(.45rem)}}
+}

@@ -22,7 +22,7 @@ test('worklet retains the initial consonant, boosts soft speech and releases on 
   const slice=(a,b)=>out.slice(Math.floor(a*rate),Math.floor(b*rate));
   assert.equal(levels.length,160);
   assert.ok(slice(0,1.5).every(x=>!x));
-  assert.ok(slice(1.69,1.71).some(x=>Math.abs(x)>.008));
+  assert.ok(slice(1.74,1.76).some(x=>Math.abs(x)>.008));
   assert.ok(slice(1.72,1.86).some(x=>Math.abs(x)>.032));
   assert.ok(slice(2.9,3.1).every(x=>Math.abs(x)<.0001));
   assert.equal(assess(levels,1500,2000,false).weak,false);
@@ -168,4 +168,17 @@ test('a phonetic Talky greeting stays in the teacher role, without overwriting a
  assert.ok(offTrack('여보, 안녕.'));
  assert.equal(offTrack('우리 오빠랑 놀았구나!'),false);
  assert.equal(offTrack('여보세요? 잘 들려!'),false);
+});
+
+test('local speech repair abstains on safety, control and conflicts, including noise outside sound play',async()=>{
+ const {recoverWord}=await import('../public/speech-repair.js');
+ const match={text:'나 부끄러워',cost:.09,ratio:.9,margin:.045};
+ assert.equal(recoverWord(match,'','watch'),match.text);
+ for(const raw of ['그만','꺼 줘 그만','안 할래','싫어','내 이름은','엄마','프로필 바꿔','비밀번호','2','dog','위험해 아파'])
+  assert.equal(recoverWord(match,raw,'watch'),null,raw);
+ assert.equal(recoverWord({...match,cost:.7},'','watch'),null);
+ assert.equal(recoverWord({...match,text:'멍멍'},'','start'),null);
+ assert.equal(recoverWord({...match,text:'멍멍'},'','justPlay','기차'),null);
+ assert.equal(recoverWord({...match,text:'멍멍'},'','justPlay','강아지'),'멍멍');
+ assert.equal(recoverWord({...match,text:'강아지는 영어로 뭐야'},'그만','justSound'),null);
 });

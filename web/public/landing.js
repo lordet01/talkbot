@@ -22,10 +22,10 @@ const topics={
 // offering a word. An answer to this first question is not permission to teach.
 const playAlong={
  bunny:['나처럼 귀를 쫑긋해 볼래?', '쫑긋! 우리 둘 다 토끼네.', /^(?:깡충|깡총|쫑긋|쫑끗|쫑긋쫑긋|깡충깡충|귀쫑긋)$/],
- dog:['나랑 멍멍 해 볼래?', '멍멍! 강아지랑 인사하자.', /^(?:멍|멍멍|왈왈|멍멍멍)$/],
+ dog:['나랑 멍멍 해 볼래?', '멍멍! 강아지랑 인사하자.', /^(?:멍|멍멍|왈왈|멍멍멍|멈멈|망망)$/],
  cat:['같이 야옹 해 볼래?', '야옹! 살금살금 다가가자.', /^(?:야옹|냐옹|냥냥)$/],
  dinosaur:['나랑 공룡 소리 내 볼래?', '크아앙! 커다란 공룡이구나.', /^(?:크+아*앙+|쿠+앙+|으+아*앙+|쿵쿵|어흥|크르릉)$/],
- train:['우리 같이 기차 소리 내 볼까?', '뿌뿌! 우리 기차가 달린다.', /^(?:칙칙폭폭|칙칙|폭폭|뿌뿌|뿌우+|기차소리)$/],
+ train:['우리 같이 기차 소리 내 볼까?', '뿌뿌! 우리 기차가 달린다.', /^(?:칙칙폭폭|칙칙|폭폭|뿌뿌|뿌우+|기차소리|치치폭폭|틱틱폭폭)$/],
  car:['우리도 부릉부릉 해 볼까?', '부릉부릉! 신나게 달린다.', /^(?:부릉|부릉부릉|붕붕|빵빵)$/],
  ball:['나한테 살짝 굴려 줄래?', '데굴데굴, 내가 받았어!', /^(?:데굴데굴|통통|굴렸어|받아|받아라)$/],
  apple:['같이 아삭 소리 내 볼까?', '아삭! 바삭바삭하네.', /^(?:아삭|아삭아삭|냠냠)$/],
@@ -209,6 +209,10 @@ const likedColour=/^(?:나는|난|나)?(빨간|노란|파란|초록|보라|분�
 function storyCue(t,active,recent){
  const {stage,topic}=active;
  if(stage==='practised'&&topic==='umbrella'&&/^(?:톡|툭|똑|후두둑){1,4}$/.test(t))return ['rain'];
+ // Don't name a character from a garbled noun. Ask for the missing
+ // animal, keeping the story in Korean and out of vocabulary scoring.
+ if((stage==='bookChat'||stage==='bookCheck')&&/^(?:[가-힣]나지|[가-힣]아지)가나오는책이야$/.test(t)&&!vocabulary(t))
+  return ['bookCheck'];
  if(stage==='favourite'&&/^(?:나도|나|나는|난)?그림책(?:이|을|도)?(?:좋아|좋아해|좋아해요)$/.test(t))return ['bookChat'];
  const book=t.match(/^(?:그|내)?(.+?)(?:이|가)?(?:나오는|나온)(?:그림)?책(?:이야|이에요)$/);
  const drawing=t.match(/^(?:나|난|나는|내가)?(.+?)(?:그림)?(?:을|를)?그렸어(?:요)?$/);
@@ -324,6 +328,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
     line(phrase+' '+ask,row('Yes!','응!'),row('No, thanks.','아니, 괜찮아.')):
     line('Hi! I’m happy to talk with you. How are you?',row('I’m happy!','기분이 좋아!'),row('I’m sleepy.','졸려.'));
   case 'rain':return line('톡톡톡! 우산 위에서 빗방울이 춤추네.');
+  case 'bookCheck':return line('어떤 친구가 나오는 책이야?');
   case 'bookChat':return line('우리 둘 다 그림책을 좋아하네! 네 책엔 누가 나와?');
   case 'checkWag':return line('혹시 꼬리를 흔든다고 했어?');
   case 'wag':return line('꼬리를 살랑살랑! 누구한테 인사하는 걸까?');
@@ -420,6 +425,8 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(unclear&&['justPlay','justSound','notice','invite','pet','petRecall','wag','bookAnimal','chat'].includes(stage)){
   const current=['pet','petRecall','wag','chat'].includes(stage)?storyAnimal(recent):vocabulary(topic);
   const noun=unclear[1];
+  if(current&&/^(?:이(?:사|단|화면|판|표현|단어)|입사면|이게|이거는)$/.test(noun))
+   return {line:landingLine('clarify'),credit:false};
   // Compare the first two vowels too. A shared suffix (오렌지) is not enough.
   const rime=ch=>(ch.charCodeAt(0)-0xac00)%588;
   if(current&&noun.length>=3&&noun.length===current[0].length&&!vocabulary(noun)&&
@@ -454,7 +461,7 @@ export function landingTurn(line,text,cmd,recent=[]){
  }
  // An English animal word can also be a character alias. In a direct
  // imitation, the target wins over a bare alias, never over "디노 불러줘".
- if((stage==='word'||stage==='listen')&&t===topic)return next('phrase',topic,true);
+ if((stage==='word'||stage==='listen')&&(t===topic||t===(/^[aeiou]/.test(topic)?'an':'a')+topic))return next('phrase',topic,true);
  // Resolve self-corrections before matching the first noun or a general "no".
  // A plain animal name in a lesson is a topic, not a request to change tutor.
  // Strip an initial address for topic matching only. "안녕 토키야, 나비가 보여"
@@ -577,6 +584,8 @@ export function landingTurn(line,text,cmd,recent=[]){
  }
  if(!active)return null;
  const [, , ,sounds,phrase]=topics[topic];
+ if(stage==='phrase'&&/^hi/.test(normal(phrase))&&/^(?:pie|hai|하이)(?:dog|cat|bunny|도그|캣|버니)$/.test(t)&&
+    t.replace(/^(?:pie|hai|하이)/,'')===topic)return next('play',topic,false);
  const known=['word','listen','phrase','play'].includes(stage);
  if(known&&(t===normal(phrase)||topic==='bunny'&&/^(?:hello|hi|하이|헬로우?)(?:bunny|rabbit|버니|바니)$/.test(t)))return next('play',topic,stage!=='play');
  // A near-homophone is not evidence of a correct answer.

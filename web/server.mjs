@@ -107,7 +107,7 @@ function serve(req,res,path,officialSite,release){
    return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'"></head>')
     .replace(/(src|href)="([^"]+\.(?:js|css)|\/media\/Things\.png)"/g,'$1="$2?v='+release+'"'));
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -193,7 +193,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const stats=users.growth.read(u.learner,now);
    const comparison=stats.peer.state==='ready'?
     users.growth.courseComparison(u.learner,course.booksTotal,course.wordsTotal,now):null;
-   return {...stats,course,comparison,weekly:users.rewards.weekly(u.learner,now)};
+   return {...stats,course,comparison,weekly:{...users.rewards.weekly(u.learner,now),examples:users.history.examples(u.learner,now)}};
  }
  function registry(u){
    const profiles=u.learner?users.profiles.list(u):[];
@@ -372,7 +372,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const p=tune(u,saved);
    state.english=coach(p);
    const record=users.history.begin();
-   conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0,rewardEvents:new Map()});
+   conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0});
    return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   if(path==='/api/picnic/preferences'){
@@ -401,13 +401,16 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    if(path==='/api/picnic/complete'&&typeof data.game!=='string')throw failure(400,'GAME');
    const event=chat.worksheetId+':'+data.round;
    let picnic=users.rewards.read(u.learner);
-   if(data.round>chat.lastRound){
-    if(chat.state.lang===1){
-     picnic=users.rewards.award(u.learner,event,Date.now(),()=>users.growth.record(u.learner,path==='/api/picnic/complete'?'play':'word'),path==='/api/picnic/complete'?data.game:null,path==='/api/picnic/complete'?(data.learned??null):null);
-    }
-    chat.lastRound=data.round;chat.rewardEvents.set(data.round,picnic);
+   if((chat.state.lang===1||path==='/api/picnic/complete'&&chat.state.lang===0)&&data.round>=chat.lastRound){
+    if(path==='/api/picnic/complete'){
+     picnic=users.rewards.participate(u.learner,event,data.game,data.choices,data.assisted??false,
+      ()=>users.growth.record(u.learner,'play'));
+    }else if(data.round>chat.lastRound){
+     picnic=users.rewards.award(u.learner,event,Date.now(),()=>users.growth.record(u.learner,'word'));
+    }else picnic={...picnic,earned:false,duplicate:true};
+    chat.lastRound=data.round;
     chat.at=Date.now();
-   }else if(chat.rewardEvents.has(data.round))picnic={...chat.rewardEvents.get(data.round),earned:false,duplicate:true};
+   }else picnic={...picnic,earned:false,duplicate:true};
    return send({growth:badge(u),picnic});
   }
   if(path==='/api/support'){

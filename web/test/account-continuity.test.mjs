@@ -81,7 +81,7 @@ test('mixed conversations, exports, growth and parent letters agree across resta
   }
  }
  await say(0,'I like dogs.','Can your dog run?');
- await post('picnic/complete',{journal,round:1,game:'animal',learned:'dog'});
+ await post('picnic/complete',{journal,round:1,game:'animal',choices:[0]});
  assert.equal((await post('session')).growth.count,5);
  const pending=await post('letter');
  assert.deepEqual([pending.talk,pending.ready,pending.text],[4,false,undefined]);
@@ -129,13 +129,17 @@ test('mixed conversations, exports, growth and parent letters agree across resta
  assert.equal(csv.content.trim().split('\n').length,voice.lines+1); // header + single-line test messages
  assert.match(csv.content,/I like dogs/);
  assert.doesNotMatch(csv.content,/I want an apple/);
+ assert.deepEqual(growth.weekly.examples,['I like dogs.']);
+ assert.deepEqual(growth.weekly.words,['dog']);
  await post('history/preference',{enabled:false});
+ const redacted={...growth,weekly:{...growth.weekly,examples:[]}};
+ assert.deepEqual(await post('growth'),redacted);
  assert.equal((await post('history/list')).items.length,1);
  const next=await post('start');
  await post('history/append',{id:next.journal,rows:typed},403);
  await post('history/remove',{id:journal});
  assert.equal((await post('history/analysis')).lines,0);
- assert.deepEqual(await post('growth'),growth);
+ assert.deepEqual(await post('growth'),redacted);
  const after=await post('letter');
  assert.equal(after.ready,true);
  assert.equal(after.observations.voice,0);

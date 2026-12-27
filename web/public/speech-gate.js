@@ -1,3 +1,4 @@
+import {shortSpeech} from './speech-repair.js';
 import {roomGate} from './mic-front.js';
 import {playbackGate} from './phone-audio.js';
 // Only short-lived levels and item IDs live here. Never keep a recording.
@@ -61,12 +62,13 @@ export function assess(samples,start,end,overlap){
  return {overlap,weak:speech<threshold,strong:speech>=Math.max(-28,threshold+4)};
 }
 
-export async function monitor(stream,manual,speaker=null){
+export async function monitor(stream,manual,speaker=null,onWord=null){
+ let local;
  const Audio=window.AudioContext||window.webkitAudioContext;
  let context,timer,processed,worker;
  const samples=[];
  const close=()=>{
-  clearInterval(timer);
+  clearInterval(timer);local?.close();
   if(worker){worker.port.onmessage=null;worker.port.close();worker.disconnect()}
   processed?.stop();context?.close().catch(()=>{});samples.length=0;
  };
@@ -92,17 +94,23 @@ export async function monitor(stream,manual,speaker=null){
     worker=new window.AudioWorkletNode(context,'talky-input',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
     const out=context.createMediaStreamDestination();
     out.channelCount=1;
-    worker.port.onmessage=({data})=>keep(data.db,data);
+    local=onWord&&shortSpeech(onWord);
+    worker.port.onmessage=({data})=>{
+     keep(data.db,data);
+     local?.frame(data,performance.now());
+    };
     worker.onprocessorerror=()=>{
      if(!worker)return;
-     hp.disconnect();worker.disconnect();hp.connect(out);
+     local?.close();local=null;hp.disconnect();worker.disconnect();hp.connect(out);
      // Disable adaptive evidence once audio processing has failed.
      samples.length=0;clearInterval(timer);
     };
     hp.connect(worker);worker.connect(out);
     processed=out.stream.getAudioTracks()[0];
     if(speaker)timer=setInterval(()=>worker.port.postMessage(speaker.level()),20);
-    return {close,samples,processed};
+    return {close,samples,processed,get waiting(){return local?.waiting},playing(active){
+     worker.port.postMessage(active);local?.reset();
+    }};
    }catch{hp.disconnect();worker?.disconnect();worker?.port.close();worker=null}
   }
   const meter=context.createAnalyser();

@@ -250,10 +250,10 @@ test('weekly summary and optional interests remain private to the selected child
  const session=await a.post('session');
  assert.equal(session.picnic.interest,'animals');
  assert.equal((await other.post('session')).picnic.interest,null);
- const piece=await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal',learned:'dog'});
+ const piece=await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal',choices:[0]});
  assert.equal(piece.picnic.earned,true);
  assert.equal(piece.picnic.lastWord,'dog');
- assert.equal((await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal'})).picnic.earned,false);
+ assert.equal((await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal',choices:[0]})).picnic.earned,false);
  const report=await a.post('growth');
  assert.deepEqual(report.weekly.activities,[{game:'animal',count:1}]);
  assert.equal(report.weekly.pieces,1);
@@ -280,7 +280,7 @@ test('daily letters are session- and profile-scoped, and reject future dates',as
  await a.post('letter',{date:today,tag:'stale'},401);
  await a.post('letter',{date:'2099-01-01'},400);
  const chat=await a.post('start');
- await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal',learned:'dog'});
+ await a.post('picnic/complete',{journal:chat.journal,round:1,game:'animal',choices:[0]});
  const {id}=await a.post('realtime',offer);
  const say=answerId=>a.post('realtime/progress',{id,lang:1,buddy:5,completed:true,reply:'Where shall we sit?',answerId});
  for(const key of ['first','first','second','third','fourth'])await say(key);
