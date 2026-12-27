@@ -192,14 +192,15 @@ function developer(){
   (profile?.auth?btn('account','Google 로그인','pill'):''));
 }
 let tablet=false;
-// Fit the whole square painting in its own space. Rotate without redrawing
-// the conversation, interrupting speech or losing a partially typed reply.
+// Rotate the scene without recreating the microphone, animated face or lesson.
 function layoutScene(){
  const width=tablet?1024:innerWidth,height=tablet?768:innerHeight;
- const pad=width>=680&&height>=500;
+ const landscape=width>height&&!!talk.querySelector('.voice-scene,.start-button');
+ stage.classList.toggle('landscape-chat',landscape);
+ const pad=!landscape&&width>=680&&height>=500;
  if(pad)stage.dataset.layout=width>height?'side':'stack';
  else delete stage.dataset.layout;
- if(!CSS.supports('height','100dvh')&&!tablet&&pad)stage.style.setProperty('--vh',height/100+'px');
+ if(!CSS.supports('height','100dvh')&&!tablet&&(pad||landscape))stage.style.setProperty('--vh',height/100+'px');
  else stage.style.removeProperty('--vh');
  byId('toast').classList.toggle('tablet-notice',pad);
  const strip=stage.querySelector('.picnic-strip');

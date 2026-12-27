@@ -33,29 +33,36 @@ try{
   const dims=await page.evaluate(()=>{
    const rect=el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.right,r.bottom].map(Math.round)};
    const app=document.querySelector('#app'),panel=document.querySelector('#talk').firstElementChild;
-   const elements=['.hero','#talk','#tools','.voice-state,.start-button,#write'];
+   const elements=['.hero','#talk','#tools','.voice-state,.start-button,#write','.art-wrap'];
    return {rects:elements.map(key=>{const el=document.querySelector(key);return el&&rect(el)}),
     scroll:[document.documentElement.scrollWidth-innerWidth,document.documentElement.scrollHeight-innerHeight,panel.scrollWidth-panel.clientWidth,panel.scrollHeight-panel.clientHeight],layout:app.dataset.layout};
   });
-  const [art,talk,tools,mic]=dims.rects;
+  const [art,talk,tools,mic,stage]=dims.rects;
   const label=state+' '+width+'x'+height+' '+JSON.stringify(dims);
-  assert.equal(dims.layout,width>height?'side':'stack',label);
-  assert.ok(art[0]>=0&&art[1]>=tools[3]&&art[2]<=width&&art[3]<=height,label);
   assert.ok(Math.abs(art[2]-art[0]-art[3]+art[1])<=1,label);
-  assert.ok(dims.layout==='side'?art[2]<talk[0]:art[3]<talk[1],label);
+  if(width>height&&['home','hello'].includes(state)){
+   assert.deepEqual(stage,[0,0,width,height],label);
+   assert.ok(Math.abs(art[0]+art[2]-width)<=1&&art[2]-art[0]>=Math.min(width,height*1.25)-1,label);
+   assert.ok(Math.abs(talk[0]+talk[2]-width)<=1&&talk[3]>=height*.94&&talk[3]<=height,label);
+   const side=art[2]-art[0];
+   assert.ok(art[1]+side*.35>tools[3]&&art[1]+side*.59<talk[1],label);
+  }else{
+   assert.equal(dims.layout,width>height?'side':'stack',label);
+   assert.ok(art[0]>=0&&art[1]>=tools[3]&&art[2]<=width&&art[3]<=height,label);
+   assert.ok(dims.layout==='side'?art[2]<talk[0]:art[3]<talk[1],label);
+  }
   assert.ok(dims.scroll.slice(0,3).every(px=>px<=1),label);
   if(state!=='hub'&&state!=='reader'){
    assert.ok(mic[1]>=talk[1]&&mic[3]<=talk[3]&&mic[3]<=height,label);
    assert.ok(dims.scroll[3]<=1,label);
   }
-  if([1024,744,768,1133].includes(width))await page.screenshot({path:join(out,state+'-'+width+'-'+height+'.png'),animations:'disabled'});
+  if([658,844,1024,744,768,1133].includes(width))await page.screenshot({path:join(out,state+'-'+width+'-'+height+'.png'),animations:'disabled'});
  };
- await inspect('home',1024,650);
- await inspect('home',744,1024);
+ const rotations=[[658,574],[844,390],[1024,650],[744,1024]];
+ for(const [w,h] of rotations)await inspect('home',w,h);
  await tap('start');
  await page.locator('.live').waitFor();
- await inspect('hello',1024,650);
- await inspect('hello',744,1024);
+ for(const [w,h] of rotations)await inspect('hello',w,h);
  assert.equal(await page.locator('#words,#write').count(),0);
  // Test draft handling separately in the developer text harness.
  await tap('home');await page.locator('[data-do=start]').waitFor();
@@ -88,5 +95,5 @@ try{
  await page.locator('.studio.read').waitFor();
  await inspect('reader',1024,650);await inspect('reader',744,1024);
  assert.deepEqual(errors,[]);
- console.log('Square art, separate controls, caption hints, rotation, large text, history and reader passed.',out);
+ console.log('Full-screen landscape, bottom captions, rotation, large text, history and reader passed.',out);
 }finally{await browser.close();server.close()}

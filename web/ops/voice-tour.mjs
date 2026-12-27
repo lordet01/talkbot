@@ -232,6 +232,7 @@ try{
   assert.equal(await page.evaluate(()=>window.clicks),clicks);
   assert.deepEqual(failures,[]);
  }else if(voices){
+  await page.setViewportSize({width:844,height:390});
   const hear=async word=>{
    const n=await page.evaluate(()=>readings.length);
    await say(word);
@@ -251,6 +252,11 @@ try{
     assert.match(await page.evaluate(()=>voiceLog.at(-1)),expected);
     assert.equal(sessions.at(-1),session);
    }
+   const face=await page.locator('.hero').boundingBox();
+   const tools=await page.locator('#tools').boundingBox(),caption=await page.locator('.live').boundingBox();
+   // Top eyelid and open jaw in the six individual portraits.
+   const [eye,jaw]=[[.22,.60],[.33,.52],[.235,.53],[.24,.54],[.30,.51],[.35,.59]][buddy];
+   assert.ok(face.y+face.height*eye>tools.y+tools.height&&face.y+face.height*jaw<caption.y,f.name);
    console.log(f.name,f.voice,'KO → EN → KO, one session');
   }
   assert.equal(sessions.length,6);
@@ -318,15 +324,36 @@ try{
   const noKeyboard=async()=>assert.equal(await page.locator('#talk input,#talk textarea,#write').count(),0);
   const stopped=async n=>assert.equal(await page.evaluate(()=>window.micStops),n);
   await listening();
-  for(const [width,height] of [[658,574],[320,568],[390,740],[1024,650],[744,1024]]){
+  const landscape=[[658,574],[844,390],[568,320],[1024,650]];
+  const checkScene=async(width,height,guided=false)=>{
    await page.setViewportSize({width,height});
    await page.waitForTimeout(180);
-   const [panel,pageWidth,pageHeight]=await page.evaluate(()=>[document.querySelector('.live').getBoundingClientRect().height,document.documentElement.scrollWidth,document.documentElement.scrollHeight]);
-   assert.ok(panel<=height*.22&&pageWidth<=width+1&&pageHeight<=height+1,[width,height,panel,pageWidth,pageHeight].join(' '));
+   const dims=await page.evaluate(()=>{
+    const bubble=document.querySelector('.live');
+    const rect=selector=>document.querySelector(selector).getBoundingClientRect().toJSON();
+    return {scene:rect('.art-wrap'),face:rect('.hero'),caption:rect('.live'),tools:rect('#tools'),
+     overflow:Math.max(bubble.scrollWidth-bubble.clientWidth,bubble.scrollHeight-bubble.clientHeight,
+      document.documentElement.scrollWidth-innerWidth,document.documentElement.scrollHeight-innerHeight)};
+   });
+   const {scene,face,caption,tools,overflow}=dims,label=JSON.stringify(dims);
+   assert.ok(caption.height<=height*(guided ? .42 : .22)&&overflow<=1,label);
+   if(width>height){
+    assert.ok(scene.x===0&&scene.y===0&&scene.width===width&&scene.height===height,label);
+    assert.ok(Math.abs(face.x+face.width/2-width/2)<1&&face.width>=Math.min(width,height*1.2)-1,label);
+    assert.ok(face.y+face.height*.35>tools.bottom&&face.y+face.height*.59<caption.y,label);
+    assert.ok(caption.bottom>=height*.94&&caption.bottom<=height&&Math.abs(caption.x*2+caption.width-width)<1,label);
+    if(process.env.VOICE_OUT)await page.screenshot({path:process.env.VOICE_OUT+'/'+(guided?'hint':'chat')+'-'+width+'x'+height+'.png',animations:'disabled'});
+   }
    await noKeyboard();
    const status=await page.locator('#voice-status').boundingBox();
    assert.ok(status?.width>30&&status.height>10,'Listening status must be readable at '+width);
-  }
+  };
+  for(const [width,height] of [...landscape,[320,568],[390,740],[744,1024]])await checkScene(width,height);
+  await say('소풍 영어 놀이 하자');
+  await wait('.sample-list');
+  for(const [width,height] of landscape)await checkScene(width,height,true);
+  assert.equal(await page.evaluate(()=>window.micStarts),1,'Rotation must preserve the original microphone');
+  await stopped(0);
   await press('settings');await stopped(1);await press('close');
   await wait('.rejoin');await noKeyboard();
   await page.evaluate(()=>window.denyMic=true);

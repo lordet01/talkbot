@@ -173,7 +173,7 @@
  border-radius:clamp(28px,calc(3.7 * var(--vw)),48px);box-shadow:var(--depth);
 }
 #app .home-view{max-width:945px;padding:clamp(22px,calc(3.6 * var(--vh)),41px) clamp(29px,calc(4.4 * var(--vw)),60px);grid-template-columns:minmax(0,1.43fr) minmax(240px,1fr)}
-#app .home-view:before,#app .live:before{
+#app .home-view:before,#app .live:before,#app.landscape-chat .right:before{
  content:"";background:var(--paper);width:61px;height:37px;position:absolute;left:40%;bottom:calc(100% - 2px);
  -webkit-clip-path:polygon(0 100%,12% 88%,26% 71%,42% 48%,62% 5%,67% 1%,72% 4%,74% 11%,75% 43%,80% 70%,89% 90%,100% 100%);
  clip-path:polygon(0 100%,12% 88%,26% 71%,42% 48%,62% 5%,67% 1%,72% 4%,74% 11%,75% 43%,80% 70%,89% 90%,100% 100%);
