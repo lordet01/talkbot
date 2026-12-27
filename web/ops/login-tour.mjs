@@ -108,6 +108,9 @@ const wait=name=>control(name).waitFor();
 const click=name=>control(name).click();
 async function gated(){
  await wait('google');
+ const notice=await page.locator('.sign-in').innerText();
+ assert.match(notice,/AI 음성 대화/);
+ assert.match(notice,/OpenAI/);
  for(const name of ['start','voice','settings','learn'])assert.equal(await control(name).count(),0);
  await page.keyboard.press('Escape');
  await wait('google');

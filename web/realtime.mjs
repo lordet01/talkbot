@@ -56,8 +56,8 @@ export function calls(env,request=fetch){
   current.delete(user.id);clearTimeout(c.timer);
   if(c.call)void hangup(user,c.call);
  }
- async function open(user,chat,sdp,confirm){
-  if(!user.learner||!confirm)throw error(403,'PARENT');
+ async function open(user,chat,sdp){
+  if(!user.learner||!user.account)throw error(403,'PARENT');
   if(!enabled)throw error(503,'UNCONFIGURED');
   if(typeof sdp!=='string'||sdp.length>24000||!sdp.startsWith('v=0')||!/^m=audio /m.test(sdp)||/^m=video /m.test(sdp))throw error(400,'SDP');
   const now=Date.now();

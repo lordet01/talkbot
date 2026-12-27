@@ -1,8 +1,6 @@
 .information{display:grid;gap:14px;font-size:1.05rem;line-height:1.65}
 .information ul{margin:0;padding-left:22px;line-height:1.8}
-.information>.pill,.permissions .pill{justify-content:center;min-height:52px}
-.permissions{display:grid;gap:7px;margin-top:6px}
-.permissions .ico{stroke:none;width:1.8em;height:1.8em}
+.information>.pill{justify-content:center;min-height:52px}
 .google{border-radius:999px;background:white;color:#1f1f1f;border:1px solid #747775;min-height:48px;font-weight:600;width:100%}
 .live .phrase,.live .meaning{overflow-wrap:anywhere}
 .live .phrase.longer{letter-spacing:-.025em;line-height:1.22}

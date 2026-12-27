@@ -164,7 +164,7 @@ test('local signing fixture exercises both provider claim sets',async()=>{
  await assert.rejects(verifyGoogle(f,raw,'fixture',publicKey));
 });
 
-test('voice requires Google login and adult confirmation, closes the correct call',async t=>{
+test('voice follows the Google session without a second prompt, a client flag cannot grant access',async t=>{
  const calls=[];
  const send=await launch(t,{env:{...config,OPENAI_API_KEY:'fixture-only'},
   verify:async()=> 'test-account',
@@ -173,9 +173,10 @@ test('voice requires Google login and adult confirmation, closes the correct cal
     return new Response('v=0\r\n',{status:201,headers:{location:'/v1/realtime/calls/rtc_test'}});
   }});
  const guest=await send('session');
- const offer={adult:true,sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'};
+ const offer={sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'};
  assert.equal((await send('start',{},guest.cookie)).status,403);
  assert.equal((await send('realtime',offer,guest.cookie)).status,403);
+ assert.equal((await send('realtime',{...offer,adult:true},guest.cookie)).status,403);
  const {cookie}=await send('google',{credential:'fixture'},guest.cookie);
  await send('start',{},cookie);
  assert.equal((await send('realtime',{...offer,adult:false},cookie)).status,403);
@@ -217,7 +218,7 @@ test('switching from voice to typing preserves a break or an explicit English ch
  const guest=await send('session');
  const {cookie}=await send('google',{credential:'fixture'},guest.cookie);
  const {body:{line:{buddy},historyTag:tag}}=await send('start',{},cookie);
- const {body:{id}}=await send('realtime',{adult:true,sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'},cookie);
+ const {body:{id}}=await send('realtime',{sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'},cookie);
  const progress=event=>send('realtime/progress',{id,tag,buddy,lang:1,completed:false,...event},cookie);
  const chat=async text=>(await send('turn',{text,tag},cookie)).body;
  const reply='나비가 어디에 앉았어?';

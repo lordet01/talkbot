@@ -276,23 +276,16 @@ function refreshAccount(){
 function notifyTabs(){try{localStorage.setItem('dorani-account-change',String(Date.now()))}catch{}}
 window.addEventListener('storage',e=>{if(e.key==='dorani-account-change')refreshAccount()});
 window.addEventListener('pageshow',e=>{if(e.persisted)refreshAccount()});
-let voiceConsent=null,loginReady=null,loginPending=false,connectionError=false,textLab=false;
-// A restart may reuse the notice only in this tab, for the same profile and storage preference.
-function approveVoice(){
- voiceConsent={tag:profile.historyTag,save:profile.historyEnabled};
-}
-function voiceApproved(){
- return !!voiceConsent&&voiceConsent.tag===profile?.historyTag&&voiceConsent.save===profile?.historyEnabled;
-}
+let loginReady=null,loginPending=false,connectionError=false,textLab=false;
 const needsAccount=()=>!profile||(!profile.loggedIn&&(profile.loginRequired||!!profile.auth));
 function welcomeAccount(){
  const loading=!profile&&!connectionError;
  const unavailable=!profile?.auth;
  return '<div class="home-view sign-in"><div class="greeting">'+
   '<h1 class="title">'+(loading?'토키데이':'보호자 로그인')+'</h1>'+
-  (loading?'':unavailable?'<p>연결을 확인하고 다시 시도해 주세요.</p>':'<p>아이의 진도와 출석을 이어서 관리해요.</p>')+'</div>'+
+  (loading?'':unavailable?'<p>연결을 확인하고 다시 시도해 주세요.</p>':'<p>로그인하면 AI 음성 대화에 동의해요.</p>')+'</div>'+
   (loading?'<span role="status">로그인 확인 중…</span>':unavailable?btn('retry-login','다시 시도','google'):
-   '<div id="login" role="status">Google 로그인 연결 중…</div><small>이 기기에서는 로그인이 유지돼요.<br>공용 기기에서는 사용 후 로그아웃해 주세요.</small>')+'</div>';
+   '<div id="login" role="status">Google 로그인 연결 중…</div><small>음성과 대화 맥락을 OpenAI에 보내요.<br>공용 기기에서는 사용 후 로그아웃해 주세요.</small>')+'</div>';
 }
 let breakMinutes=0,breakTimer=null;
 try{const n=Number(localStorage.getItem('talky-break'));if([5,10,15].includes(n))breakMinutes=n}catch{}
@@ -354,7 +347,7 @@ async function connect(){
  if(panel==='growth'){growth.init();renderPanel();growth.load()}
 }
 function account(){
- const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송돼요. 대화 기록에서 저장을 켜면 대화 글과 음성 인식문, 퀴즈가 해당 프로필에 남아요. 녹음 파일은 보관하지 않아요. 보호자만 직접 체험해 주세요.</p>';
+ const note='<p>실시간 음성과 대화 맥락은 OpenAI로 전송되며 API 사용료가 발생해요. 한 번에 최대 10분까지 대화할 수 있어요. “그만”이라고 말하거나 화면 위의 그만을 누르면 마이크가 꺼져요.</p><p>대화 기록에서 저장을 켜면 대화 글과 음성 인식문, 퀴즈가 해당 프로필에 남아요. 녹음 파일은 보관하지 않아요. 보호자만 직접 체험하고 아동의 음성이나 개인정보는 보내지 마세요.</p>';
  if(profile?.loggedIn)return '<div class="information"><p>'+esc(activeChild()?.name)+' 프로필에서 친구와 '+profile.turns+'번 주고받았어요. 친구와 언어, 학습 진도와 출석을 다음에도 기억할게요.</p>'+note+btn('logout','로그아웃','pill')+btn('eraseConfirm','모든 프로필과 학습 기록 삭제','text-only')+'</div>';
  return '<div class="information"><p>로그인 없이 둘러보는 중이에요. 이 기기에서는 학습 기록을 저장하지 않아요.</p>'+btn('close','확인','pill')+'</div>';
 }
@@ -411,18 +404,12 @@ function help(){
  <ul><li>“토키야, 두 번째 프로필로 바꿔 줘.” “하늘 프로필로 바꿔 줘.”</li><li>“오늘 별 몇 개 모았어?”, “내 성장 기록 보여 줘”</li><li>“레벨 테스트”, “영어책 읽어 줘”, “파닉스 하자”, “단어 복습”, “역할놀이”</li><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
  <p>보호자가 Google로 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
 }
-function voiceInfo(){
- return `<div class="information"><p>실시간 대화 중에는 음성과 현재 대화 맥락을 OpenAI에 보내고 AI 음성으로 답을 받아요. API 사용료가 발생합니다. 지금은 보호자만 직접 체험해 주세요. 아동 음성이나 개인 정보는 보내지 마세요.</p>
- <p>프로필별로 대화 저장 여부가 달라요. ${profile?.historyEnabled?'현재 프로필은 음성 인식문을 저장해요.':'현재 프로필은 대화 저장이 꺼져 있어요.'} 음성 인식문은 실제 말과 다를 수 있어요.</p>
- <p>한 번에 최대 10분간 대화할 수 있어요. “그만”이라고 말하거나 화면 위의 그만을 누르면 마이크가 꺼져요.</p>
- <div class="permissions">${btn('allow',icon('happy-mic')+'보호자가 음성 대화 시작','pill')}</div></div>`;
-}
 let recordAction,letterAction;
 const interestSheet=['우리 아이 관심사',()=>'<div class="interest-card"></div>'];
 const sheets={interests:interestSheet,firstInterests:interestSheet,letters:['토키의 하루 편지',()=>letterCard(activeChild()?.name,btn,esc)],developer:['개발자 도구',developer],settings:['설정',settings],
  friends:['이야기 친구',()=>options(friends())],soundSettings:['소리와 쉬는 시간',soundSettings],displaySettings:['화면 꾸미기',displaySettings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
- voice:['보호자와 함께 켜 주세요',voiceInfo],eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 Google 계정에 연결된 모든 아이의 프로필, 관심사, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
+ eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 Google 계정에 연결된 모든 아이의 프로필, 관심사, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
  if(panel==='profiles'){
   dialog.innerHTML=profileView({profiles:profile.profiles,activeProfile:profile.activeProfile,mode:profileMode,id:profileTarget},btn,esc);
@@ -1473,7 +1460,6 @@ async function startVoice(){
  if(textLab||Mic.active||busy||s.home||panel||document.hidden)return;
  if(needsAccount()){refreshAccount();return}
  if(!profile.loggedIn||!profile.voice){problem='음성 서비스 연결을 확인해 주세요.';paint();return}
- if(!voiceApproved()){openPanel('voice');return}
  stopAudio();problem='마이크 연결 중…';spokenLine='';
  face.warm();
  const tag=profile.historyTag;
@@ -1517,13 +1503,12 @@ audio.addEventListener('ended',()=>{
     !s.home&&!panel&&!document.hidden&&!paused)studyAction('forward',{},true);
 });
 
-function resetView(keepPermission=false){
+function resetView(){
  connection++;hideVoiceProfiles();byId('toast').hidden=true;
  worksheetId=null;
  unit=null;study=null;rev=null;guide='';proposal=null;recap=null;paused=false;
  journal.reset();
  book=new Workbook();picnicGame=null;picnicResult=null;picnicPaused=false;clearTimeout(picnicTimer);
- if(!keepPermission)voiceConsent=null;
  textLab=false;
  sending++;busy=false;problem='';heard='';
  shut();stopVoice();stopAudio();line=null;
@@ -1786,7 +1771,7 @@ async function changeProfile(op,fields,byVoice=false){
  const owner=profile,chatting=!s.home,changing=op==='switch'||op==='add';
  const call=Mic.id;
  profileSaving=true;
- resumeMic=!!(byVoice&&voiceApproved()&&Mic.listening&&!document.hidden);
+ resumeMic=!!(byVoice&&Mic.listening&&!document.hidden);
  try{
   if(changing){
    stopAudio();
@@ -1815,7 +1800,6 @@ async function changeProfile(op,fields,byVoice=false){
   if(chatting){
    await start(resumeMic);
    if(resumeMic&&next===profile&&!s.home&&!panel&&!document.hidden){
-    approveVoice();
     profileGreeting=true;
     await startVoice();
    }
@@ -1938,13 +1922,12 @@ async function action(name,value){
     const [saved]=await Promise.allSettled([journal.drain(),saveQueue,...credits]);
     if(profile!==owner)return;
     if(saved.status!=='fulfilled'||!saved.value){toast('아직 저장하지 못했어. 대화 기록에서 다시 시도해 줘.');return}
-    resetView(true);await api('end',{tag:owner.historyTag});
+    resetView();await api('end',{tag:owner.historyTag});
    }finally{lock=false}
    checkRelease();
    break;
   }
   case 'voice':return startVoice();
-  case 'allow':if(panel!=='voice')return;approveVoice();shut();await startVoice();break;
   case 'play':play(value);break;
   case 'sample':return playSample(+value);
   case 'sampleToggle':
@@ -1985,7 +1968,6 @@ async function action(name,value){
   }
   case 'logout':case 'erase':{
    const owner=profile;
-   voiceConsent=null;
    if(name==='logout')await Promise.allSettled([journal.flush(),saveQueue,...credits]);
    if(profile!==owner)return;
    await api(name,{tag:owner.historyTag});
@@ -2072,7 +2054,7 @@ document.addEventListener('keydown',e=>{
  if(e.shiftKey&&[first,dialog].includes(document.activeElement)){e.preventDefault();last.focus()}
  else if(!e.shiftKey&&last===document.activeElement){e.preventDefault();first.focus()}
 });
-function rest(){resumeMic=false;journal.onHide();stopVoice();stopAudio();voiceConsent=null}
+function rest(){resumeMic=false;journal.onHide();stopVoice();stopAudio()}
 // Standalone iPad apps may resume the same page for months. Revalidate
 // the device without replacing a live lesson or reopening Google sign-in.
 async function resumePage(){

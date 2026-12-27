@@ -452,9 +452,11 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     guidance:chat.state.english});
   }
   if(path==='/api/realtime'){
-    if(!u.learner||!auth||data.adult!==true)throw failure(403,'PARENT');
+    // A verified guardian session authorizes voice. An old client's
+    // explicit refusal still wins, but a client flag cannot grant access.
+    if(!u.learner||!auth||data.adult===false)throw failure(403,'PARENT');
     limit('rtc:'+u.account,6);
-    const offer=await rtc.open(u,chat,data.sdp,true);
+    const offer=await rtc.open(u,chat,data.sdp);
     if(res.destroyed||conversations.get(u.id)!==chat){rtc.close(u,offer.id);throw failure(409,'STOPPED')}
     chat.at=Date.now();chat.answers=new Set();
     return send(offer);

@@ -432,7 +432,7 @@ export const Mic=(()=>{
    if(c!==current)return;
    await pc.setLocalDescription(offer);
    if(c!==current)return;
-   const {id,sdp,buddy}=await api('realtime',{sdp:offer.sdp,adult:true});
+   const {id,sdp,buddy}=await api('realtime',{sdp:offer.sdp});
    if(c!==current){api('realtime/close',{id}).catch(()=>{});return}
    c.id=id;
    // Establish the character before onopen can ask for the first greeting.

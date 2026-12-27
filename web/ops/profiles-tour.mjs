@@ -218,7 +218,6 @@ try{
   ]);
   assert.ok(credit.ok());
  };
- await control('allow').click();
  await opened(1);
  await capture('chat');
  const clicks=await page.evaluate(()=>window.clicks);
@@ -359,7 +358,6 @@ try{
   return route.continue();
  });
  await control('voice').click();
- await control('allow').click();
  await opened(4);
  await say('I love green trains.');
  await page.locator('.phrase').filter({hasText:'초록 기차가 좋구나! 어디로 떠날까?'}).waitFor();

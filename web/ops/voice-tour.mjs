@@ -187,8 +187,7 @@ try{
   assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.personal,true);
   await page.locator('[data-do=close]').first().click();
  }
- // One start gesture goes straight to the guardian notice. There is no
- // intermediate text screen or microphone toggle.
+ // Signing in authorizes voice but must not start the microphone by itself.
  const press=k=>page.locator('[data-do="'+k+'"]').first().click();
  if(interests){
   await press('settings');await press('interests');
@@ -199,15 +198,19 @@ try{
   await wait('.parent-menu');
   await press('close');
  }
- await press('start');await wait('[data-do=allow]');
+ await wait('[data-do=start]');
  assert.equal(await page.evaluate(()=>window.micStarts),0);
- await press('allow');
+ const beforeStart=await page.evaluate(()=>window.clicks);
+ await press('start');
  await page.waitForFunction(text=>window.voiceLog.at(-1)?.includes(text),interests?'기차 놀이':'우리말로 편하게');
  assert.equal(await page.locator('#words,#write,[data-do="voice"]:visible,.voice-button:visible').count(),0);
  await wait('.voice-state #voice-status');
  assert.doesNotMatch(await page.locator('.phrase').innerText(),/[a-z]/i);
  assert.equal(await page.locator('.sample-panel').count(),0);
  const clicks=await page.evaluate(()=>window.clicks);
+ assert.equal(clicks,beforeStart+1);
+ assert.equal(await page.evaluate(()=>window.micStarts),1);
+ assert.equal(await page.locator('#overlay').isVisible(),false);
  if(!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
@@ -337,11 +340,13 @@ try{
   assert.equal(await page.evaluate(()=>window.micStarts),4);
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
   await stopped(3);await wait('.rejoin');await noKeyboard();
-  await press('voice');await wait('[data-do=allow]');
   assert.equal(await page.evaluate(()=>window.micStarts),4);
-  await press('close');await press('settings');await press('soundSettings');
+  await press('voice');await listening();
+  assert.equal(await page.evaluate(()=>window.micStarts),5);
+  assert.equal(await page.locator('#overlay').isVisible(),false);
+  await press('settings');await stopped(4);await press('soundSettings');
   if(android){
-   assert.deepEqual(await page.evaluate(()=>window.captureOptions),Array(4).fill({exact:false}));
+   assert.deepEqual(await page.evaluate(()=>window.captureOptions),Array(5).fill({exact:false}));
    const option=page.locator('[data-do=mediaSound]');
    assert.equal(await option.getAttribute('aria-checked'),'true');
    await press('mediaSound');
@@ -349,12 +354,13 @@ try{
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('dorani-appearance'))[5]),false);
   }else assert.equal(await page.locator('[data-do=mediaSound]').count(),0);
   await press('manual');
-  await press('close');await press('voice');await press('allow');await wait('.hold');
+  await press('close');await press('voice');await wait('.hold');
+  assert.equal(await page.evaluate(()=>window.micStarts),6);
   await noKeyboard();
   assert.equal(await page.evaluate(()=>window.captureOptions.at(-1)),true);
-  await press('home');await wait('[data-do=start]');await stopped(4);
+  await press('home');await wait('[data-do=start]');await stopped(5);
   assert.deepEqual(failures,[]);
-  console.log('Compact voice-only layout, consent, microphone denial, retry, stop, restart, backgrounding and opt-in push-to-talk passed.');
+  console.log('Compact voice-only layout, one-tap voice start, microphone denial, retry, stop, restart, backgrounding and opt-in push-to-talk passed.');
  }else if(greetings){
   const hear=async(input,pattern,ko=true)=>{
    const count=await page.evaluate(()=>voiceLog.length);
@@ -716,7 +722,7 @@ try{
   await wait('[data-do=start]');
   assert.equal(await page.evaluate(()=>window.clicks),clicks);
   assert.deepEqual(failures,[]);
-  console.log('lead cancelled before transcription, stale clip suppressed, voice opt-out, no clicks after consent.',signals);
+  console.log('lead cancelled before transcription, stale clip suppressed, voice opt-out, no clicks after start.',signals);
  }else if(process.argv.includes('--adaptive')){
   await say('I would like an apple, please.');
   await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
@@ -762,7 +768,7 @@ try{
   assert.equal(await page.evaluate(()=>window.clicks),clicks);
   assert.deepEqual(failures,[]);
   assert.equal((await growth()).counts.talk,12,'early answers, completed tutor replies and recap each count once');
-  console.log('full → stem → keyword → hidden → silent reveal → keyword. No clicks after consent.');
+  console.log('full → stem → keyword → hidden → silent reveal → keyword. No clicks after start.');
  }else{
  await say('두 번째 들려줘');
  await wait('[data-phase="listen"] .singing');
@@ -843,7 +849,7 @@ try{
  await wait('[data-do=start]');
  assert.equal(await page.evaluate(()=>window.clicks),clicks);
  assert.deepEqual(failures,[]);
- console.log('vocabulary, hint, follow-up, review, decline, stop. No clicks after consent.');
+ console.log('vocabulary, hint, follow-up, review, decline, stop. No clicks after start.');
  }
 } catch(e){
  console.log(failures,await page.locator('#talk').innerText(),await page.evaluate(()=>window.voiceLog.slice(-8)));
