@@ -1,7 +1,7 @@
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,resting,spokenPrompt,tutorCommand} from './landing.js';
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
-import {TALKY,picnicVoice,friends as roster} from './friends.js';
+import {TALKY,picnicVoice,friendMedia,friends as roster} from './friends.js';
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
 import {parentSettings,settingsArrow} from './settings.js';
 import {profileChip,profileView} from './profiles.js';
@@ -1477,7 +1477,7 @@ function play(mode='line'){
  if(playing===mode){stopAudio();return}
  if(Mic.active)stopVoice();
  stopAudio();const seq=playSeq;
- audio.src=line.recording?.url||'/media/'+picnicVoice(s.buddy)+'-'+line.clip+'.m4a';
+ audio.src=line.recording?.url||friendMedia(picnicVoice(s.buddy)+'-'+line.clip+'.m4a');
  audio.playbackRate=mode==='slow'?.8:1;
  face.clip(picnicVoice(s.buddy)+'-'+line.clip,line.recording?.poses);
  playing=mode;updatePlayer();paint();

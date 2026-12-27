@@ -342,11 +342,16 @@ test('production entry and the cookie-free version check agree on the deployed a
   if(method==='HEAD')assert.equal(body,'');
   else {
    assert.ok(body.includes('name="talkyday-release" content="vExample1"'));
+   assert.ok(body.includes('href="/media/Things.png?v=vExample1"'));
    for(const f of ['live.js','tablet.css','live.css','speech.js','style.css']){
     assert.ok(body.includes(f+'?v=vExample1"'),f);
     const asset=await read('GET','/'+f+'?v=vExample1');
     assert.equal(asset.status,200);
     assert.equal(asset.headers['cache-control'],'no-store');
+    if(f==='style.css')for(const name of ['media/Things.png','media/Picnic.png','fonts/nunito.woff2','fonts/jua.ttf']){
+     assert.ok(asset.body.includes(name+'?v=vExample1'),name);
+    }
+    if(f==='live.css')assert.ok(asset.body.includes('/picnic-scenes.jpg?v=vExample1'));
    }
   }
  }

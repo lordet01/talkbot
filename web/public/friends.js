@@ -10,3 +10,7 @@ export const friends=[
 ];
 export const isFriend=i=>Number.isInteger(i)&&i>=0&&i<friends.length;
 export const picnicVoice=i=>friends[i].picnic||friends[i].id;
+export function friendMedia(name){
+ const release=globalThis.document?.querySelector?.('meta[name="talkyday-release"]')?.content;
+ return '/media/'+name+(release?'?v='+encodeURIComponent(release):'');
+}

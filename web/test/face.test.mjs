@@ -4,6 +4,16 @@ import {readdirSync} from 'node:fs';
 import {blinkAt,measure,pack,sample} from '../public/articulation.js';
 import {clips} from '../public/poses.js';
 import {remoteMeter} from '../public/face.js';
+import {friendMedia} from '../public/friends.js';
+
+test('character artwork and voice clips use the current release when deployed',t=>{
+ assert.equal(friendMedia('Picnic.png'),'/media/Picnic.png');
+ const saved=globalThis.document;
+ t.after(()=>{if(saved)globalThis.document=saved;else delete globalThis.document});
+ globalThis.document={querySelector:key=>key==='meta[name="talkyday-release"]'?{content:'vNew'}:null};
+ assert.equal(friendMedia('Picnic.png'),'/media/Picnic.png?v=vNew');
+ assert.equal(friendMedia('dino-0.m4a'),'/media/dino-0.m4a?v=vNew');
+});
 
 test('lids meet briefly and ease open more slowly than they close',()=>{
  assert.deepEqual([-.1,0,.38,.45,.51,1,1.1].map(blinkAt),[0,0,1,1,1,0,0]);

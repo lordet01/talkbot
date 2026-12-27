@@ -22,12 +22,20 @@ async function check(){
  assert.ok(html.includes('name="talkyday-release" content="'+version+'"'));
  assert.ok(html.includes('src="/live.js?v='+version+'"'));
  assert.ok(html.includes('href="/tablet.css?v='+version+'"'));
- const paths=['live.js','live.css','tablet.css','landing.js','settings.js','settings.css','mic.js','study.js','profiles.js','records.js','guide.js','picnic.js','spoken-help.js','history.js','records.css'];
+ assert.ok(html.includes('href="/media/Things.png?v='+version+'"'));
+ const paths=['live.js','live.css','tablet.css','landing.js','settings.js','settings.css','mic.js','study.js','profiles.js','records.js','guide.js','picnic.js','spoken-help.js','history.js','records.css','friends.js','head.js','style.css'];
  await Promise.all(paths.map(async name=>{
-  const url='/'+name+(html.includes('/'+name+'?v=')?'?v='+version:'');
+  const url='/'+name+(html.includes(name+'?v=')?'?v='+version:'');
   const r=await get(url);
-  const data=Buffer.from(await r.arrayBuffer());
-  assert.ok(data.equals(readFileSync(new URL('../public/'+name,import.meta.url))),url+' differs from the checked source');
+  let data=Buffer.from(await r.arrayBuffer());
+  if(name==='style.css'||name==='live.css'){
+   const text=data.toString('utf8');
+   const assets=name==='style.css'?['Things.png','Picnic.png','nunito.woff2','jua.ttf']:['picnic-scenes.jpg'];
+   for(const asset of assets)assert.ok(text.includes(asset+'?v='+version),asset);
+   data=Buffer.from(text.replaceAll('?v='+version,''));
+  }
+  const dir=name==='style.css'?'../../sites/talkbot-mini/dist/':'../public/';
+  assert.ok(data.equals(readFileSync(new URL(dir+name,import.meta.url))),url+' differs from the checked source');
  }));
  for(const path of ['/picnic-scenes.jpg','/media/Things.png','/fonts/nunito.woff2','/media/dino-0.m4a']){
   const r=await fetch(origin+path+'?v='+version,{method:'HEAD',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});

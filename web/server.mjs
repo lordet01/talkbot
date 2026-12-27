@@ -103,7 +103,7 @@ function serve(req,res,path,officialSite,release){
    res.setHeader('CDN-Cache-Control','no-store');
    if(req.method==='HEAD')return res.end();
    return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'"></head>')
-    .replace(/(src|href)="([^"]+\.(?:js|css))"/g,'$1="$2?v='+release+'"'));
+    .replace(/(src|href)="([^"]+\.(?:js|css)|\/media\/Things\.png)"/g,'$1="$2?v='+release+'"'));
  }
  const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
@@ -121,7 +121,13 @@ function serve(req,res,path,officialSite,release){
      res.writeHead(304);return res.end();
    }
  }
- const content=readFileSync(url);
+ let content=readFileSync(url);
+ // A stylesheet's query string is not inherited by relative asset URLs.
+ if(release&&path.endsWith('.css')){
+   content=Buffer.from(content.toString('utf8').replace(
+    /url\((["']?)(\/?(?:(?:media|fonts)\/[\w.-]+|picnic-scenes\.jpg))\1\)/g,
+    'url($1$2?v='+release+'$1)'));
+ }
  const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
  if(range){
    const start=Number(range[1]),end=Math.min(range[2]?Number(range[2]):content.length-1,content.length-1);

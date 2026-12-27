@@ -1,4 +1,4 @@
-import {TALKY} from './friends.js';
+import {TALKY,friendMedia} from './friends.js';
 // Atlas-space skull, neck pivot and ear lobes. The nose sits in front of the
 // cheeks. Roll, pitch and a small forward lean share the same neck joint.
 const rigs=[
@@ -148,7 +148,7 @@ export function createHead(parent){
  canvas.addEventListener('webglcontextrestored',()=>{lost=false;draw=undefined});
  function select(i,definition){
   image=i===TALKY?talky:atlas;
-  if(!image.src)image.src=i===TALKY?'/talky.webp':'/media/Picnic.png';
+  if(!image.src)image.src=i===TALKY?'/talky.webp':friendMedia('Picnic.png');
   index=i;face=definition;layers=Array.from(parent.children);
   hide();parent.prepend(canvas);
  }
