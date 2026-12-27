@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {VoiceFrames,roomGate} from '../public/mic-front.js';
 import {assess,monitor,rejectReason} from '../public/speech-gate.js';
-import {landingLine,landingTurn} from '../public/landing.js';
+import {landingLine,landingTurn,offTrack} from '../public/landing.js';
 import {TALKY} from '../public/friends.js';
 
 function run(rate,frames,amplitude){
@@ -121,4 +121,51 @@ test('WebKit fallback still gates the delayed track when the worklet module cann
  assert.ok(stopped&&closed);
  t.mock.timers.tick(500);
  assert.equal(m.samples.length,0);
+});
+
+test('a confident question ending cannot conceal an uncertain Korean noun',()=>{
+ const words=logprob=>({transcript:'다나진행 영어로 뭐야?',logprobs:[logprob,0,-.01,0,0,0,0].map(logprob=>({logprob}))});
+ assert.equal(rejectReason(words(-4.3),{}),'unclear');
+ assert.equal(rejectReason(words(-.1),{}),null);
+ assert.equal(rejectReason({transcript:'이름이 뭐야?',logprobs:words(-2.1).logprobs},{}),null);
+});
+
+test('translation questions preserve demonstratives, uncertain words, and real changes of subject',()=>{
+ const line={...landingLine('justSound','dog'),lang:1,buddy:TALKY};
+ const ask=s=>landingTurn(line,s);
+ for(const text of ['하나지는 영어로 뭐야','바나지는 영어로 뭐야']){
+  const answer=ask(text);
+  assert.equal(answer.line.landing.stage,'clarify');
+  assert.equal(answer.credit,false);
+  assert.doesNotMatch(answer.line.text,/banana|dog|one/i);
+ }
+ assert.equal(ask('그거 영어로 뭐야?').line.landing.topic,'dog');
+ assert.equal(ask('바나나는 영어로 뭐야?').line.landing.topic,'banana');
+ assert.notEqual(ask('오렌지는 영어로 뭐야?')?.line?.landing?.stage,'clarify');
+ assert.ok(!ask('아니, 기차가 좋아')?.credit);
+});
+
+test('free play does not turn a garbled animal into a different translation after an unfamiliar pet name',()=>{
+ const chat={lang:1,buddy:TALKY,landing:{stage:'chat',topic:'hello'}};
+ const recent=['강아지 이름은 콤이야','꼬리를 흔들고 있어','강아지 이름이 뭐였지?'].map(child=>({child}));
+ const reply=landingTurn(chat,'가나지는 영어로 뭐야?',null,recent);
+ assert.equal(reply.line.landing.stage,'clarify');
+ assert.equal(reply.credit,false);
+ assert.equal(landingTurn(chat,'바나나는 영어로 뭐야?',null,recent).line.landing.topic,'banana');
+ assert.equal(rejectReason({transcript:'트니암스도 싶어.',logprobs:[-4.25,-.2,-.1,0,0,0,0].map(logprob=>({logprob}))},{}),'unclear');
+});
+
+test('a phonetic Talky greeting stays in the teacher role, without overwriting a story',()=>{
+ const start={...landingLine('start'),lang:1,buddy:TALKY};
+ for(const name of ['톡이야','토기야','토퀴야']){
+  const reply=landingTurn(start,'안녕, '+name+'!');
+  assert.equal(reply.line.landing.stage,'called');
+  assert.match(reply.line.text,/토키 선생님/);
+  assert.equal(reply.credit,false);
+ }
+ assert.notEqual(landingTurn(start,'안녕, 토기야. 기차가 좋아.')?.line?.landing?.stage,'called');
+ assert.ok(offTrack('안녕, 자기야.'));
+ assert.ok(offTrack('여보, 안녕.'));
+ assert.equal(offTrack('우리 오빠랑 놀았구나!'),false);
+ assert.equal(offTrack('여보세요? 잘 들려!'),false);
 });

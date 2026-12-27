@@ -190,8 +190,8 @@ test('voice follows the Google session without a second prompt, a client flag ca
  const input=configSent.audio.input;
  assert.equal(input.turn_detection.interrupt_response,false);
  assert.equal(input.turn_detection.create_response,false);
- assert.equal(input.noise_reduction.type,'far_field');
- assert.equal(input.transcription.model,'gpt-4o-transcribe');
+ assert.equal(input.noise_reduction.type,'near_field');
+ assert.equal(input.transcription.model,'gpt-transcribe');
  assert.ok(configSent.include.includes('item.input_audio_transcription.logprobs'));
  assert.equal(configSent.audio.output.voice,'marin');
  assert.equal(live.body.buddy,5);

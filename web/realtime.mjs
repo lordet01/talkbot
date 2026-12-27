@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {digest} from './auth.mjs';
 import {view} from './lesson.mjs';
 import {teacherPlan} from './tutor.mjs';
-import {welcoming,tutorDirection,transcriptionPrompt} from './public/landing.js';
+import {welcoming,tutorDirection,transcriptionPrompt,recognitionInput} from './public/landing.js';
 
 const endpoint='https://api.openai.com/v1/realtime/calls';
 const langs=['Korean','English','Japanese','Mandarin Chinese'];
@@ -31,9 +31,8 @@ export function sessionFor(state){
    welcoming(state)?tutorDirection:'Default to '+langs[state.lang]+'.'
   ].join('\n'),
   audio:{
-   input:{noise_reduction:{type:'far_field'},transcription:{model:'gpt-4o-transcribe',
-    prompt:transcriptionPrompt(state)},
-    turn_detection:{type:'server_vad',threshold:0.65,prefix_padding_ms:500,silence_duration_ms:470,create_response:false,interrupt_response:false}},
+   input:{...recognitionInput(transcriptionPrompt(state)),
+    turn_detection:{type:'server_vad',threshold:0.50,prefix_padding_ms:680,silence_duration_ms:550,create_response:false,interrupt_response:false}},
    output:{voice}
   }
  };

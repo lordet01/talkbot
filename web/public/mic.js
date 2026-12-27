@@ -1,6 +1,6 @@
 import {androidMedia,microphone,speakerSession} from './phone-audio.js';
 import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
-import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,vocabulary} from './landing.js';
+import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,recognitionInput,vocabulary,storyAnimal} from './landing.js';
 import {TALKY,isFriend,voiceDirection,narrationDirection} from './friends.js';
 // The server negotiates a single call. Opus and the event channel stay on WebRTC.
 export const Mic=(()=>{
@@ -187,9 +187,12 @@ export const Mic=(()=>{
    // exactly one interpretation, without replaying room noise or stale audio.
    // Extra story context stays in this call. Send at most eight previous
    // exchanges to the model, as before.
-   subject(null);
    const prior={recent:c.recent?.slice(-8)||[],teacher:turn.teacher?.slice(0,160)};
    remember(turn.child,turn.teacher);
+   // A pet can have an unfamiliar name. Keep only the animal's vocabulary
+   // cue while the child is telling the same story, never the name itself.
+   const pet=storyAnimal(c.recent);
+   subject(pet&&/이름|꼬리/.test(turn.child)?{landing:{stage:'pet'}}:null);
    const response={metadata:reactOnly?{reaction:'1',tutor:mode}:{tutor:mode}};
    response.conversation='none';
    response.input=[{type:'message',role:'user',content:[
@@ -210,6 +213,7 @@ export const Mic=(()=>{
     term?'아이의 소재는 '+term[0]+'야. 그 소재를 바꾸지 마.':'',
     teach?'요청받은 영어 표현 하나만 우리말 뜻과 함께 들려줘.':'이번에는 아이의 이야기를 한국어로만 받아줘. 영어로 번역하거나 수업을 권하지 마.',
     reactOnly?'질문 없이 짧게 한마디만 해.':'',
+    '아이를 부르는 호칭은 생략해. 가족이나 연인처럼 부르지 마. 모르는 말을 그럴듯하게 바꿔 가르치지 마.',
     'Respond in Korean first. ONE short sentence only. Stop immediately.',
     !teach?'For this turn speak Korean only. Do not infer fatigue or suggest a break.':''
    ].join('\n');
@@ -221,16 +225,25 @@ export const Mic=(()=>{
   const c=current;
   if(!c||c.dc?.readyState!=='open'||c.skipHints)return;
   const {stage,topic}=line?.landing||{};
-  const word=['word','listen','phrase','meaning','wordAgain','notice','invite','offerWord','offerTerm','shareTerm','favouriteColour'].includes(stage)
-    ?vocabulary(topic==='bunny'?'rabbit':topic||''):null;
+  const practice=['word','listen','phrase','meaning','wordAgain'].includes(stage);
+  const linked=practice||['notice','invite','offerWord','offerTerm','shareTerm','favouriteColour',
+   'justPlay','justSound','role','babyRole','play','bookAnimal','drawing','sight','journey'].includes(stage);
+  const story=['pet','petRecall','wag','checkWag'].includes(stage);
+  const word=story?storyAnimal(c.recent):
+   linked?vocabulary(topic==='bunny'?'rabbit':topic||''):null;
   const cue=word?word[0]+' ('+word[1]+')':'';
-  if((c.cue||'')===cue)return;
-  c.cue=cue;
-  // The initial WebRTC session event need not echo the ASR prompt.
-  const asr=c.asr||{model:'gpt-4o-transcribe',prompt:transcriptionPrompt({lang:1,buddy:c.buddy})};
-  const prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+asr.prompt;
-  send(c,{type:'session.update',event_id:'asr-topic-'+(++c.cueId),session:{type:'realtime',
-   audio:{input:{transcription:{model:asr.model,prompt}}}}});
+  // Keep the existing peer connection and speaking voice. Short responses
+  // to an English model and open Korean play have different ASR error modes.
+  const play=stage==='listeningOnly'||!!word&&['notice','invite','justPlay','justSound','role','babyRole'].includes(stage);
+  if((c.cue||'')===cue&&!!c.soundPlay===play)return;
+  c.cue=cue;c.soundPlay=play;
+  const base=c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy});
+  const effects=play&&word?' 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
+  const prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects;
+  updateRecognizer(c,'asr-topic-'+(++c.cueId),recognitionInput(prompt,play));
+ }
+ function updateRecognizer(c,event_id,input){
+  send(c,{type:'session.update',event_id,session:{type:'realtime',audio:{input}}});
  }
  function request(c,phrase,lang,guide,reactOnly=false,difficulty="",answerId,mode='',turn){
   if(c!==current||c.dc?.readyState!=='open')return;
@@ -308,7 +321,7 @@ export const Mic=(()=>{
   if(!accepted.length)return;
   const text=accepted.map(t=>t.transcript.trim()).join(' ');
   c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text,
-   speechAt:turns.find(t=>t.event).start+590,
+   speechAt:turns.find(t=>t.event).start+770,
    uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
  }
  function event(c,e){
@@ -330,13 +343,13 @@ export const Mic=(()=>{
     // Per-response instructions replace the session prompt. Keep the teacher,
     // safety rules and last question when applying the short-turn reminder.
     if(e.type==='session.created'&&e.session?.audio?.input?.transcription?.prompt){
-    c.asr=e.session.audio.input.transcription;c.cueId=0;
-   }
-   if(e.session?.instructions)c.instructions=e.session.instructions;
+     c.asrPrompt=e.session.audio.input.transcription.prompt;
+    }
+    if(e.session?.instructions)c.instructions=e.session.instructions;
     return;
    case 'input_audio_buffer.speech_started':{
     if(!id||c.turns.has(id))return;
-    c.turns.set(id,{start:now-590,overlap:!c.manual&&!!(c.clipText||c.speaking||now-c.ended<410),
+    c.turns.set(id,{start:now-770,overlap:!c.manual&&!!(c.clipText||c.speaking||now-c.ended<410),
      echo:c.clipText||c.page?.script||c.echo,hint:c.page?.onSpeech||c.clipSpeech});
     listen(c,id,c.turns.get(id));
     return;
@@ -345,7 +358,7 @@ export const Mic=(()=>{
     const turn=c.turns.get(id);
     if(!turn)return;
     release(c,id);
-    turn.signal=assess(c.meter.samples,turn.start,now-375,turn.overlap);
+    turn.signal=assess(c.meter.samples,turn.start,now-455,turn.overlap);
     yieldHint(c,turn,turn.signal);
     turn.timer=setTimeout(()=>finish(c,id,null),5000);
     return;
@@ -382,7 +395,16 @@ export const Mic=(()=>{
     break;
    }
    case 'error':
-    if(e.error?.event_id?.startsWith('asr-topic-')){c.skipHints=true;return}
+    if(e.error?.event_id?.startsWith('asr-topic-')){
+     if(!c.skipHints){
+      c.skipHints=true;
+      // A provider can reject a model switch. Restore the original session
+      // recognizer once, without replaying speech or stopping the tutor.
+      updateRecognizer(c,'asr-reset',recognitionInput(c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy})));
+     }
+     return;
+    }
+    if(e.error?.event_id==='asr-reset')return;
     if(['response_cancel_not_active','output_audio_buffer_clear_failed','item_delete_invalid_item_id'].includes(e.error?.code))return;
     return fail(c,'REALTIME');
    case 'response.done':{

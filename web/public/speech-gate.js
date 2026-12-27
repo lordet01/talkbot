@@ -32,6 +32,8 @@ export function rejectReason({transcript,logprobs},signal,echo='',expectNumber=f
  // rescued by a high-confidence full stop (or rejected by a stray comma).
  const probs=logprobs?.filter(x=>!x.token||!(/^[\p{P}\s]+$/u.test(x.token))).map(x=>x.logprob).filter(Number.isFinite);
  if(probs?.length&&probs.reduce((a,b)=>a+b,0)/probs.length<-.85)return 'unclear';
+ // A confident “in English?” suffix must not hide a badly garbled noun.
+ if(probs?.slice(0,3).some(x=>x<(/영어로/.test(words)?-2:-3.5)))return 'unclear';
  if(signal?.weak)return 'distant';
  if(signal?.overlap){
   const said=normal(echo);
