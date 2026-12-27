@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import {makeApp} from '../server.mjs';
 import {loginConfig,verifyGoogle} from '../auth.mjs';
 import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -14,7 +15,6 @@ async function launch(t,options={}){
  const url='http://127.0.0.1:'+server.address().port;
  const send=async(path,data={},cookie='',headers={})=>{
   // A local reverse proxy supplies the exact configured origin in production.
-  const http=await import('node:http');
   return new Promise((resolve,reject)=>{
    const req=http.request(url+'/api/'+path,{method:'POST',headers:{host:'dorani.example',origin:config.PUBLIC_ORIGIN,cookie,'x-dorani':'web','content-type':'application/json',...headers}},res=>{
     let raw='';res.on('data',chunk=>raw+=chunk);
@@ -25,18 +25,59 @@ async function launch(t,options={}){
  return send;
 }
 
+test('the previous Quick Tunnel redirects to the public homepage and search crawlers can discover it',async t=>{
+ const host='old-link.trycloudflare.com';
+ const origin='https://talkyday.xyz';
+ const env={...config,PUBLIC_ORIGIN:origin,LEGACY_PUBLIC_ORIGIN:'https://'+host};
+ const server=makeApp({env}).listen(0,'127.0.0.1');
+ await once(server,'listening');t.after(()=>server.close());
+ const request=(host,path='/',method='GET')=>new Promise((resolve,reject)=>{
+  const req=http.request({hostname:'127.0.0.1',port:server.address().port,path,method,headers:{host}},res=>{
+   let body='';
+   res.setEncoding('utf8').on('data',chunk=>body+=chunk);
+   res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));
+  });
+  req.on('error',reject);req.end();
+ });
+
+ const legacy=await request(host,'/index.html?source=bookmark','HEAD');
+ assert.equal(legacy.status,301);
+ assert.equal(legacy.headers.location,origin+'/index.html?source=bookmark');
+ assert.equal(legacy.headers['x-robots-tag'],'noindex, nofollow');
+ const scoped=await request(host,'//other.example/path');
+ assert.equal(scoped.status,301);
+ assert.equal(new URL(scoped.headers.location).origin,origin);
+ assert.equal((await request(host,'/api/session','POST')).status,421);
+ assert.equal((await request('another.trycloudflare.com')).status,421);
+ const home=await request('talkyday.xyz');
+ assert.equal(home.status,200);
+ assert.equal(home.headers['x-robots-tag'],undefined);
+ assert.ok(home.body.includes('<link rel="canonical" href="https://talkyday.xyz/">'));
+ assert.ok(home.body.includes('content="토키데이(TalkyDay)는'));
+ const robots=await request('talkyday.xyz','/robots.txt');
+ assert.equal(robots.status,200);
+ assert.match(robots.body,/User-agent: Daum\n/);
+ assert.match(robots.body,/Disallow: \/api\//);
+ assert.match(robots.body,/User-agent: \*\nDisallow: \//);
+ assert.equal((await request('talkyday.xyz','/index.html')).headers['x-robots-tag'],'noindex, nofollow');
+});
+
 test('production verifier rejects invalid credentials, sessions require same origin',async t=>{
  const send=await launch(t);
  assert.equal((await send('session',{},'',{origin:'https://other.example'})).status,403);
  assert.equal((await send('start')).status,401);
  const guest=await send('session');
+ assert.equal(guest.headers['x-robots-tag'],'noindex, nofollow');
  assert.match(guest.headers['set-cookie'][0],/^__Host-dorani=.*HttpOnly; Path=\/; SameSite=Lax;.*Secure/);
  assert.equal((await send('google',{credential:'not-an-id-token'},guest.cookie)).status,401);
  assert.equal((await send('session',{},guest.cookie)).body.loggedIn,false);
  assert.equal(guest.body.buddy,5);
- assert.equal((await send('friend',{buddy:6},guest.cookie)).status,400);
- assert.equal((await send('friend',{buddy:5},guest.cookie)).status,200);
- assert.equal((await send('turn',{text:'hi'},guest.cookie)).status,409);
+ assert.equal(guest.body.loginRequired,true);
+ for(const op of ['friend','start','turn','english','support','growth','realtime']){
+  const blocked=await send(op,{},guest.cookie);
+  assert.equal(blocked.status,403,op);
+  assert.equal(blocked.body.error,'LOGIN');
+ }
  const fb=loginConfig({FIREBASE_PROJECT:'dorani-local',FIREBASE_API_KEY:'fixture',FIREBASE_APP_ID:'fixture'});
  await assert.rejects(verifyGoogle(fb,'not-a-token','fixture'));
 });
@@ -74,6 +115,36 @@ test('a verified identity rotates the cookie, isolates progress, survives logout
  for(const name of [file,file+'-wal'])assert.equal(readFileSync(name).includes('strawberries'),false);
 });
 
+test('parent login survives repeated visits beyond the original expiry, but not logout or 400 days idle',async t=>{
+ const day=86400000;
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
+ const send=await launch(t,{verify:async()=> 'returning-family'});
+ const guest=await send('session');
+ assert.match(guest.headers['set-cookie'][0],/Max-Age=7200;/);
+ const parent=await send('google',{credential:'fixture'},guest.cookie);
+ const persistent=/HttpOnly; Path=\/; SameSite=Lax; Max-Age=34560000; Secure$/;
+ assert.match(parent.headers['set-cookie'][0],persistent);
+ const cookie=parent.cookie,tag=parent.body.historyTag;
+ assert.equal((await send('session',{},cookie)).cookie,undefined);
+ for(const days of [8,398,399]){
+  t.mock.timers.tick(days*day);
+  const again=await send('session',{},cookie);
+  assert.equal(again.body.loggedIn,true);
+  assert.equal(again.body.historyTag,tag);
+  assert.equal(again.cookie,cookie);
+  assert.match(again.headers['set-cookie'][0],persistent);
+ }
+ const other=await send('google',{credential:'fixture'},(await send('session')).cookie);
+ const logout=await send('logout',{tag},cookie);
+ assert.match(logout.headers['set-cookie'][0],/Max-Age=0;/);
+ assert.equal((await send('session',{},cookie)).body.loggedIn,false);
+ assert.equal((await send('session',{},other.cookie)).body.loggedIn,true);
+ t.mock.timers.tick(400*day);
+ const expired=await send('session',{},other.cookie);
+ assert.equal(expired.body.loggedIn,false);
+ assert.equal((await send('start',{},expired.cookie)).status,403);
+});
+
 test('local signing fixture exercises both provider claim sets',async()=>{
  const {generateKeyPair,SignJWT}=await import('jose');
  const {privateKey,publicKey}=await generateKeyPair('RS256');
@@ -103,7 +174,7 @@ test('voice requires Google login and adult confirmation, closes the correct cal
   }});
  const guest=await send('session');
  const offer={adult:true,sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'};
- await send('start',{},guest.cookie);
+ assert.equal((await send('start',{},guest.cookie)).status,403);
  assert.equal((await send('realtime',offer,guest.cookie)).status,403);
  const {cookie}=await send('google',{credential:'fixture'},guest.cookie);
  await send('start',{},cookie);
@@ -137,16 +208,45 @@ test('voice requires Google login and adult confirmation, closes the correct cal
  assert.equal((await send('realtime/progress',data,cookie)).status,403);
 });
 
+test('switching from voice to typing preserves a break or an explicit English choice, until a fresh conversation',async t=>{
+ let context;
+ const send=await launch(t,{env:{...config,OPENAI_API_KEY:'fixture-only'},verify:async()=>'language-parent',
+  transport:async()=>new Response('v=0\r\n',{status:201,headers:{location:'/v1/realtime/calls/rtc_lang'}}),
+  model:async messages=>{context=messages;return {text:'나비가 꽃 위에 앉았구나!'}}});
+ const guest=await send('session');
+ const {cookie}=await send('google',{credential:'fixture'},guest.cookie);
+ const {body:{line:{buddy},historyTag:tag}}=await send('start',{},cookie);
+ const {body:{id}}=await send('realtime',{adult:true,sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'},cookie);
+ const progress=event=>send('realtime/progress',{id,tag,buddy,lang:1,completed:false,...event},cookie);
+ const chat=async text=>(await send('turn',{text,tag},cookie)).body;
+ const reply='나비가 어디에 앉았어?';
+ assert.equal((await progress({chatStage:'rest',reply})).body.turns,0);
+ const rest=await chat('꽃 위에');
+ assert.equal(rest.line.landing.stage,'rest');
+ assert.equal(rest.turns,0);
+ assert.equal(context.at(-2).content,reply);
+ assert.match(context[0].content,/Korean only/);
+ await progress({landing:{stage:'picnic'}});
+ const english=await chat('I want an apple.');
+ assert.equal(english.line.immersion,true);
+ assert.doesNotMatch(english.line.text,/[가-힣]/);
+ const reset=(await send('start',{},cookie)).body.line;
+ assert.equal(reset.immersion,false);
+ assert.match(reset.text,/영어 선생님/);
+});
+
 test('a quiz follow-up restores only known practice words in the next text turn',async t=>{
  let seen;
- const send=await launch(t,{model:async messages=>{
+ const send=await launch(t,{verify:async()=>'quiz-parent',model:async messages=>{
    seen=messages;
-   return {text:'What do we pack?',한국어뜻:'뭘 챙길까?',example:'A snack.'};
+   return {text:'예쁜 곳으로 가자! 뭘 챙길까?'};
  }});
- const {cookie}=await send('session');
+ const guest=await send('session');
+ const {cookie}=await send('google',{credential:'fixture'},guest.cookie);
  await send('start',{},cookie);
  const next=await send('turn',{text:'Somewhere beautiful.',followUp:'train'},cookie);
  assert.equal(next.body.action,'answer');
+ assert.equal(next.body.line.text,'예쁜 곳으로 가자! 뭘 챙길까?');
  assert.equal(next.body.turns,1);
  assert.ok(seen.some(m=>m.content.includes('train. Where shall we go?')));
  await send('turn',{text:'Something nice.',followUp:'untrusted example'},cookie);
@@ -210,4 +310,44 @@ test('educational exports label speakers and escape spreadsheet formulas',async(
  const csv=formatHistory(...args,'csv');
  assert.ok(csv.includes("'=1+1,")&&csv.includes('""A""'));
  assert.match(formatHistory(...args,'txt'),/디노 · 한국어 · 음성/);
+});
+
+test('production entry and the cookie-free version check agree on the deployed assets',async t=>{
+ const env={PUBLIC_ORIGIN:'http://127.0.0.1:3400',APP_RELEASE:'vExample1'};
+ const server=makeApp({env}).listen(0,'127.0.0.1');
+ await once(server,'listening');t.after(()=>server.close());
+ const read=(method,path='/',headers={})=>new Promise((resolve,reject)=>{
+  const r=http.request({hostname:'127.0.0.1',port:server.address().port,path,method,headers:{host:'127.0.0.1:3400',...headers}},res=>{
+   let body='';
+   res.setEncoding('utf8').on('data',part=>body+=part);
+   res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));
+  });
+  r.on('error',reject);r.end();
+ });
+ for(const path of ['/picnic-scenes.jpg','/fonts/nunito.woff2','/media/dino-0.m4a','/media/Things.png']){
+  const {status,headers}=await read('HEAD',path,{'if-none-match':'"vOld'+path+'"'});
+  assert.equal(status,200);
+  assert.equal(headers.etag,'"vExample1'+path+'"');
+  assert.match(headers['cache-control'],/no-cache/);
+  assert.equal((await read('GET',path,{'if-none-match':headers.etag})).status,304);
+  assert.equal((await read('GET',path,{range:'bytes=0-3'})).status,206);
+ }
+ for(const method of ['HEAD','GET']){
+  const {status,body,headers}=await read(method);
+  assert.equal(status,200);
+  assert.equal(headers['x-talkyday-release'],env.APP_RELEASE);
+  assert.equal(headers['cache-control'],'no-store');
+  assert.equal(headers['cdn-cache-control'],'no-store');
+  assert.equal(headers['set-cookie'],undefined);
+  if(method==='HEAD')assert.equal(body,'');
+  else {
+   assert.ok(body.includes('name="talkyday-release" content="vExample1"'));
+   for(const f of ['live.js','tablet.css','live.css','speech.js','style.css']){
+    assert.ok(body.includes(f+'?v=vExample1"'),f);
+    const asset=await read('GET','/'+f+'?v=vExample1');
+    assert.equal(asset.status,200);
+    assert.equal(asset.headers['cache-control'],'no-store');
+   }
+  }
+ }
 });

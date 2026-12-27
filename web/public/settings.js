@@ -1,0 +1,48 @@
+import {profileFace} from './profiles.js';
+
+const paths={
+ letter:'<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m4 7 8 6 8-6"/>',
+ chart:'<path d="M4 20v-6m6 6V9m6 11V5M3 9l6-5 4 1 5-3" transform="translate(1 0)"/>',
+ chat:'<path d="M4 17c-1-1-1-3-1-6s0-5 2-6c3-2 12-2 14 0 2 1 2 4 2 6s0 5-2 6q-2 1-8 1l-5 3v-3z"/><path d="M8 10h8m-8 4h4"/>',
+ book:'<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
+ face:'<circle cx="12" cy="12" r="9"/><path d="M8 10v1m8-1v1m-7 3q3 4 6 0"/>',
+ heart:'<path d="M12 20C-7 8 7 0 12 7c5-7 19 1 0 13Z"/>',
+ sound:'<path d="M4 9h3l5-4v14l-5-4H4zm12-1q4 4 0 8m3-11q6 7 0 14"/>',
+ screen:'<rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-4-3v3"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2q0-5 8-5t8 5v2"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9 9q0-2.5 3-2.5c3.5 0 4 3.5 1.5 5Q12 12.2 12 14m0 3h.01"/>',
+ install:'<path d="M12 15V3m-4 4 4-4 4 4M6 10H4v10h16V10h-2"/>',
+ arrow:'<path d="m9 5 7 7-7 7"/>'
+};
+const glyph=id=>'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+paths[id]+'</svg>';
+export const settingsArrow='<span class="pref-arrow">'+glyph('arrow')+'</span>';
+export function parentSettings({profile,child,friend,buddy,install,chatting,btn,esc}){
+ const signed=profile?.loggedIn;
+ const group=(title,items)=>'<section class="pref-group"><h3>'+title+'</h3><div class="pref-list">'+items+'</div></section>';
+ const row=(action,id,title,detail='',subtitle='',toggle=null)=>{
+  const control=toggle===null?'<span class="pref-detail">'+detail+'</span>'+settingsArrow:'<span class="switch"></span>';
+  return btn(action,'<span class="pref-icon '+id+'">'+glyph(id)+'</span><span class="pref-label">'+title+
+   (subtitle?'<small>'+subtitle+'</small>':'')+'</span>'+control,'pref-row',toggle===null?'':'aria-pressed="'+toggle+'"');
+ };
+ const account=signed?row('account','user','보호자 계정',profile.auth?'Google 연결됨':''):'';
+ const intro=child?btn('profiles',profileFace(child.avatar)+
+  '<span class="pref-name"><strong>'+esc(child.name)+'</strong><small>'+
+   (profile.turns?'지금까지 '+profile.turns+'번 대화했어요':'첫 대화를 기다리고 있어요')+'</small></span>'+
+  '<span class="pref-manage">프로필 관리</span>'+settingsArrow,'pref-profile'):
+  profile?row('account','user',profile.auth?'Google 로그인':'보호자 계정','',profile.auth?'아이별로 진도와 출석을 관리해요.':'로그인 없이 체험 중이에요.'):'연결 확인 중…';
+ const personal=!!profile?.picnic?.personal;
+ return '<div class="settings-view parent-menu">'+intro+
+  group('학습과 기록',
+   (signed?row('letters','letter','토키의 하루 편지'):'')+
+   row('growth','chart','학습 진도와 출석')+
+   (signed?row('records','chat','대화 기록',profile.historyEnabled?'저장 중':'저장 꺼짐'):chatting?row('archive','chat','이번 대화 보기'):'')+
+   row('learn','book','오늘의 영어','레벨 확인 · 책장'))+
+  group('대화와 화면',
+   row('friends','face','이야기 친구','<span class="pref-portrait sheet pos'+buddy+'"></span>'+esc(friend))+
+   (signed?row('personal','heart','관심사 반영','',personal?'끄면 저장한 관심사를 지워요.':'좋아하는 주제를 저장해 놀이를 추천해요.',personal):'')+
+   row('soundSettings','sound','소리와 쉬는 시간')+
+   row('displaySettings','screen','화면 꾸미기'))+
+  group('이용 안내',account+row('help','help','말로 바꾸는 방법')+
+   (install?row('install','install','홈 화면에 추가'):''))
+  +'<small class="publisher">myme.corp.ou</small></div>';
+}

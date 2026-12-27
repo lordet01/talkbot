@@ -36,7 +36,7 @@ const animals=[
   circle(23,12,3,'#5198e5')+circle(58,16,3,'#5198e5')+pair('<path d="M20 48Q-6 54 13 61l10-1Z" fill="#4588d3"/>')+head('#62b8f7')+
   '<path fill="#fcfeff" d="M14 59q26-13 52 0C57 77 23 77 14 59Z"/>'+eyes+blush+smile]
 ];
-function face(index){
+export function profileFace(index){
  const [,background,portrait]=animals[index]||animals[0];
  return '<svg class="profile-face" viewBox="0 0 80 80" aria-hidden="true" color="#493121">'+circle(40,40,40,background)+portrait+'</svg>';
 }
@@ -44,7 +44,7 @@ function face(index){
 export function profileChip(profile,btn,esc){
  if(!profile)return '';
  const name=esc(profile.name);
- return btn('profiles',face(profile.avatar)+'<span class="profile-name">'+name+'</span>'+chevron,
+ return btn('profiles',profileFace(profile.avatar)+'<span class="profile-name">'+name+'</span>'+chevron,
   'profile-chip','aria-haspopup="dialog" aria-label="'+name+' 프로필 바꾸기" title="'+name+' 프로필 바꾸기"');
 }
 
@@ -53,7 +53,7 @@ function chooser(profiles,active,btn,esc){
   const selected=p.id===active;
   const name=esc(p.name);
   const status=selected?'<span class="profile-status">'+tick+'사용 중</span>':chevron;
-  const choose=btn('profile-switch:'+esc(p.id),face(p.avatar)+'<span class="profile-name">'+name+'</span>'+status,
+  const choose=btn('profile-switch:'+esc(p.id),profileFace(p.avatar)+'<span class="profile-name">'+name+'</span>'+status,
    'profile-select',selected?'disabled aria-current="true"':'aria-label="'+name+' 프로필로 전환"');
   return '<li'+(selected?' class="profile-current"':'')+'>'+choose+
     btn('profile-edit:'+esc(p.id),edit,'profile-pencil','aria-label="'+name+' 프로필 수정" title="수정"')+'</li>';
@@ -67,7 +67,7 @@ function chooser(profiles,active,btn,esc){
 function editor(profiles,target,active,btn,esc){
  const avatar=target?.avatar??Math.max(0,animals.findIndex((_,i)=>!profiles.some(p=>p.avatar===i)));
  const options=animals.map(([label],i)=>'<label><input type="radio" name="avatar" value="'+i+'"'+(i===avatar?' checked':'')+'>'+
-  '<span>'+face(i)+label+'<i>'+tick+'</i></span></label>').join('');
+  '<span>'+profileFace(i)+label+'<i>'+tick+'</i></span></label>').join('');
  return '<form id="profile-form">'+
   '<label class="profile-label" for="profile-name">별명</label>'+
   '<input id="profile-name" name="name" type="text" value="'+esc(target?.name||'')+'" placeholder="예) 하늘이" required maxlength="10" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="profile-name-tip">'+
@@ -79,7 +79,7 @@ function editor(profiles,target,active,btn,esc){
 }
 
 function confirmation(target,btn,esc){
- return '<div class="profile-removal">'+face(target.avatar)+'<strong>'+esc(target.name)+'</strong>'+
+ return '<div class="profile-removal">'+profileFace(target.avatar)+'<strong>'+esc(target.name)+'</strong>'+
   '<p>이 프로필의 학습 진도, 레벨, 출석과 대화 기록을 모두 지워요. 한 번 지우면 되돌릴 수 없어요.</p></div>'+
   '<div class="profile-actions">'+btn('profiles','취소','profile-secondary')+
   btn('profile-confirm:'+esc(target.id),'프로필 삭제','profile-danger')+'</div>';

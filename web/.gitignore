@@ -5,5 +5,6 @@ node_modules/
 runtime/
 .DS_Store
 auth.env
+tunnel.token
 .env.*
 firebase-debug.log

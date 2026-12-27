@@ -76,8 +76,8 @@ test('growth follows the signed-in account without requiring chat history or an 
  const login=await fixture(t),guest=await login();
  assert.equal(guest.account.growth,undefined);
  await guest.post('growth',{tag:guest.tag},403);
- await guest.post('start');
- await guest.post('turn',{text:'I want an apple.'});
+ await guest.post('start',{},403);
+ await guest.post('turn',{text:'I want an apple.'},403);
  const a=await login('one');
  assert.equal(a.account.historyEnabled,false);
  const first=await a.read();
@@ -207,6 +207,7 @@ test('credit only assessed or advanced lesson responses, including the last plac
  assert.equal(details.course.books,2);
  assert.equal(details.course.words,2);
  assert.equal((await a.post('letter',{tag:a.tag})).ready,false);
+ await a.post('turn',{tag:a.tag,text:'소풍 영어 놀이 하자'});
  for(const text of ['I want an apple.','Under the tree.','Yes, here you go!','I like dogs.','I like cats.'])
   await a.post('turn',{tag:a.tag,text});
  const letter=await a.post('letter',{tag:a.tag});

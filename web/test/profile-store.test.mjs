@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {accounts,digest} from '../auth.mjs';
+import {accounts,digest,deviceSeconds} from '../auth.mjs';
 
 function device(){
  return {
@@ -22,6 +22,7 @@ function memory(t){
 }
 
 test('legacy sessions retain their learner, switching rotates one device and preference survives restart',t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
  const dir=mkdtempSync(join(tmpdir(),'talkyday-family-'));
  const path=join(dir,'family.sqlite');
  const db=new DatabaseSync(path);
@@ -39,6 +40,11 @@ test('legacy sessions retain their learner, switching rotates one device and pre
  tablet.headers.cookie='local_dorani=legacy';
  const old={headers:{...tablet.headers}};
  const first=users.read(tablet);
+ users.renew(tablet,tablet,first);
+ assert.equal(tablet.headers.cookie,old.headers.cookie);
+ const renewed=users.read(tablet);
+ assert.equal(renewed.expires,Date.now()+deviceSeconds*1000);
+ assert.equal(renewed.id,first.id);
  assert.equal(first.account,'family');
  assert.equal(first.learner,'family');
  assert.equal(first.turns,88);
@@ -55,9 +61,10 @@ test('legacy sessions retain their learner, switching rotates one device and pre
  assert.equal(users.profiles.multiple(first),true);
  assert.equal(users.profiles.active(first),firstId);
  assert.equal(users.profiles.list(first)[1].name,'Joy');
- const second=users.profiles.switch(tablet,first,id);
+ t.mock.timers.tick(2*3600000);
+ const second=users.profiles.switch(tablet,renewed,id);
  assert.equal(second.account,first.account);
- assert.equal(second.expires,expires);
+ assert.equal(second.expires,renewed.expires);
  assert.notEqual(second.id,first.id);
  assert.notEqual(second.learner,id);
  assert.notEqual(second.learner,first.learner);

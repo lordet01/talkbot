@@ -247,10 +247,11 @@ test('the actual guest session routes retain all three ideas and deliver the fin
   for(const [first] of s.ko)await study('answer',first);
   const {line:question}=await study('talk');
   checkQuestion(question.text);
-  reply=s.reply;
+  reply={text:s.reply.한국어뜻};
   messages=undefined;
   const response=await post('turn',{text:s.child});
   assert.equal(response.line.text,reply.text);
+  assert.match(messages[0].content,/Respond in Korean first/);
   const ideas=s.words.map(pair=>pair[0]).join(', ');
   assert.ok(messages.some(m=>m.content.includes(ideas)));
   assert.equal(messages.filter(m=>m.content.includes(question.text)).length,1);

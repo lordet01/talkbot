@@ -101,6 +101,6 @@ done
 ```
 
 - `node ops/english-screen.mjs`는 Chrome과 별도로 설치한 Playwright가 있을 때 임시 로컬 서버를 열어 화면을 검사한다. `PLAYWRIGHT_MODULE`에 Playwright ESM 진입점 경로를 지정해도 된다. 결과 이미지는 실행 시 출력한 임시 폴더에서 확인한다.
-- `node ops/english-live.mjs https://manufacturer-whereas-introduction-hero.trycloudflare.com`는 현재 공개 주소의 실제 글 대화를 시험한다. 터널 변경 시 주소를 갱신한다. 익명 합성 예문만 보내며 실시간 음성 API는 사용하지 않는다.
+- `node ops/english-live.mjs https://talkyday.xyz`는 공개 웹앱에서 실제 글 대화를 시험한다. 익명 합성 예문만 보내며 실시간 음성 API는 사용하지 않는다.
 - `node ops/collect-readers.mjs --check`는 승인된 공개 판본을 네트워크로 다시 확인한다. 일반 회귀 시험은 소스 원문을 다시 받지 않는다.
 - 실제 Realtime 시험에는 별도 보호자 승인이 있는 시험 환경과 합성 입력이 필요하고 API 비용이 생긴다. 인증 정보와 개인 음성 자료는 저장소에 넣지 않는다.

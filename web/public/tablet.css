@@ -1,0 +1,212 @@
+/* The artwork, including the animated canvas and outfit, always occupies a
+   separate square. Only the conversation scrolls when a lesson runs long. */
+html #app[data-layout]{
+ --frame:clamp(16px,calc(2.35 * var(--vw)),42px);
+ --top:clamp(68px,calc(9.2 * var(--vh)),88px);
+ --floor:max(env(safe-area-inset-bottom,0px),var(--frame));
+ --space:calc(100 * var(--vh) - env(safe-area-inset-top,0px) - var(--top) - var(--floor));
+ --gutter-art:clamp(14px,calc(2.3 * var(--vw)),36px);
+ --page:calc(100 * var(--vw) - max(var(--frame),env(safe-area-inset-left,0px)) - max(var(--frame),env(safe-area-inset-right,0px)));
+ --square:min(var(--space),calc(var(--page) - var(--gutter-art) - 315px),calc(55 * var(--vw) * var(--art-factor)));
+ --limit:var(--space);
+ --depth:0 4px 0 #72531a0e,0 9px 28px #4436190d;
+ height:calc(100 * var(--vh));min-height:0;
+ background:radial-gradient(ellipse at bottom left,#fcd68438,transparent 52%),var(--paper)
+}
+html #app[data-layout] .top{height:var(--top);padding:6px 0 10px;gap:12px;min-width:0}
+#app[data-layout] .brand,#app[data-layout] .tools button{box-shadow:0 2px 0 #51330916,0 2px 9px #4731170b}
+#app[data-layout] .brand{font-size:1.58rem}
+#app[data-layout] .tools{flex:none;gap:8px}
+#app[data-layout] .tools button{height:44px;min-height:44px}
+#app[data-layout] .top>.picnic-strip{margin:0 auto 0 0;padding:5px 12px 5px 7px;border-radius:40px;white-space:nowrap}
+#app[data-layout] .top .picnic-piece:not(.current){display:none}
+#app[data-layout] .top .picnic-piece.current{outline:none}
+#app[data-layout] .top .picnic-strip b{text-align:left}
+#toast.tablet-notice{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;padding:10px 16px;min-width:0;max-width:80%;font-size:1rem;pointer-events:none}
+html #app[data-layout] .spread{
+ display:grid;align-items:center;align-content:center;justify-content:center;
+ grid-template-columns:var(--square) minmax(0,590px);
+ grid-template-rows:minmax(0,1fr);gap:var(--gutter-art);padding:0
+}
+html #app[data-layout] .left{display:grid;position:relative;place-items:center;gap:0;min-height:0;width:100%;height:100%}
+html #app[data-layout] .art-wrap{
+ position:relative;inset:auto;z-index:0;width:var(--square);height:var(--square);min-width:0;
+ border-radius:clamp(27px,calc(4.5 * var(--vw)),64px);background:transparent;
+ box-shadow:0 0 0 5px #fffc,0 5px 0 5px #77501912,0 12px 25px #6c481917
+}
+html #app[data-layout] .portrait .hero{
+ inset:0;width:100%;height:100%;transform:none;transition:none;
+ -webkit-mask-image:none;mask-image:none
+}
+#app[data-layout] .portrait .scenery,#app[data-layout] .art-wrap:after{display:none}
+html #app[data-layout].speaking-now .doodle{left:auto;right:7%;top:6%;width:9%}
+html #app[data-layout] #history{inset:0;margin:auto;width:100%;height:100%;max-height:100%}
+html #app[data-layout] .right{width:100%;min-height:0;margin:0}
+html #app[data-layout] .right>:is(.home-view,.live,.studio){
+ width:100%;max-width:none;max-height:var(--limit);overflow:auto;overscroll-behavior:contain;
+ border-radius:30px;box-shadow:var(--depth);background:#fffefa;padding:clamp(16px,calc(2.2 * var(--vw)),32px);
+ scrollbar-width:thin
+}
+html #app[data-layout] .right>:is(.home-view,.live){
+ display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+ gap:14px;text-align:left
+}
+html #app[data-layout] .home-view:before,html #app[data-layout] .live:before{display:none}
+html #app[data-layout] .right>.home-view{background:none;box-shadow:none;gap:30px;align-items:center;text-align:center}
+html #app[data-layout] .home-view .call-row{margin:0;width:100%;max-width:355px}
+html #app[data-layout] .title{font-size:calc(clamp(1.95rem,calc(3.9 * var(--vw)),3.25rem) * var(--type))}
+html #app[data-layout] .subheading{font-size:calc(clamp(1.24rem,calc(2.25 * var(--vw)),1.8rem) * var(--type));margin-top:8px}
+html #app[data-layout] .start-button{height:clamp(64px,calc(10 * var(--vh)),82px);font-size:1.85rem}
+html #app[data-layout] .live .speech,html #app[data-layout] .live .answers{flex:none;width:100%}
+html #app[data-layout] .live .scene-top{margin:0 0 6px;min-height:36px;gap:6px}
+html #app[data-layout] .live .captions{min-height:40px;font-size:.9rem}
+html #app[data-layout] .live .prompt{max-height:none;overflow:visible;padding:0}
+html #app[data-layout] .live .phrase{font-size:calc(var(--type) * clamp(1.55rem,calc(2.9 * var(--vw)),2.35rem));line-height:1.2}
+html #app[data-layout] .live .phrase.longer,html #app[data-layout] .live .picnic-stage .phrase{font-size:calc(var(--type) * clamp(1.14rem,calc(2.1 * var(--vw)),1.55rem));line-height:1.35}
+html #app[data-layout] .live .meaning{font-size:calc(var(--type) * 1rem);line-height:1.35;margin-top:5px}
+html #app[data-layout] .live .actions:not(:empty){margin-top:9px}
+html #app[data-layout] .live .actions:empty,html #app[data-layout] .live .heard{display:none}
+html #app[data-layout] .live .answers{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:13px}
+html #app[data-layout] .live .sample-panel{margin:0}
+#app[data-layout] .live .sample-heading{margin-bottom:4px}
+#app[data-layout] .live .sample-title{font-size:.95rem}
+#app[data-layout] .live .sample-more{font-size:.88rem;padding-inline:5px}
+#app[data-layout] .live .sample{min-height:64px;padding:9px 11px;gap:10px;border-radius:17px}
+#app[data-layout] .live .sample-copy b{font-size:calc(1.2rem * var(--type))}
+#app[data-layout] .live .sample-copy small{font-size:calc(.9rem * var(--type))}
+#app[data-layout] .live .sample-speaker{width:45px}
+html #app[data-layout] .live #write{min-width:0;height:53px;padding:3px 4px 3px 13px}
+#app[data-layout] .live #words{font-size:1rem}
+#app[data-layout=side] .studio .learn-split,#app[data-layout=side] .studio .learn-feature{display:grid;grid-template-columns:1fr;gap:9px}
+#app[data-layout=side] .studio :is(.learn-menu,.learn-grades,.learn-books){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#app[data-layout=side] .studio .learn-grades div:last-child{grid-column:1/-1}
+#app[data-layout=side] .studio :is(.sample-list,.learn-input){grid-template-columns:1fr}
+#app[data-layout=side] .studio .learn-head{flex-wrap:wrap}
+#app[data-layout=side] .studio .learn-button{padding-inline:10px}
+/* Safari's bars and iPad's safe area can both be present in landscape. */
+@media(max-height:700px){
+ html:not(.tablet) #app[data-layout=side] .right>.live{gap:8px;padding-block:12px 16px}
+ html:not(.tablet) #app[data-layout=side] .live .scene-top{margin-bottom:3px}
+ html:not(.tablet) #app[data-layout=side] .live .sample{padding-block:6px;min-height:58px}
+ html:not(.tablet) #app[data-layout=side] .live .answers{row-gap:10px}
+}
+/* Portrait: let the two examples share a row and keep the bottom controls
+   independent of the drawing. Reserve extra space for a workbook or game. */
+html #app[data-layout=stack]{
+ --gutter-art:18px;
+ --reserve:var(--reply-height,170px);
+ --square:min(var(--page),calc((var(--space) - var(--reserve) - var(--gutter-art)) * min(1,var(--art-factor))));
+ --limit:calc(var(--space) * .49)
+}
+html #app[data-layout=stack].studying{--limit:calc(var(--space) * .56)}
+html #app[data-layout=stack].welcome{--reserve:var(--reply-height,210px)}
+html #app[data-layout=stack] .spread{
+ grid-template-columns:minmax(0,850px);grid-template-rows:var(--square) auto
+}
+html #app[data-layout=stack] .right>.live{padding:12px 21px 17px;gap:8px}
+html #app[data-layout=stack] .right>.home-view{gap:16px;padding:10px}
+html #app[data-layout=stack] .live .sample-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+html #app[data-layout=stack] .live .sample:only-child{grid-column:1/-1}
+html #app[data-layout=stack] .live .answers{gap:10px 12px}
+html #app[data-layout=stack] .live:not(.quiz) .speech{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px}
+html #app[data-layout=stack] .live:not(.quiz) .scene-top{margin:0;grid-area:1/2;justify-content:flex-end}
+html #app[data-layout=stack] .live:not(.quiz) .scene-top span.place{display:none}
+html #app[data-layout=stack] .live:not(.quiz) .prompt{grid-area:1/1}
+html #app[data-layout=stack] .live .actions:not(:empty){grid-column:1/-1;margin-top:4px}
+html #app[data-layout=stack] .live .actions button{min-height:38px}
+html #app[data-layout=stack] .live .sample-heading{margin:0}
+@media(max-width:970px){
+ html:not(.tablet) #app[data-layout] .tools :is(.learn-open,.log-toggle){padding:0;min-width:44px}
+ html:not(.tablet) #app[data-layout] .tools :is(.learn-open,.log-toggle) span{display:none}
+ html:not(.tablet) #app[data-layout] .tools .log-toggle .ico{display:block}
+ html:not(.tablet) #app[data-layout=side] .live .answers{grid-template-columns:minmax(0,1fr)}
+ html:not(.tablet) #app[data-layout=side] .live .sample{padding:6px 8px;min-height:55px}
+ html:not(.tablet) #app[data-layout=side] .right>.live{gap:7px;padding:12px 15px}
+}
+
+/* One parent action on a new device. No microphone or lesson controls yet. */
+html #app .home-view.sign-in{display:flex;flex-direction:column;text-align:center;align-items:center;gap:17px;padding:23px 17px}
+#app .sign-in .title{font-size:clamp(1.7rem,3.4vw,2.45rem);letter-spacing:-.04em}
+#app .sign-in p{margin:7px 0 0;font-size:1.04rem;font-weight:600;line-height:1.45}
+#app .sign-in small{font-size:.9rem;font-weight:550;line-height:1.5;color:var(--sub)}
+#app .sign-in #login{width:min(100%,286px);display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:9px}
+#app .sign-in .google{max-width:100%;width:286px;min-height:54px;box-shadow:0 3px 0 #6a533315;border-color:#c9ccc6;font-size:1.06rem;gap:12px}
+#app .sign-in .google:hover{border-color:var(--green);background:#f4fbf9}
+@media(max-height:530px){
+ html #app .home-view.sign-in{padding:14px;gap:9px}
+ #app .sign-in small{font-size:.82rem}
+}
+
+/* A shared caption bubble for automatic voice conversation. The name,
+   listening indicator and scene progress occupy a single line. */
+#toast:not(.tablet-notice):not(.profile-notice){
+ top:calc(var(--top) + 12px + env(safe-area-inset-top,0px));bottom:auto;
+ min-width:0;width:max-content;max-width:90%;padding:9px 16px;font-size:.94rem
+}
+html #app .right>.live.voice-scene{
+ display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+ text-align:left;gap:8px;padding:12px clamp(16px,3.6vw,25px) 15px;border-radius:25px
+}
+#app .voice-scene .voice-line,#app .voice-scene .speaker,#app .voice-state,#app .voice-meter{
+ display:flex;align-items:center;gap:6px;min-width:0
+}
+#app .voice-scene .voice-line{flex-wrap:wrap;gap:6px 10px}
+#app .voice-scene .speaker{color:var(--green);font-size:1rem;font-weight:850;flex:none}
+#app .voice-scene .speaker .ico{width:19px;height:19px}
+#app .voice-state{
+ width:fit-content;max-width:100%;color:#495c59;line-height:1.25;gap:7px;font-weight:750;
+ min-height:26px;font-size:.89rem
+}
+#app .voice-state:not(.important):not(.paused){color:var(--green)}
+#app .voice-meter{height:18px;gap:2px;flex:none;justify-content:center}
+#app .voice-meter i{display:block;background:currentColor;width:3px;height:6px;border-radius:3px}
+#app .voice-meter i:nth-child(even){height:12px;animation-delay:-.4s}
+#app .voice-meter i:nth-child(3){height:17px;animation-delay:-.2s}
+#app .voice-state.important{color:#954826;flex:1 1 auto}
+#app .voice-state.paused .voice-meter,#app .voice-state.important .voice-meter,
+#app .voice-state [hidden],#app .voice-state #voice-status:empty{display:none}
+html #app .voice-state #voice-status{
+ color:inherit;position:static;clip-path:none;overflow:visible;width:auto;height:auto;min-height:0;
+ font-size:inherit;line-height:inherit;font-weight:inherit;margin:0;max-width:none;text-align:left;word-break:keep-all
+}
+#app .voice-line .voice-state:not(.important):not(.paused){padding:4px 10px;border-radius:20px;background:#e0f5ed}
+#app .voice-state.paused{flex:1 1 auto;justify-content:space-between}
+html #app .voice-state button:not([hidden]){
+ flex:none;width:auto;min-height:42px;height:auto;padding:9px 14px;border-radius:22px;
+ background:var(--green);color:white;font-size:.97rem;font-weight:800;white-space:nowrap
+}
+#app .voice-state .hold[aria-pressed=true]{background:var(--dark)}
+#app .voice-state .hold{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#app .studio>.voice-state{margin:8px auto 0}
+#app .voice-line .picnic-strip{margin:0 0 0 auto;gap:6px;padding:3px 9px 3px 4px;border-radius:18px;font-size:.8rem}
+#app .voice-line .picnic-piece:not(.current){display:none}
+#app .voice-line .picnic-piece.current{width:21px;height:21px;outline:0}
+#app .voice-line .picnic-icons{gap:0}
+#app .voice-line .picnic-strip b{font-size:inherit}
+html #app .voice-scene .prompt{padding:0;max-height:none;overflow:visible}
+html #app .voice-scene .phrase{line-height:1.27;letter-spacing:-.03em;word-break:keep-all;overflow-wrap:anywhere}
+html #app .voice-scene .phrase.longer{font-size:calc(var(--type) * clamp(1.18rem,3.7vw,1.58rem))}
+#app .voice-scene .sample-panel{margin:0}
+#app .voice-scene .sample-heading{margin:0 0 3px;min-height:32px}
+#app .voice-scene .sample-more{min-height:34px}
+#app .voice-scene .sample{padding:7px 10px;min-height:54px}
+@media(min-width:550px){
+ #app:not([data-layout=side]) .voice-scene .sample-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .voice-scene .sample:only-child{grid-column:1/-1}
+}
+@media(max-width:550px){
+ html #app .right>.live.voice-scene{padding:12px 16px 15px;gap:7px;border-radius:22px}
+ #app .voice-scene .voice-line{gap:6px}
+ #app .voice-scene .voice-state{font-size:.82rem}
+ #app .voice-line .picnic-strip{font-size:.75rem}
+ #app .voice-line .picnic-strip b span{display:none}
+ #app .voice-scene .sample{padding:5px 9px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ html #app .right>.live.voice-scene{padding:10px 14px 13px;gap:6px}
+ html #app .voice-scene .phrase.longer{font-size:calc(1.14rem * var(--type))}
+}
+@media(prefers-reduced-motion:no-preference){
+ #app.listening-now .voice-meter i{animation-name:listen-level;animation-duration:.74s;animation-iteration-count:infinite;animation-direction:alternate}
+ @keyframes listen-level{0%{transform:scaleY(.54)}60%{transform:scaleY(1.07)}100%{transform:scaleY(.76)}}
+}

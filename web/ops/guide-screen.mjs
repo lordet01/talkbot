@@ -19,9 +19,13 @@ try{
  p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
  let turns=0;
  p.on('request',r=>{if(r.url().endsWith('/api/turn'))turns++});
- await p.goto(origin,{waitUntil:'domcontentloaded'});
+ await p.goto(origin+'/#developer',{waitUntil:'domcontentloaded'});
  const press=key=>p.locator('[data-do="'+key+'"]').first().click();
- await press('start');
+ await press('text-lab');
+ await p.locator('.phrase').filter({hasText:'우리말로 편하게'}).waitFor();
+ assert.equal(await p.locator('.sample-list').count(),0);
+ await p.locator('#words').fill('소풍 영어 놀이 하자');
+ await p.locator('#words').press('Enter');
  await p.locator('.sample-list').waitFor();
  await p.waitForFunction(()=>document.querySelector('#audio').ended);
  const snap=async label=>{
@@ -51,7 +55,7 @@ try{
   const seen=await p.evaluate(phase=>[...new Set(steps.filter(s=>s.startsWith(phase)))],phase);
   assert.ok(seen.length>=3);
  }
- assert.equal(turns,0);
+ assert.equal(turns,1,'only the explicit English request, never a sample');
  await press('sampleToggle');
  assert.equal(await p.locator('.sample').count(),0);
  await press('sampleToggle');

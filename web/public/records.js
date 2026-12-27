@@ -1,10 +1,8 @@
 // All queries and downloads belong to the same profile and session that opened
 // this sheet. Keep exported text out of URLs, storage and browser logs.
-export function recordsCard(name,enabled,btn,esc){
+export function recordsCard(name,btn,esc){
  return '<section class="records-card">'+
-  '<div class="records-owner"><div><b>'+esc(name)+'</b><small>이 프로필에만 적용</small></div>'+
-  btn('records-opt',enabled?'저장 끄기':'저장 켜기','records-toggle')+'</div>'+
-  '<p>켜면 현재 대화부터 글, 음성 인식문, 토키의 답변과 힌트 이용 여부를 서버에 저장해요. 녹음 파일은 남기지 않아요. 저장을 꺼도 이전 기록은 유지돼요.</p>'+
+  '<div class="records-owner"><div><b>'+esc(name)+'</b><small>현재 프로필의 대화 분석과 내보내기</small></div></div>'+
   '<div class="records-filter"><b>분석 기간</b><label><input type="checkbox" checked id="records-voice"> 음성만</label></div>'+
   '<div class="records-ranges">'+[['1','오늘'],['7','7일'],['30','30일'],['0','전체']].map(([n,label])=>btn('records-days:'+n,label,'','aria-pressed="false"')).join('')+'</div>'+
   '<div class="records-dates"><input type="date" id="records-from" aria-label="시작 날짜"><span>~</span><input type="date" id="records-to" aria-label="종료 날짜"></div>'+
@@ -17,14 +15,12 @@ export function recordsCard(name,enabled,btn,esc){
 export function mountRecords({root,owner,current,api,journal,expired}){
  const get=selector=>root.querySelector(selector);
  const from=get('#records-from'),to=get('#records-to'),voice=get('#records-voice');
- const box=get('.records-data'),message=get('.records-message'),toggle=get('.records-toggle');
+ const box=get('.records-data'),message=get('.records-message');
  const valid=()=>root.isConnected&&current()===owner;
  let query=0,selected=null,busy=false;
  const today=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
  function buttons(){
   for(const el of root.querySelectorAll('button,input'))el.disabled=busy||el.matches('.records-save')&&!selected?.lines;
-  toggle.textContent=owner.historyEnabled?'저장 끄기':'저장 켜기';
-  toggle.classList.toggle('enabled',owner.historyEnabled);
  }
  function error(e){
   if(!valid())return;
@@ -36,7 +32,7 @@ export function mountRecords({root,owner,current,api,journal,expired}){
  }
  const call=(op,data)=>api('history/'+op,{...data,profileId:owner.activeProfile,tag:owner.historyTag});
  function describe(s){
-  const tiles=[['대화',s.conversations+'편'],['학습자 발화',s.voiceInputs+'회'],['선생님 발화',s.voiceOutputs+'회']];
+  const tiles=[['대화',s.conversations+'편'],['아이 음성',s.voiceInputs+'회'],['선생님 음성',s.voiceOutputs+'회']];
   box.innerHTML='<div>'+tiles.map(([label,value])=>'<span>'+label+'<strong>'+value+'</strong></span>').join('')+'</div>'+
     (s.lines?'<small>'+s.days+'일 참여 · '+s.lines+'줄'+(s.timed?' · 평균 답변 대기 '+(s.meanResponseMs/1000).toFixed(1)+'초':'')+
       (s.helpSamples?'<br>힌트 사용 '+s.withHelp+'회 / 확인 가능 '+s.helpSamples+'회':'')+'</small>':'<small>이 기간에 저장한 기록이 없어요.</small>');
@@ -85,13 +81,7 @@ export function mountRecords({root,owner,current,api,journal,expired}){
   if(name==='records-days')return load(Number(value));
   busy=true;buttons();message.textContent='';
   try{
-   if(name==='records-opt'){
-    const result=await call('preference',{enabled:!owner.historyEnabled});
-    if(current()!==owner)return;
-    owner.historyEnabled=result.enabled;journal.refresh();
-    if(result.enabled)await journal.flush();
-    if(valid())await load();
-   }else if(name==='records-file')await download(value);
+   if(name==='records-file')await download(value);
   }catch(e){error(e)}
   finally{busy=false;if(valid())buttons()}
  }

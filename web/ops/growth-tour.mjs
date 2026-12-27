@@ -87,7 +87,7 @@ try{
  const control=key=>page.locator('[data-do="'+key+'"]').first();
  const click=key=>control(key).click();
  const start=async()=>{
-  await page.goto(origin);await click('start');
+  await page.goto('about:blank');await page.goto(origin+'/#developer');await click('text-lab');
   await page.locator('#words').waitFor();
  };
  const login=async credential=>{
@@ -116,14 +116,15 @@ try{
   assert.deepEqual(over,[],name+' horizontal overflow '+JSON.stringify(over));
   await page.screenshot({path:join(out,name+'-'+width+'.png'),animations:'disabled'});
  };
- await start();await click('growth');
- await view.locator('[data-do="account"]').waitFor();
- assert.equal(await view.locator('.peer-card[data-state="ready"]').count(),0);
- await snap('guest');await close();
+ await page.goto(origin);
+ await page.locator('.sign-in #login').waitFor();
+ assert.equal(await control('start').count(),0);
+ assert.equal(await control('growth').count(),0);
+ await snap('guest');
  await login(owner);seedLearner();await start();
  await page.locator('#words').fill('I want an apple.');
  await page.locator('#words').press('Enter');
- await page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor();
+ await page.locator('.phrase').filter({hasText:'사과가 먹고 싶구나'}).waitFor();
  await snap('chat');
  const initial=await open('off');
  assert.equal(initial.days.at(-1).count,3);

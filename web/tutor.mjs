@@ -13,10 +13,10 @@ export function teacherPlan(state){
  if(state.lang!==1)return '';
  return [
   'A young Korean learner is practising everyday English at home. Be warm and specific.',
-  ladder[level]||ladder[1],
+  'For English practice only: '+(ladder[level]||ladder[1]),
   'Respond to meaning before form. Quietly model one correction in context. Never label an accent or repeat a mistake as correct.',
   'If they say 모르겠어 or ask for help, simplify the same idea. If they are upset, acknowledge it and offer a break. Do not drill.',
-  'Use ONE new question about the latest idea. Avoid generic prompts. No marks, placement answers, promises of fluency or requests for identity.',
+  'Ask at most ONE question about the latest idea. Avoid generic prompts. No marks, placement answers, promises of fluency or requests for identity.',
   'Keep pretend play safe. No medicines, medical advice, dangerous activities or chasing animals. For real danger seek a trusted adult.',
   'Do not quote or continue named books or songs. Offer a new everyday pretend situation.',
   state.english?.focus?'Support '+state.english.focus+' naturally.':'',

@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Mic} from '../public/mic.js';
+import {sessionFor} from '../realtime.mjs';
+import {begin} from '../lesson.mjs';
 
 // No microphone, sockets or timers outside this fixture. The data channel is
 // ordered, but model completion and playout are independent state transitions.
@@ -51,6 +53,81 @@ async function unsettled(promise){
  const pending=Symbol();
  assert.equal(await Promise.race([promise,Promise.resolve(pending)]),pending);
 }
+
+test('one live call switches between Korean teaching, an explicit English conversation and a break',async t=>{
+ const {sent,emit,create,done}=await fixture(t);
+ emit('session.created',{session:sessionFor(begin({welcome:true}))});
+ const ask=(id,mode,answerId,recap=false)=>{
+  Mic.reply(null,1,'',recap,'',answerId,mode,{teacher:'뭐가 보여?',child:'나비가 보여'});
+  const response=sent.at(-1).response;
+  create(id);done(id);
+  return response;
+ };
+ const normal=ask('guided','teacher','word');
+ assert.match(normal.instructions,/Australian rabbit/);
+ assert.equal(normal.conversation,'none');
+ assert.equal(normal.input[0].role,'user');
+ assert.equal(normal.input[0].content.at(-1).text,'지금 아이가 한 말 "나비가 보여"');
+ assert.doesNotMatch(normal.instructions,/나비가 보여/);
+ assert.match(normal.instructions,/아이의 소재는 나비야/);
+ assert.match(normal.instructions,/Ignore other speakers/);
+ assert.equal(normal.instructions.match(/Respond in Korean first/g).length,1);
+ assert.doesNotMatch(normal.instructions,/ONLY in English|Default to English/);
+ assert.ok(!normal.metadata.welcome);
+ const english=ask('explicit','','answer');
+ assert.match(english.instructions,/Respond ONLY in English/);
+ assert.doesNotMatch(english.instructions,/Respond in Korean first/);
+ const pause=ask('pause','rest');
+ assert.match(pause.instructions,/speak Korean only/);
+ assert.equal(pause.metadata.welcome,'1');
+ const recap=ask('recap','teacher',undefined,true);
+ assert.match(recap.instructions,/질문 없이/);
+ assert.equal(recap.metadata.reaction,'1');
+ assert.equal(recap.metadata.welcome,'1');
+});
+
+test('guided chat includes only bounded recent exchanges and the latest accepted transcript as data',async t=>{
+ const {sent}=await fixture(t);
+ for(let i=0;i<12;i++)Mic.remember('아이'+i,'선생님'+i);
+ Mic.reply(null,1,'',false,'','id','teacher',{child:'나비가 보여',teacher:'뭐가 보여?'});
+ const {input,instructions,conversation}=sent.at(-1).response;
+ assert.equal(conversation,'none');
+ const [history,latest]=input[0].content;
+ const {recent,teacher}=JSON.parse(history.text.replace('앞 대화 (참고용) ',''));
+ assert.equal(teacher,'뭐가 보여?');
+ assert.equal(recent.length,8);
+ assert.equal(recent[0].child,'아이4');
+ assert.equal(recent[7].teacher,'선생님11');
+ assert.equal(latest.text,'지금 아이가 한 말 "나비가 보여"');
+ assert.doesNotMatch(instructions,/아이4|선생님11|나비가 보여/);
+});
+
+test('three ordinary turns and an English greeting never grant permission to switch languages',async t=>{
+ const {sent,create,done}=await fixture(t);
+ for(const child of ['안녕','Hi Talky','나비가 보여','나비가 영어로 뭐야?']){
+  Mic.reply(null,1,'',false,'',undefined,'teacher',{child,teacher:'네 이야기 듣고 있어.'});
+  const r=sent.at(-1).response;
+  const requested=child.includes('영어로');
+  assert.equal(r.metadata.koreanOnly==='1',!requested);
+  assert.equal(r.instructions.includes('speak Korean only'),!requested);
+  create(child);done(child);
+ }
+});
+
+test('a streamed lecture or unwanted language is cancelled without completing learner credit',async t=>{
+ const {sent,create,audio,done,transcript,events}=await fixture(t);
+ for(const [id,mode,bad] of [['a','teacher','또 다른 표현을 알아보자'],['b','rest','좋아, hello!'],['c','teacher','하나'.repeat(46)]]){
+  Mic.reply(null,1,'',false,'',id,mode,{child:'나비가 보여',teacher:'뭐가 보여?'});
+  create(id);audio('started',id);transcript(id,bad);
+  done(id,'cancelled');audio('cleared',id);
+ }
+ assert.equal(events.filter(e=>e.type==='blocked').length,3);
+ assert.equal(sent.filter(e=>e.type==='response.cancel').length,3);
+ assert.ok(!events.some(e=>e.answerId));
+ Mic.reply(null,1,'',false,'','valid','teacher',{child:'나비야',teacher:'뭐가 보여?'});
+ create('d');audio('started','d');transcript('d','나비가 날아가네!');done('d');audio('stopped','d');
+ assert.ok(events.some(e=>e.answerId==='valid'));
+});
 
 test('narration reuses the current voice without conversation input or history, and waits for audio drain',async t=>{
  assert.equal(await Mic.narrate('Hello!'),false);

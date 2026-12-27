@@ -6,14 +6,20 @@ import assert from 'node:assert/strict';
 import {makeApp} from '../server.mjs';
 import {books} from '../public/readers.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const published=process.argv.includes('--published');
+const upgrade=process.argv.includes('--upgrade');
 const origin='http://127.0.0.1:34926';
-const env={PUBLIC_ORIGIN:origin,GOOGLE_CLIENT_ID:'123-test.apps.googleusercontent.com',OPENAI_API_KEY:'fixture'};
+const env={PUBLIC_ORIGIN:origin,APP_RELEASE:upgrade?'vTest1':'',GOOGLE_CLIENT_ID:'123-test.apps.googleusercontent.com',OPENAI_API_KEY:'fixture'};
 const api=makeApp({env,verify:async()=> 'guardian-test',transport:async url=>new Response('v=0\r\n',{headers:{location:url+'/fixture'}})}).listen(34926,'127.0.0.1');
 await once(api,'listening');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--disable-audio-input']});
 const page=await browser.newPage({viewport:{width:390,height:844}});
 const failures=[];
+const rapport=process.argv.includes('--rapport');
+const compact=process.argv.includes('--compact');
 const coached=process.argv.includes('--coached');
+const welcome=process.argv.includes('--welcome');
+const greetings=process.argv.includes('--greetings');
 const picnic=process.argv.includes('--picnic');
 const allGames=process.argv.includes('--all-games');
 const gameEdges=process.argv.includes('--game-edges');
@@ -22,7 +28,7 @@ if(coached)page.on('request',request=>{
  const path=new URL(request.url()).pathname;
  if(path==='/api/support')signals.push(request.postDataJSON().signal);
  if(path==='/api/history/append')rows.push(...request.postDataJSON().rows);
- if(['/api/english','/api/turn','/api/realtime/progress'].includes(path))submissions.push(path);
+ if(['/api/english','/api/turn','/api/realtime/progress'].includes(path)&&!request.postDataJSON().landing)submissions.push(path);
 });
 page.setDefaultTimeout(12000);
 page.on('pageerror',e=>failures.push(e.message));
@@ -33,12 +39,22 @@ try{
  const login=await page.request.post(origin+'/api/google',{headers,data:{credential:'fixture'}});
  const {historyTag:tag}=await login.json();
  const growth=async()=> (await page.request.post(origin+'/api/growth',{headers,data:{tag}})).json();
+ if(rapport){
+  // Return to a saved Korean profile with an earlier English turn, like a
+  // family reopening the app. No prior transcript is needed for a welcome.
+  for(const [path,data] of [['start',{}],['turn',{text:'I want an apple.'}],['turn',{text:'한국어로 하자'}],['end',{}]]){
+   assert.ok((await page.request.post(origin+'/api/'+path,{headers,data:{tag,...data}})).ok());
+  }
+  const saved=await (await page.request.post(origin+'/api/session',{headers,data:{}})).json();
+  assert.equal(saved.lang,0);assert.ok(saved.turns>0);
+  await page.setViewportSize({width:658,height:574});
+ }
  if(coached){
   const enabled=await page.request.post(origin+'/api/history/preference',{headers,data:{tag,enabled:true}});
   assert.ok((await enabled.json()).enabled);
  }
  await page.addInitScript(coached=>{
-  window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];
+  window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];window.directions=[];
   document.addEventListener('click',()=>window.clicks++);
   // Keep a strong mock foreground signal, including during a barge-in.
   window.AudioContext=class{
@@ -48,11 +64,16 @@ try{
    createAnalyser(){return {getFloatTimeDomainData(wave){wave.fill(.25)}}}
    createDelay(){return {delayTime:{},connect(){}}}
    createGain(){return {gain:{setTargetAtTime(){}},connect(){}}}
-   createMediaStreamDestination(){return {stream:{getAudioTracks:()=>[track]}}}
+   createMediaStreamDestination(){return {stream:{getAudioTracks:()=>[{stop(){},enabled:true}]}}}
    async close(){}
   };
-  const track={stop(){},enabled:true};
-  navigator.mediaDevices.getUserMedia=async()=>({getAudioTracks:()=>[track],getTracks:()=>[track]});
+  window.micStarts=window.micStops=0;
+  const track={stop(){window.micStops++},enabled:true};
+  navigator.mediaDevices.getUserMedia=async()=>{
+   window.micStarts++;
+   if(window.denyMic)throw new DOMException('Denied','NotAllowedError');
+   return {getAudioTracks:()=>[track],getTracks:()=>[track]};
+  };
   const play=HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play=function(){
    if(this.src.includes('/story-audio/')){
@@ -92,6 +113,7 @@ try{
      }
      if(msg.type!=='response.create')return;
      const {metadata,instructions}=msg.response;
+     if(!metadata?.narration&&!metadata?.worksheet)window.directions.push(instructions);
      const id='r'+(++counter),response={id,metadata,status:'completed'};
      const text=(metadata?.narration||metadata?.worksheet)?instructions.split('"').at(-2):metadata?.reaction?'Thanks for sharing!':window.practiceQuestions.shift()||'We can play together!';
      window.voiceLog.push(text);
@@ -121,7 +143,31 @@ try{
   await page.evaluate(s=>window.say(s),s);
  };
  const wait=selector=>page.locator(selector).first().waitFor();
- await page.goto(origin);
+ // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
+ // No live authentication, production writes, child records or voice API.
+ if(published){
+  assert.ok(rapport);
+  await page.route('**/*',async route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(url.origin!=='https://talkyday.xyz')return route.abort();
+   if(url.pathname.startsWith('/api/')){
+    if(req.method()!=='POST')return route.abort();
+    const local=await page.request.post(origin+url.pathname,{headers,data:req.postDataJSON()});
+    return route.fulfill({status:local.status(),contentType:'application/json',body:await local.body()});
+   }
+   if(!['GET','HEAD'].includes(req.method()))return route.abort();
+   return route.continue();
+  });
+ }
+ let version='vTest1',loads=0;
+ if(upgrade)await page.route(origin+'/',async route=>{
+  const res=await route.fetch();
+  if(route.request().method()==='HEAD')return route.fulfill({response:res,headers:{...res.headers(),'x-talkyday-release':version}});
+  loads++;
+  return route.fulfill({response:res,body:(await res.text()).replaceAll('vTest1',version)});
+ });
+ await page.goto(published?'https://talkyday.xyz/':origin,{timeout:45000});
+ if(published)console.log('Public UI',await page.locator('meta[name=talkyday-release]').getAttribute('content'));
  if(allGames){
   await page.locator('[data-do=settings]').click();
   await page.locator('[data-do=personal]').click();
@@ -129,13 +175,203 @@ try{
   assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.personal,true);
   await page.locator('[data-do=close]').first().click();
  }
- for(const k of ['start','voice','allow'])await page.locator('[data-do="'+k+'"]').first().click();
- await wait('.sample-panel');
+ // One start gesture goes straight to the guardian notice. There is no
+ // intermediate text screen or microphone toggle.
+ const press=k=>page.locator('[data-do="'+k+'"]').first().click();
+ await press('start');await wait('[data-do=allow]');
+ assert.equal(await page.evaluate(()=>window.micStarts),0);
+ await press('allow');
+ await page.waitForFunction(()=>window.voiceLog.at(-1)?.includes('우리말로 편하게'));
+ assert.equal(await page.locator('#words,#write,[data-do="voice"]:visible,.voice-button:visible').count(),0);
+ await wait('.voice-state #voice-status');
+ assert.doesNotMatch(await page.locator('.phrase').innerText(),/[a-z]/i);
+ assert.equal(await page.locator('.sample-panel').count(),0);
  const clicks=await page.evaluate(()=>window.clicks);
- assert.match(await page.locator('.phrase').innerText(),/What would you like/);
- if(gameEdges){
+ if(!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+  await say('소풍 영어 놀이 하자');
+  await wait('.sample-panel');
+  assert.match(await page.locator('.phrase').innerText(),/What would you like/);
+ }
+ if(upgrade){
+  const check=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  version='vTest2';
+  await check();await page.waitForTimeout(300);
+  assert.equal(loads,1,'a connected call must not reload');
+  assert.equal(await page.evaluate(()=>window.micStops),0);
+  await press('home');
+  await page.waitForFunction(()=>document.querySelector('meta[name=talkyday-release]')?.content==='vTest2');
+  await wait('[data-do=start]');
+  assert.equal(loads,2);
+  await press('settings');
+  version='vTest3';
+  await check();await page.waitForTimeout(250);
+  assert.equal(loads,2,'settings must stay open');
+  await press('close');await check();
+  await page.waitForFunction(()=>document.querySelector('meta[name=talkyday-release]')?.content==='vTest3');
+  await wait('[data-do=start]');
+  await check();await page.waitForTimeout(300);
+  assert.equal(loads,3,'no repeat reload on the same release');
+  assert.deepEqual(failures,[]);
+  console.log('Voice and settings protected. New release loaded on return home and reconnect. Login retained.');
+ }else if(rapport){
+  const expect=async(word,pattern)=>{
+   const n=await page.evaluate(()=>voiceLog.length);
+   await say(word);
+   await page.waitForFunction(n=>voiceLog.length>n,n);
+   const text=await page.evaluate(()=>voiceLog.at(-1));
+   assert.match(text,pattern,word);
+   assert.doesNotMatch(text,/소풍|picnic|뭐 먹고|어디에 앉|Where should we sit|What would you like/i);
+   assert.equal(await page.locator('.picnic-strip,.voice-proposal,#words').count(),0);
+   console.log(word,'→',text);
+  };
+  assert.match(await page.locator('.phrase').innerText(),/또 만났네/);
+  await page.waitForFunction(()=>voiceLog.length===2);
+  await page.waitForTimeout(5750);
+  assert.equal(await page.evaluate(()=>voiceLog.length),2);
+  assert.match(await page.evaluate(()=>voiceLog.at(-1)),/기다릴게/);
+  const baseline=(await growth()).total;
+  await expect('안녕 토키',/토키 선생님/);
+  await expect('토키야 뭐해?',/네 얘기/);
+  await expect('우와 토끼야!',/토끼.*쫑긋/);
+  await expect('난 기차가 좋아',/기차.*소리/);
+  if(process.env.WELCOME_SCREENSHOT)await page.screenshot({path:process.env.WELCOME_SCREENSHOT,animations:'disabled'});
+  await expect('칙칙폭폭',/기차.*영어로/);
+  await expect('싫어',/우리말/);
+  await expect('안녕',/안녕.*우리말/);
+  await expect('기차는 영어로 뭐야?',/train/);
+  assert.equal((await growth()).total,baseline);
+  await expect('train',/A train/);
+  await expect('영어로만 이야기해 줘',/A train.*Shall we ride/);
+  await expect('한국어로 말해 줘',/우리말로/);
+  await expect('처음부터',/영어 선생님/);
+  await expect('I want an apple.',/사과.*색/);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+  console.log('Returning Korean profile, silence, interests, refusal, opt-in, switches and no implicit picnic passed.');
+ }else if(compact){
+  const listening=()=>page.locator('#voice-status').filter({hasText:'듣고 있어'}).waitFor();
+  const noKeyboard=async()=>assert.equal(await page.locator('#talk input,#talk textarea,#write').count(),0);
+  const stopped=async n=>assert.equal(await page.evaluate(()=>window.micStops),n);
+  await listening();
+  for(const [width,height] of [[658,574],[320,568],[390,740],[1024,650],[744,1024]]){
+   await page.setViewportSize({width,height});
+   await page.waitForTimeout(180);
+   const [panel,pageWidth,pageHeight]=await page.evaluate(()=>[document.querySelector('.live').getBoundingClientRect().height,document.documentElement.scrollWidth,document.documentElement.scrollHeight]);
+   assert.ok(panel<=height*.22&&pageWidth<=width+1&&pageHeight<=height+1,[width,height,panel,pageWidth,pageHeight].join(' '));
+   await noKeyboard();
+   const status=await page.locator('#voice-status').boundingBox();
+   assert.ok(status?.width>30&&status.height>10,'Listening status must be readable at '+width);
+  }
+  await press('settings');await stopped(1);await press('close');
+  await wait('.rejoin');await noKeyboard();
+  await page.evaluate(()=>window.denyMic=true);
+  await press('voice');
+  await page.locator('#voice-status').filter({hasText:'마이크 권한'}).waitFor();
+  await noKeyboard();
+  await page.evaluate(()=>window.denyMic=false);
+  await press('voice');await listening();
+  await press('home');await wait('[data-do=start]');await stopped(2);
+  await press('start');await listening();
+  assert.equal(await page.evaluate(()=>window.micStarts),4);
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  await stopped(3);await wait('.rejoin');await noKeyboard();
+  await press('voice');await wait('[data-do=allow]');
+  assert.equal(await page.evaluate(()=>window.micStarts),4);
+  await press('close');await press('settings');await press('soundSettings');await press('manual');
+  await press('close');await press('voice');await press('allow');await wait('.hold');
+  await noKeyboard();
+  await press('home');await wait('[data-do=start]');await stopped(4);
+  assert.deepEqual(failures,[]);
+  console.log('Compact voice-only layout, consent, microphone denial, retry, stop, restart, backgrounding and opt-in push-to-talk passed.');
+ }else if(greetings){
+  const hear=async(input,pattern,ko=true)=>{
+   const count=await page.evaluate(()=>voiceLog.length);
+   await say(input);
+   await page.waitForFunction(n=>voiceLog.length>n,count);
+   const reply=await page.evaluate(()=>voiceLog.at(-1));
+   assert.match(reply,pattern,input);
+   await page.waitForFunction(t=>document.querySelector('.phrase')?.innerText===t,reply);
+   if(ko){
+    assert.doesNotMatch(reply,/[a-z]/i);
+    assert.equal(await page.locator('.sample-panel').count(),0);
+   }
+  };
+  let turns=0;
+  for(const input of ['안녕~','안녕 토키~','Hello','Hi','Hi Talky!']){
+   await hear(input,/^안녕.*토키 선생님/);
+   await hear('응',/두 손.*안녕/);
+   await hear('안녕',/아기 토끼.*영어로도/);
+   assert.equal((await growth()).counts.talk,turns);
+   await hear('응',/토끼는 영어로 bunny/,false);
+   await hear('버니',/Hi, bunny!/,false);
+   turns++;
+   console.log(input,'→ 한국어 인사 → 토끼 놀이 → 영어 권유 → bunny → Hi, bunny!');
+  }
+  await hear('안녕 토키',/안녕/);
+  await hear('싫어',/우리말/);
+  await hear('Hello',/안녕.*우리말/);
+  assert.equal((await growth()).counts.talk,turns);
+  assert.equal(await page.evaluate(()=>window.directions.length),0);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+ }else if(welcome){
+  await page.waitForFunction(()=>window.voiceLog.at(-1)?.includes('그냥 안녕'));
+  await page.waitForTimeout(6000);
+  assert.equal(await page.evaluate(()=>voiceLog.length),2,'one Korean invitation after silence, then wait');
+  assert.doesNotMatch(await page.evaluate(()=>voiceLog.join(' ')),/[a-z]/i);
+  assert.equal((await growth()).total,0);
+  const hear=async(input,expected,english=false)=>{
+   const n=await page.evaluate(()=>voiceLog.length);
+   await say(input);
+   await page.waitForFunction(n=>voiceLog.length>n,n);
+   const text=await page.evaluate(()=>voiceLog.at(-1));
+   assert.match(text,expected,input);
+   if(!english)assert.doesNotMatch(text,/[a-z]/i);
+   // Generated speech updates the caption on transcript.done, after playback starts.
+   await page.waitForFunction(t=>document.querySelector('.phrase')?.innerText===t,text);
+   assert.equal(await page.locator('.phrase').innerText(),text);
+   console.log(input,'→',text);
+  };
+  await hear('안녕~',/반가워/);
+  await hear('우와 토끼야!',/토끼/);
+  await hear('다시',/토끼/);
+  await hear('쫑긋',/영어로/);
+  await hear('응',/bunny/,true);
+  assert.equal(await page.locator('.sample-copy b').innerText(),'bunny');
+  await hear('몰라',/괜찮아/);
+  await hear('공룡이 좋아',/공룡/);
+  await hear('영어는 싫어',/우리말/);
+  assert.equal((await growth()).total,0);
+  await hear('토끼를 영어로 알려 줘',/bunny/,true);
+  assert.doesNotMatch(await page.locator('#voice-status').innerText(),/두 번째/);
+  if(process.env.WELCOME_SCREENSHOT)await page.screenshot({path:process.env.WELCOME_SCREENSHOT,animations:'disabled'});
+  await hear('버니',/Hi, bunny/,true);
+  await hear('Hi bunny!',/Shall we hop/,true);
+  await hear('Yes!',/빠르게.*Fast or slow/,true);
+  await hear('천천히',/천천히 가자/);
+  await page.evaluate(()=>practiceQuestions.push('나비가 보이는구나! 어디에 앉았어?','나비가 꽃에 앉았네! 무슨 색이야?', '응, 꽃이 예쁘게 피었네!'));
+  await hear('나비가 보여',/나비.*어디/);
+  await hear('Butterfly!',/나비가 꽃에/);
+  await hear('그냥 얘기하자',/우리말/);
+  await hear('꽃이 있어',/꽃이 예쁘게/);
+  const directions=await page.evaluate(()=>window.directions);
+  assert.equal(directions.length,3);
+  for(const prompt of directions){
+   assert.match(prompt,/Respond in Korean first/);
+   assert.match(prompt,/speak Korean only/);
+   assert.doesNotMatch(prompt,/Respond ONLY in English/);
+  }
+  assert.match(directions.at(-1),/speak Korean only/);
+  await page.waitForTimeout(400);
+  assert.equal((await growth()).counts.talk,4);
+  await hear('영어로만 이야기해 줘',/How are you/,true);
+  await hear('한글로 영어 가르쳐줘',/우리말로/);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+  console.log('Korean welcome, invitation, retry, refusal, word, phrase and English play passed.');
+ }else if(gameEdges){
   await say('Can you say it again?');
-  await page.waitForFunction(()=>window.voiceLog.at(-1)?.includes('I love picnics! What would you like?'));
+  await page.waitForFunction(()=>window.voiceLog.at(-1)?.includes('우리말로 편하게'));
   assert.equal((await growth()).counts.talk,0);
   await say('토키야, 소풍 바구니 놀이 하자!');
   const game=page.locator('.picnic-game[data-game=basket]');
@@ -188,8 +424,9 @@ try{
   assert.deepEqual(failures,[]);
   console.log('Spoken pause, resume, hint, unclear input, topic-aware review and refusal without reward passed.');
  }else if(allGames){
+  await page.evaluate(()=>window.practiceQuestions.push('강아지가 좋구나! 같이 놀까?'));
   await say('I like dogs.');
-  await page.locator('.phrase').filter({hasText:'We can play together!'}).waitFor();
+  await page.locator('.phrase').filter({hasText:'강아지가 좋구나! 같이 놀까?'}).waitFor();
   await page.waitForFunction(async()=>{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-Dorani':'web'},body:'{}'});return (await r.json()).picnic.interest==='animals'});
   const trials=[
    ['소풍바구니','basket',['apple','put it in']],
@@ -256,6 +493,7 @@ try{
    assert.equal(r.status(),200);
   };
   await send('start');
+  await send('turn',{text:'소풍 영어 놀이 하자'});
   for(const text of ['I want an apple.','Under the tree.','Yes, here you go!','I like cats.'])await send('turn',{text});
   await send('end');
   await page.locator('[data-do=letter-prev]').click();
@@ -341,6 +579,7 @@ try{
   assert.equal(persisted.wear,'hat');
   assert.equal(persisted.attempts,4);
   await page.locator('[data-do=settings]').click();
+  await page.locator('[data-do=soundSettings]').click();
   await page.locator('[data-do="break:5"]').click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('talky-break')),'5');
   assert.deepEqual(failures,[]);
@@ -476,11 +715,13 @@ try{
  await say('레벨 테스트 하자');
  for(let i=1;i<=15;i++){
   await page.waitForFunction(i=>document.querySelector('.studio.test .learn-head span')?.textContent===i+' / 15',i);
+  assert.doesNotMatch(await page.locator('.studio.test').innerText(),/기록|채점|점수|정답률|도움을 받은/);
   if(i===1){
    await say('다시 들려줘');
    assert.equal(await page.locator('.studio.test .learn-head span').first().innerText(),'1 / 15');
    await say('첫 번째');
-  }else if(i===4){
+  }else if(i===2)await say('글쎄, 잘 안 보이는데');
+  else if(i===4){
    await wait('.sample-help');
    await say('예시 들려줘');
    await wait('.sample-panel');
@@ -489,6 +730,8 @@ try{
   }else await say('건너뛰기');
  }
  await wait('.studio.report .voice-offer');
+ assert.doesNotMatch(await page.locator('.studio.report').innerText(),/미확인|채점|점수|음성 응답/);
+ assert.doesNotMatch(await page.evaluate(()=>voiceLog.join(' ')),/기록하지|기록해요|채점|점수|도움을 받은/);
  console.log('15 trials and a personalised book offer');
  await say('그래');
  await wait('.studio.read');

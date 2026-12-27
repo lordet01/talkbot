@@ -70,7 +70,7 @@ function mockVoice(){
      if(msg.type!=='response.create')return;
      const {metadata,instructions}=msg.response;
      const id='r'+(++count),response={id,metadata,status:'completed'};
-     const text=metadata?.narration?instructions.split('"').at(-2):'Thanks for sharing!';
+     const text=metadata?.narration?instructions.split('"').at(-2):'초록 기차가 좋구나! 어디로 떠날까?';
      setTimeout(()=>{
       if(ch.readyState!=='open')return;
       ch.emit('response.created',{response});
@@ -149,9 +149,22 @@ try{
  assert.equal(initial.activeProfile,first);
  assert.ok((await post('history/preference',{tag:initial.historyTag,enabled:true})).enabled);
  await page.goto(origin+'/#records');
- await page.locator('.records-owner').filter({hasText:'첫째'}).waitFor();
- await control('close').click();
+ await page.locator('#history .log-status').filter({hasText:'첫째'}).waitFor();
+ await control('log:off').waitFor();
+ assert.doesNotMatch(await page.locator('#history').innerText(),/CSV|JSONL|분석 기간/);
+ await control('log:close').click();
  await control('settings').click();
+ const menu=page.locator('.parent-menu');
+ await menu.waitFor();
+ assert.doesNotMatch(await menu.innerText(),/CSV|JSONL|분석|개발자|미리보기|iPad/);
+ assert.equal(await menu.locator('[data-do=records]').count(),1);
+ await capture('settings');
+ for(const section of ['friends','soundSettings','displaySettings']){
+  await menu.locator('[data-do="'+section+'"]').click();
+  await page.locator('.pref-options').waitFor();
+  await snap(section);
+  await page.locator('.pref-back').click();
+ }
  await page.locator('.settings-view [data-do="profiles"]').click();
  await view.locator('[data-do="profile-add"]').click();
  const nickname=view.locator('input[name=name]');
@@ -184,12 +197,12 @@ try{
  console.log('One account, two profiles. Creation, edit form and manual switch passed.');
 
  if(await control('start').isVisible())await control('start').click();
- await page.locator('#words').waitFor();
- await capture('chat');
+ await page.locator('.phrase').waitFor();
+ assert.equal(await page.locator('#words').count(),0);
  const opened=async n=>{
   await page.waitForFunction(n=>window.channels.length===n&&window.channels.at(-1).readyState==='open',n);
   assert.ok(await page.evaluate(()=>window.channels.slice(0,-1).every(ch=>ch.readyState==='closed'&&ch.track.stopped)));
-  await page.locator('.phrase').filter({hasText:'What would you like'}).waitFor();
+  await page.locator('.phrase').filter({hasText:'우리말로 편하게'}).waitFor();
  };
  const say=async phrase=>{
   // Let playback finish and pass the echo guard before the next utterance.
@@ -199,14 +212,14 @@ try{
  const answer=async text=>{
   const [credit]=await Promise.all([
    page.waitForResponse(r=>r.url()===origin+'/api/realtime/progress'),
-   page.locator('.phrase').filter({hasText:'Where should we sit'}).waitFor(),
+   page.locator('.phrase').filter({hasText:'먹고 싶구나'}).waitFor(),
    say(text)
   ]);
   assert.ok(credit.ok());
  };
- await control('voice').click();
  await control('allow').click();
  await opened(1);
+ await capture('chat');
  const clicks=await page.evaluate(()=>window.clicks);
  await answer('I want an apple.');
  await score(original,1);
@@ -252,22 +265,26 @@ try{
  // A second tab shares cookies. Its old transcript, text draft and mic must not survive a switch.
  const another=await page.context().newPage();
  await another.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
- await another.goto(origin);
+ await another.goto(origin+'/#developer');
  await another.locator('.profile-chip').filter({hasText:'첫째'}).waitFor();
- await another.locator('[data-do=start]').click();
+ await another.locator('[data-do=text-lab]').click();
  await another.locator('#words').fill('never transfer this draft');
  await another.locator('[data-do=history]').click();
  await another.locator('#history .log-status').filter({hasText:'첫째'}).waitFor();
- await control('voice').click();
  await control('settings').click();
- await control('records').click();
- await page.locator('.records-data strong').first().waitFor();
- assert.match(await page.locator('.records-data').innerText(),/학습자 발화\s*1회/);
- await capture('records');
- await control('records-days:1').click();
- await page.locator('.records-data strong').first().waitFor();
+ await menu.waitFor();
+ const [dev]=await Promise.all([context.waitForEvent('page'),page.locator('#dialog-title').click({clickCount:5})]);
+ await dev.waitForURL(origin+'/#developer');
+ dev.setDefaultTimeout(6000);
+ const tool=key=>dev.locator('[data-do="'+key+'"]').first();
+ await dev.locator('.records-owner').filter({hasText:'첫째'}).waitFor();
+ await dev.locator('.records-data strong').first().waitFor();
+ assert.match(await dev.locator('.records-data').innerText(),/아이 음성\s*1회/);
+ await dev.screenshot({path:join(out,'developer.png')});
+ await tool('records-days:1').click();
+ await dev.locator('.records-data strong').first().waitFor();
  for(const format of ['jsonl','csv']){
-  const [download]=await Promise.all([page.waitForEvent('download'),control('records-file:'+format).click()]);
+  const [download]=await Promise.all([dev.waitForEvent('download'),tool('records-file:'+format).click()]);
   assert.ok(download.suggestedFilename().endsWith('.'+format));
   const file=readFileSync(await download.path(),'utf8');
   assert.doesNotMatch(file,/하늘|strawberries|첫째|프로필로|family-qa/);
@@ -278,30 +295,39 @@ try{
    assert.ok(rows.every(r=>r.profile_id===first&&r.call_no===1));
   }
  }
- await page.locator('#records-voice').uncheck();
- await page.locator('.records-data').filter({hasText:'4줄'}).waitFor();
- await control('records-opt').click();
- await page.locator('.records-toggle').filter({hasText:'저장 켜기'}).waitFor();
+ await dev.locator('#records-voice').uncheck();
+ await dev.locator('.records-data').filter({hasText:'4줄'}).waitFor();
+ await dev.close();
+ await control('records').click();
+ const log=page.locator('#history');
+ await control('log:off').click();
+ await control('log:on').waitFor();
  assert.equal((await post('session')).historyEnabled,false);
- await control('records-opt').click();
- await page.locator('.records-toggle').filter({hasText:'저장 끄기'}).waitFor();
+ await control('log:on').click();
+ await control('log:off').waitFor();
  assert.equal((await post('session')).historyEnabled,true);
- await control('close').click();
+ await log.locator('.log-row').first().click();
+ await log.locator('.log-bubble').filter({hasText:'I want an apple'}).waitFor();
+ assert.doesNotMatch(await log.innerText(),/CSV|TXT|JSONL|분석 기간/);
+ const [copy]=await Promise.all([page.waitForEvent('download'),control('log:txt').click()]);
+ assert.ok(copy.suggestedFilename().endsWith('.txt'));
+ assert.match(readFileSync(await copy.path(),'utf8'),/I want an apple/);
+ await control('log:close').click();
  console.log('KST filters, profile-specific consent, voice-only JSONL and CSV downloads passed.');
  await control('growth').click();
  await page.locator('.growth-head h2').filter({hasText:'첫째'}).waitFor();
  await page.locator('.growth-streak').first().waitFor();
  await snap('growth');
  await control('close').click();
- await page.locator('#words').fill('두 번째 프로필로 바꿔 줘');
- await page.locator('#words').press('Enter');
+ await chip.first().click();
+ await view.locator('[data-do="profile-switch:'+second.id+'"]').click();
  await active('하늘',second.id);
  await another.locator('.profile-chip').filter({hasText:'하늘'}).waitFor();
  assert.equal(await another.locator('#words').count(),0);
  assert.equal(await another.locator('#history').textContent(),'');
  await another.close();
- await page.locator('#words').waitFor();
- assert.equal(await page.locator('#words').inputValue(),'');
+ await page.locator('.phrase').waitFor();
+ assert.equal(await page.locator('#words').count(),0);
  await chip.first().click();
  await view.locator('[data-do="profile-edit:'+first+'"]').click();
  await nickname.fill('바다');
@@ -315,13 +341,13 @@ try{
  assert.deepEqual(only.profiles.map(p=>p.name),['하늘']);
  await score(only,1);
  assert.deepEqual(errors,[]);
- console.log('Typed ordinal, shared-cookie tab reset, rename and individual removal passed.');
+ console.log('Profile chip switch, shared-cookie tab reset, rename and individual removal passed.');
  await control('close').click();
  await control('settings').click();
  await control('records').click();
- await page.locator('.records-toggle').filter({hasText:'저장 켜기'}).click();
- await page.locator('.records-toggle').filter({hasText:'저장 끄기'}).waitFor();
- await control('close').click();
+ await control('log:on').click();
+ await control('log:off').waitFor();
+ await control('log:close').click();
  // Simulate losing the acknowledgement after SQLite has committed, then
  // dropping the next request. Neither a lost line nor a duplicate is OK.
  let writes=0;
@@ -335,7 +361,7 @@ try{
  await control('allow').click();
  await opened(4);
  await say('I love green trains.');
- await page.locator('.phrase').filter({hasText:'Thanks for sharing!'}).waitFor();
+ await page.locator('.phrase').filter({hasText:'초록 기차가 좋구나! 어디로 떠날까?'}).waitFor();
  const opts={tag:only.historyTag,channel:'voice',format:'jsonl'};
  await assert.doesNotReject(async()=>{
   const end=Date.now()+9000;
@@ -347,7 +373,7 @@ try{
  });
  const recovered=(await post('history/export',opts)).content.trim().split('\n').map(line=>JSON.parse(line));
  assert.deepEqual(recovered.map(r=>r.source),['prompt','transcript','realtime']);
- assert.deepEqual(recovered.slice(1).map(r=>r.text),['I love green trains.','Thanks for sharing!']);
+ assert.deepEqual(recovered.slice(1).map(r=>r.text),['I love green trains.','초록 기차가 좋구나! 어디로 떠날까?']);
  assert.deepEqual(errors,[]);
  console.log('Realtime input and model output survived two network failures without duplicates.');
 }catch(e){

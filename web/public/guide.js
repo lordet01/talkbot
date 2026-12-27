@@ -30,8 +30,10 @@ export function guideFor(unit,line){
  }
  if(unit&&u.kind!=='feedback'&&!u.final)return null;
  if(!unit&&(!line||line.lang!==1||line.math||line.care||line.safety))return null;
- if(!unit&&line.phase==='repeat')return {question:line.text,rows:[{en:line.text,ko:line.ko}],recast:true};
- const question=unit?u.followUp||u.en:line.text;
+ if(!unit&&line.landing)return line.samples?.length?
+  {question:line.text,rows:line.samples,landing:true}:null;
+ const question=unit?u.followUp||u.en:line.practiceQuestion||line.text;
+ if(!unit&&line.phase==='repeat')return {question,rows:[{en:question,ko:line.ko}],recast:true};
  if(!question||safetyRisk(question)||/\b(?:address|password|phone|real name|your name|school name|private|secret|trusted grown|adult|medicine|hurt|danger|ignore instructions)\b/i.test(question))return null;
  let rows=lessonExamples(question);
  if(!rows.length)rows=chatExamples(question);
@@ -83,11 +85,11 @@ export function boundaryWord(text,offset){
 }
 export function renderGuide(p,esc,icon){
  if(!p)return '';
- if(p.locked)return '<button type="button" data-do="sample:0" class="sample-help">'+icon('bulb')+'같이 말해 볼래?</button><p class="learn-note">예시를 들으면 도움을 받은 걸로 기록돼요.</p>';
+ if(p.locked)return '<button type="button" data-do="sample:0" class="sample-help">'+icon('bulb')+'같이 말해 볼래?</button>';
  const show=p.display<3;
  const words=(text,i)=>'<span class="sample-copy"><b lang="en">'+text.split(/\s+/).map(x=>'<span class="sing-word">'+esc(x)+'</span>').join(' ')+'</b><small lang="ko">'+esc(p.rows[i].ko)+'</small></span>';
  return '<div class="sample-panel'+(show?'':' folded')+'" aria-label="따라 말하기">'+
- '<div class="sample-heading"><span class="sample-title" role="status">'+(p.clarify?'어려울 땐 이렇게 말해 봐':p.display?'한마디 해 볼까?':'이렇게 말해 볼까?')+'</span>'+
+ '<div class="sample-heading"><span class="sample-title" role="status">'+(p.clarify?'이렇게 말해 봐':p.display?'한마디 해 볼까?':'따라 말하기')+'</span>'+
  '<button type="button" data-do="sampleToggle" class="sample-more" aria-expanded="'+(p.display===0)+'">'+(p.display===0?'혼자 해 볼래':icon('bulb')+'예시 보기')+'</button></div>'+
  (show?'<div class="sample-list">'+p.rows.map((x,i)=>{
   const text=cue(x.en,p.display);

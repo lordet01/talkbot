@@ -130,12 +130,11 @@ function judge(p,t,value,mode,now){
  if(t.kind==='test'){
   p.exam=advancePlacement(p.exam,value,{mode,helped:t.help||p.examHelp});
   delete p.examHelp;
-  const outcome=p.exam.trials.at(-1).outcome;
   const result=placementResult(p.exam);
-  if(!result)return {kind:'test',notice:outcome==='unclear'?'이번 답은 기록하지 않고 넘어갈게.':''};
+  if(!result)return {kind:'test'};
   p.result=result;p.level=result.level;p.focus=result.focus;p.skills=result.skills;
   p.rotation=0;p.last='test';delete p.exam;
-  return {kind:'report'};
+  return {kind:'report',finished:true};
  }
  if(t.kind==='scene'){
   if(skip)return {kind:'hub'};

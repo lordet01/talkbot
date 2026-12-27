@@ -166,6 +166,11 @@ export function spokenHelp(p){
  if(index<0)index=p.rows.findIndex(usable);
  if(index<0)return null;
  const row=p.rows[index];
+ if(p.landing){
+  if(row.en==='Fast!')return {index,lead:'빠르게 가고 싶으면 이렇게 말해 볼까?'};
+  if(row.en==='Under the tree.')return {index,lead:'나무 아래에 앉고 싶으면 이렇게 말해 볼까?'};
+  return {index,lead:p.rows.length>1?'같이 하고 싶으면 이렇게 말해도 돼.':'내가 천천히 들려줄게. 듣기만 해도 좋아.'};
+ }
  const when=condition(q,row);
  const lead=when?when+' 이렇게 말해 볼까?':'“'+row.ko+'” 이 말이 마음에 들면 같이 해 볼까?';
  return {index,lead};

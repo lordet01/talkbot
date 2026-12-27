@@ -1,0 +1,11 @@
+[Unit]
+Description=Follow the public TalkyDay main branch
+
+[Timer]
+OnActiveSec=5s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+Unit=talkyday-main.service
+
+[Install]
+WantedBy=timers.target

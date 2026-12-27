@@ -26,9 +26,9 @@ for(const [w,h] of [[390,844],[1024,768],[320,568],[740,375]]){
   let timer;
   Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[],cancel:()=>clearTimeout(timer),speak(u){window.spoken.push(u.text);u.onstart?.({charIndex:0});timer=setTimeout(()=>u.onend?.(),110)}}});
  });
- await p.goto(url,{waitUntil:'domcontentloaded'});
+ await p.goto(new URL('/#developer',url).href,{waitUntil:'domcontentloaded'});
  const click=async(action)=>{
-   const req=/^(learn|reader:|study:|reply:|start)/.test(action)&&!action.endsWith('continuous')?p.waitForResponse(r=>r.url().endsWith(action==='start'?'/api/start':'/api/english')):null;
+   const req=/^(learn|reader:|study:|reply:|text-lab)/.test(action)&&!action.endsWith('continuous')?p.waitForResponse(r=>r.url().endsWith(action==='text-lab'?'/api/start':'/api/english')):null;
    await p.locator('[data-do="'+action+'"]').first().click();
    if(req){const r=await req;assert.equal(r.status(),200);await r.finished()}
    await p.waitForTimeout(60);
@@ -39,7 +39,7 @@ for(const [w,h] of [[390,844],[1024,768],[320,568],[740,375]]){
    assert.ok(metrics[0]<=w&&metrics[1]<=h+1,title+' exceeds the viewport');
    if(metrics[2]<metrics[3]-1)console.log(w,title,'scrollable panel',metrics);
  };
- await click('start');await snap('chat');
+ await click('text-lab');await p.locator('#words').waitFor();await snap('chat');
  await click('learn');await snap('hub');await click('study:today');await snap('test');
  await click('study:hub');await click('study:shelf');await snap('shelf');
  await click('reader:red-ball');await snap('read');await click('study:continuous');

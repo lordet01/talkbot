@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extname } from 'node:path';
 import { loginConfig, accounts, verifyGoogle, digest } from './auth.mjs';
+import {entryLine,landingLine} from './public/landing.js';
 import { begin, view, turn, generate, useCalculation } from './lesson.mjs';
 import { arithmetic, mathLine } from './public/arithmetic.js';
 import { bridge, coach, lessonEvent, summary } from './english.mjs';
@@ -55,12 +56,32 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
  .replace('class="hero sheet pos0"','class="hero sheet pos5"')
  .replace(/<link rel="icon"[^>]*>/,'')
  .replace('</head>','<link rel="stylesheet" href="/live.css"><link rel="icon" type="image/png" href="/icon-192.png">'+
-   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/profiles.css"><link rel="stylesheet" href="/records.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
+   '<link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/guide.css"><link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/profiles.css"><link rel="stylesheet" href="/records.css"><link rel="stylesheet" href="/settings.css"><link rel="stylesheet" href="/tablet.css"><link rel="manifest" href="/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">'+
    '<meta name="apple-mobile-web-app-title" content="토키데이"><meta name="mobile-web-app-capable" content="yes">'+
    '<meta name="author" content="myme.corp.ou"><link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">'+
    '<link rel="preload" href="/talky.webp" as="image"><link rel="preload" href="/media/Things.png" as="image"></head>')
 
  .replace('<script src="app.js"></script>','<script type="module" src="/live.js"></script>');
+const officialOrigin='https://talkyday.xyz';
+const siteDescription='토키데이(TalkyDay)는 토키와 영어로 대화하고 영어책 읽기, 낱말과 파닉스를 연습하는 어린이 영어 학습 웹앱입니다.';
+const officialHtml=html.replace('</head>',`<link rel="canonical" href="${officialOrigin}/">
+<meta name="description" content="${siteDescription}">
+<meta property="og:title" content="토키데이 · TalkyDay">
+<meta property="og:description" content="${siteDescription}">
+<meta property="og:url" content="${officialOrigin}/">
+<meta property="og:image" content="${officialOrigin}/icon-512.png">
+</head>`);
+const robots=[
+ 'User-agent: Daum',
+ 'User-agent: Daum-Preview',
+ 'User-agent: kakaotalk-scrap',
+ 'Disallow: /api/',
+ 'Disallow: /healthz',
+ '',
+ 'User-agent: *',
+ 'Disallow: /',
+ '',
+].join('\n');
 const types={'.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2',
  '.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.m4a':'audio/mp4','.txt':'text/plain','.webmanifest':'application/manifest+json'};
 const failure=(status,message)=>Object.assign(Error(message),{status});
@@ -68,17 +89,39 @@ function response(res,status,data){
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});
  res.end(JSON.stringify(data));
 }
-function serve(req,res,path){
- if(path==='/'||path==='/index.html'){
-   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html);
+function serve(req,res,path,officialSite,release){
+ if(officialSite&&path==='/robots.txt'){
+   res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});return res.end(robots);
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records)\.(?:js|css)|profile-command\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ if(path==='/'||path==='/index.html'){
+   const officialHome=officialSite&&path==='/';
+   if(officialHome)res.removeHeader('X-Robots-Tag');
+   res.setHeader('Content-Type','text/html; charset=utf-8');
+   const page=officialHome?officialHtml:html;
+   if(!release)return res.end(page);
+   res.setHeader('X-TalkyDay-Release',release);
+   res.setHeader('CDN-Cache-Control','no-store');
+   if(req.method==='HEAD')return res.end();
+   return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'"></head>')
+    .replace(/(src|href)="([^"]+\.(?:js|css))"/g,'$1="$2?v='+release+'"'));
+ }
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|speech-gate\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
- const content=readFileSync(url);
  res.setHeader('Content-Type',types[extname(path)]);
- if(path==='/picnic-scenes.jpg'||/^\/(media|fonts)\//.test(path))res.setHeader('Cache-Control','public, max-age=86400');
+ // Reuse large assets within a release, but never keep yesterday's artwork
+ // or voice clips after the app has switched to another release.
+ if(release&&(path==='/picnic-scenes.jpg'||/^\/(media|fonts)\//.test(path))){
+   const tag='"'+release+path+'"';
+   res.setHeader('Cache-Control','public, no-cache, must-revalidate');
+   res.setHeader('CDN-Cache-Control','no-store');
+   res.setHeader('ETag',tag);
+   if(!req.headers.range&&req.headers['if-none-match']===tag){
+     res.writeHead(304);return res.end();
+   }
+ }
+ const content=readFileSync(url);
  const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
  if(range){
    const start=Number(range[1]),end=Math.min(range[2]?Number(range[2]):content.length-1,content.length-1);
@@ -107,7 +150,15 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
  const origin=env.PUBLIC_ORIGIN||'http://127.0.0.1:3400';
  const isLocal=/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
  if(!isLocal&&(!origin.startsWith('https://')||new URL(origin).origin!==origin))throw Error('Invalid PUBLIC_ORIGIN');
+ const publicHost=new URL(origin).host;
+ const officialSite=origin===officialOrigin;
+ const release=env.APP_RELEASE||'';
+ if(release&&!/^[a-zA-Z0-9_-]{1,64}$/.test(release))throw Error('Invalid APP_RELEASE');
+ const legacyOrigin=env.LEGACY_PUBLIC_ORIGIN;
+ const legacyHost=legacyOrigin?.match(/^https:\/\/([a-z0-9-]+\.trycloudflare\.com)$/)?.[1];
+ if(legacyOrigin&&(!legacyHost||isLocal||legacyHost===publicHost))throw Error('Invalid LEGACY_PUBLIC_ORIGIN');
  const auth=loginConfig(env);
+ const loginRequired=!!auth||officialSite;
  const rtc=calls(env,transport);
  const users=accounts(env.DB_FILE||':memory:',!isLocal);
  const conversations=new Map(),limits=new Map(),inFlight=new Set();
@@ -142,7 +193,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     profileVersion:u.learner?digest(JSON.stringify(profiles)):null};
  }
  function profile(u){
-   return {loggedIn:!!u.learner,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
+  return {loggedIn:!!u.learner,loginRequired,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
       ...registry(u),
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
@@ -175,9 +226,14 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
     'Content-Security-Policy':csp,'Permissions-Policy':'microphone=(self), camera=(), geolocation=()',
     'Cross-Origin-Opener-Policy':'same-origin-allow-popups','Referrer-Policy':'strict-origin-when-cross-origin',
     'X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow'}))res.setHeader(k,v);
+  if(legacyHost&&req.headers.host===legacyHost&&(req.method==='GET'||req.method==='HEAD')){
+    if(!req.url.startsWith('/'))throw failure(400,'PATH');
+    res.writeHead(301,{Location:origin+req.url});
+    return res.end();
+  }
   if(path==='/healthz')return response(res,200,{ok:true});
-  if(req.headers.host!==new URL(origin).host)throw failure(421,'HOST');
-  if(req.method==='GET'||req.method==='HEAD')return serve(req,res,path);
+  if(req.headers.host!==publicHost)throw failure(421,'HOST');
+  if(req.method==='GET'||req.method==='HEAD')return serve(req,res,path,officialSite,release);
   if(req.method!=='POST'||!path.startsWith('/api/'))throw failure(405,'METHOD');
   if(req.headers.origin!==origin||req.headers['x-dorani']!=='web')throw failure(403,'ORIGIN');
   limit('total',360);
@@ -186,9 +242,11 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   const send=x=>response(res,200,x);
   if(path==='/api/session'){
    if(!u){limit('new',65);u=users.create(res)}
+   else users.renew(req,res,u);
    return send(profile(u));
   }
   if(!u)throw failure(401,'SESSION');
+  if(loginRequired&&!u.learner&&path!=='/api/google'&&path!=='/api/logout')throw failure(403,'LOGIN');
   if(path==='/api/history/export'&&u.learner)limit('exports:'+u.account,240);
   else if(path==='/api/history/append'&&u.learner)limit('writes:'+u.account,180);
   else limit(u.id,75);
@@ -274,7 +332,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   }
   if(path==='/api/start'){
    rtc.close(u);
-   const state=begin(u);
+   const state=begin({...u,welcome:true});
    const {rev,profile:saved}=users.course.read(u);
    const p=tune(u,saved);
    state.english=coach(p);
@@ -380,7 +438,16 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
      data.reply.trim()&&typeof data.answerId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(data.answerId);
     if(pair&&chat.answers.has(data.answerId))return send({turns:u.turns,growth:badge(u)});
     const count=data.completed===true?1:0;
-    if(data.calculation){
+    if(data.landing&&!data.calculation){
+      // Only accept locally authored stages when switching from voice to text.
+      const next=landingLine(data.landing.stage,data.landing.topic,buddy);
+      const stage=data.landing.stage;
+      if(!next||typeof stage!=='string'||(lang===2)!==(stage==='japanese')||(lang===3)!==(stage==='mandarin')||
+         lang===0&&(next.samples?.length||stage==='picnic'))throw failure(400,'CHOICE');
+      const picnic=stage==='picnic';
+      Object.assign(state,{reply:next,step:picnic?0:3,last:null,pending:null,topic:null,immersion:picnic||stage==='englishChat'});
+      state.history=[...state.history,{role:'assistant',content:next.text}].slice(-6);
+    }else if(data.calculation){
       const {kind,expr,ask}=data.calculation;
       if(kind==='unclear'||kind==='zero')useCalculation(state,mathLine({kind},lang));
       else{
@@ -389,11 +456,20 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
         if(ask===true)checked.math.kind='ask';
         useCalculation(state,mathLine(checked.math,lang));
       }
-    }else if(count&&typeof data.reply==='string'&&data.reply.trim()){
+    }else if((count||data.chatStage==='rest'||data.chatStage==='chat')&&typeof data.reply==='string'&&data.reply.trim()){
       const reply=data.reply.trim().slice(0,300);
-      state.reply={text:reply,ko:'',examples:[],study:!!state.reply?.study&&lang===1};state.topic=null;state.step=3;state.pending=null;state.last=null;
+      const prior=state.reply;
+      state.reply={text:reply,ko:'',examples:[]};state.topic=null;state.step=3;state.pending=null;state.last=null;
+      if(lang<=1&&!data.immersion&&['rest','chat'].includes(data.chatStage)){
+       state.reply.landing={stage:data.chatStage,topic:prior?.landing?.topic||'hello'};
+      }else if(prior?.study&&lang===1)state.reply.study=true;
       state.history=[...state.history,{role:'assistant',content:reply}].slice(-6);
     }
+    if(!data.landing&&state.reply?.landing&&(lang!==state.lang||buddy!==state.buddy)){
+      state.reply=lang===1&&data.immersion?landingLine('englishChat'):entryLine(lang,buddy);
+      state.step=3;
+    }
+    if(!data.landing&&typeof data.immersion==='boolean')state.immersion=lang===1&&data.immersion;
     state.lang=lang;state.buddy=buddy;
     users.credit(u,pair?'talk':null,()=>users.save(u,state,count));
     if(pair)chat.answers.add(data.answerId);

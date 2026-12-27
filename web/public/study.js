@@ -34,7 +34,7 @@ export function studyCommand(text,u){
  }
  return null;
 }
-export function studyScreen({unit:u,study:d,samples='',gloss='',btn,esc,icon,playButton,voiceButton,answerForm,loggedIn,active,offer,manual}){
+export function studyScreen({unit:u,study:d,samples='',gloss='',btn,esc,icon,playButton,voiceStatus=()=>'',answerForm='',offer}){
  const {kind:k,progress:g}=u;
  const b=(action,text,style='')=>btn('study:'+action,text,'learn-button '+style);
  const row=content=>'<div class="learn-row">'+content+'</div>';
@@ -43,17 +43,19 @@ export function studyScreen({unit:u,study:d,samples='',gloss='',btn,esc,icon,pla
  const level=n=>'Lv. '+n;
  const primary=b('today',d.next==='test'?(d.active?'이어서 풀기':'레벨 찾기 시작'):names[d.next]+' 시작','go');
  const head=(title,tag='')=>'<div class="learn-head">'+(k==='hub'?bookIcon:b('hub','‹ 오늘의 영어','plain'))+'<strong>'+esc(title)+'</strong><span>'+esc(tag)+'</span>'+b('leave',icon('close')+'<span class="visually">대화로 돌아가기</span>','plain exit')+'</div>';
- const save=loggedIn?'진단 결과와 복습 일정, 읽은 쪽은 이 프로필에 저장돼요.':'로그인 전에는 임시로 저장해요. 로그인하면 계정 기록으로 바뀌어요.';
- const wrap=body=>'<section class="studio '+k+'" aria-label="오늘의 영어">'+(offer?'<p class="voice-offer">'+icon('volume')+esc(offer.text)+'</p>':'')+body+(active&&!['test','scene','check','vocab','phonics','feedback'].includes(k)?manual?voiceButton():btn('voice','마이크 끄기','learn-button'):'')+'</section>';
+ const wrap=body=>'<section class="studio '+k+'" aria-label="오늘의 영어">'+(offer?'<p class="voice-offer">'+icon('volume')+esc(offer.text)+'</p>':'')+body+(k==='care'?'':voiceStatus())+'</section>';
  if(k==='hub'){
-  const plan=d.active?'지난번에 '+d.active.done+'문제까지 풀었어.':!d.result?'듣기부터 말하기까지 15문제. 중간에 쉬어도 돼.':
+  const plan=d.active?'지난번에 하던 놀이를 이어서 해 볼까?':!d.result?'같이 듣고, 그림도 찾고, 말해 보자! 중간에 쉬어도 돼.':
    '오늘의 책 · '+d.book.title+'　복습 '+d.review.due+'개';
   return wrap(head('오늘의 영어',d.result?level(d.result.level)+' · '+d.stage:'')+
    '<div class="learn-feature"><div>'+h(d.next==='test'?'나한테 맞는 영어 찾기':skills[d.result.focus]+'부터 차근차근')+note(plan)+'</div>'+primary+'</div>'+
    '<div class="learn-menu">'+b('shelf',bookIcon+'영어 책장')+b('vocab','낱말 놀이')+b('phonics','파닉스')+b('scene','역할놀이')+'</div>'+
-   row((d.attempts?b('review','낱말 복습','plain'):'')+(d.result?b('report','내 진단 결과','plain'):'')+note(save)));
+   row((d.attempts?b('review','낱말 복습','plain'):'')+(d.result?b('report','보호자용 결과 보기','plain'):'')));
  }
  if(k==='report'){
+  if(u.finished)return wrap(head('같이 읽자','')+
+   h('같이 놀아서 즐거웠어! 이 책을 읽어 볼까?')+h(d.book.title,'en')+note(d.book.ko)+
+   row(btn('reader:'+d.book.id,'같이 읽기','learn-button go')+b('shelf','다른 책 보기')+b('report','보호자용 결과 보기','plain')));
   const r=d.result;
   const scores=Object.entries(skills).map(([key,title])=>{
    const e=r.evidence[key],missing=r.unassessed.includes(key);
@@ -62,7 +64,6 @@ export function studyScreen({unit:u,study:d,samples='',gloss='',btn,esc,icon,pla
   return wrap(head('내 진단 결과',r.provisional?'임시 추천':'수업 추천')+
    h(level(r.level)+'  '+d.stage+' · '+skills[r.focus]+' 연습부터')+
    '<div class="learn-grades">'+scores+'</div>'+
-   note('말하기 음성 응답 '+r.evidence.speaking.voice+'개 · 글로 쓴 답은 표현력만 참고해요. 발음 점수는 매기지 않아요.')+
    note('추천 책  '+d.book.title+'　·　읽은 책 '+d.read+'편　·　복습할 낱말 '+d.review.due+'개')+
    row(primary+b('shelf','책장 보기')+b(d.active?'test':'retest',d.active?'진단 이어서':'다시 진단하기','plain')));
  }
@@ -85,12 +86,9 @@ export function studyScreen({unit:u,study:d,samples='',gloss='',btn,esc,icon,pla
   row((g.done>1?b('back','이전 쪽'):b('shelf','책장'))+b('forward',g.done===g.total?'이야기 퀴즈':'다음 쪽  ›','go')));
  if(k==='care')return wrap(header+main+row(b('leave','대화로')+btn('home','오늘은 여기까지','learn-button go')));
  if(feedback)return wrap(header+main+(u.followUp?'<div class="talk-question" lang="en">'+esc(u.followUp)+'</div>'+(gloss?note(gloss):''):'')+samples+row(replay+b('talk','이어서 이야기하기','go')+b(k==='scene'?'scene':u.mode==='read'?'shelf':u.mode,k==='scene'?'다음 역할놀이':u.mode==='read'?'다른 책':'하나 더'))+
-   '<div class="learn-input">'+answerForm+(loggedIn?voiceButton():'')+'</div>');
+   answerForm);
  const choices=(u.choices||[]).map((x,i)=>btn('reply:'+i,esc(x),'learn-choice'+(/[^\x00-\x7F]/u.test(x)?' picture':''))).join('');
- const showForm=!choices||active||loggedIn||!test;
- const support=showForm?'<div class="learn-input">'+answerForm+(loggedIn?voiceButton():note('소리 내어 말해 보고, 글로 써 봐. 실시간 음성은 보호자 로그인 후 체험할 수 있어.'))+'</div>':'';
  return wrap(header+'<div class="learn-split"><div>'+main+
   row(replay+(k==='check'?b('back','책 보기'):!u.help&&(!test||show)?b('hint',help,'plain'):'')+b('skip','건너뛰기','plain'))+
-  (show?note('글로 보면 도움을 받은 문제로 기록해요.'):'')+
-  '</div><div>'+(choices?'<div class="learn-picks">'+choices+'</div>':'')+samples+support+'</div></div>');
+  '</div><div>'+(choices?'<div class="learn-picks">'+choices+'</div>':'')+samples+answerForm+'</div></div>');
 }

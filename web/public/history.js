@@ -150,14 +150,13 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
    body=rec.rows.map(line).join('');
    if(confirm)foot='<b>이 대화를 계정에서 지울까요?</b>'+btn('log:cancel','취소','log-link')+btn('log:remove','삭제','log-remove');
    else{
-    foot='<span>내보내기</span>'+btn('log:txt','TXT','log-link','aria-label="텍스트로 내보내기"')+
-     btn('log:csv','CSV','log-link','aria-label="CSV로 내보내기"');
+    foot=btn('log:txt','대화 내려받기','log-link');
     if(!now)foot+=btn('log:confirm','삭제','log-remove');
     if(now&&live.failed)foot+=btn('log:retry','저장 재시도','log-link');
    }
   }
   if(!user?.loggedIn)notice='<div class="log-note">로그인하면 새 대화가 시작돼요. 지금 기록은 먼저 내려받으세요.'+(user?.auth?btn('log:login','로그인','log-link'):'')+'</div>';
-  else if((now||archive)&&!user.historyEnabled&&!live?.removed)notice='<div class="log-note">지금부터 대화 글과 음성 인식문을 이 프로필에 저장해요. 현재 대화도 포함해요.'+btn('log:on','저장 켜기','log-link')+'</div>';
+  else if((now||archive)&&!user.historyEnabled&&(archive||!live?.removed))notice='<div class="log-note">지금부터 대화 글과 음성 인식문을 이 프로필에 저장해요. 녹음은 남기지 않아요.'+(live?' 현재 대화도 포함해요.':'')+btn('log:on','저장 켜기','log-link')+'</div>';
   else if(archive&&user.historyEnabled)foot='<span>프로필에 저장 중</span>'+btn('log:off','저장 끄기','log-link');
   panel.innerHTML='<div class="log-top"><div><strong>'+title+'</strong>'+(now||child?'<small class="log-status">'+(child?esc(child.name)+(now?' · ':''):'')+(now?status():'')+'</small>':'')+'</div>'+nav+
    btn('log:close',icon('close'),'log-close','aria-label="기록 접기"')+'</div>'+notice+
@@ -196,9 +195,9 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
   if(op==='login'){toggle(false);login();return}
   if(op==='retry'){await flush();render();return}
   if(op==='confirm'||op==='cancel'){confirm=op==='confirm';render();return}
-  if(op==='txt'||op==='csv'){
+  if(op==='txt'){
    if(!rec)return;
-   const blob=new Blob(['\ufeff',formatHistory(rec,names,langs,op)],{type:op==='txt'?'text/plain;charset=utf-8':'text/csv;charset=utf-8'});
+   const blob=new Blob(['\ufeff',formatHistory(rec,names,langs,op)],{type:'text/plain;charset=utf-8'});
    const link=document.createElement('a');
    link.href=URL.createObjectURL(blob);
    const d=new Date(rec.started);
@@ -243,6 +242,11 @@ export function makeHistory({api,profile,state,names,langs,esc,btn,icon,toast,lo
    await flush(rec);
    return !rec?.failed||rec.removed||!profile()?.historyEnabled;
   },get open(){return !panel.hidden},
+  archive(){
+   if(panel.hidden)toggle(true);
+   if(mode!=='list')showList();
+   panel.querySelector('.log-close')?.focus({preventScroll:true});
+  },
   toggle(){toggle(panel.hidden)},
   reset(){toggle(false);clearTimeout(live?.retry);live=null},
   begin(data){

@@ -13,6 +13,10 @@ const firebaseKeys=createRemoteJWKSet(new URL('https://www.googleapis.com/servic
 const googleKeys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 export const digest=s=>createHash('sha256').update(s).digest('hex');
 const random=()=>randomBytes(32).toString('base64url');
+// Keep the opaque device cookie and the server's expiry in step. The same
+// session ID binds ongoing conversations, history and other open tabs.
+const daySeconds=24*60*60;
+export const deviceSeconds=400*daySeconds;
 
 export function loginConfig(env) {
  if(env.FIREBASE_PROJECT && env.FIREBASE_API_KEY && env.FIREBASE_APP_ID) {
@@ -101,15 +105,24 @@ export function accounts(path,secure) {
  function cookie(res,value,age){
    res.setHeader('Set-Cookie',name+'='+value+'; HttpOnly; Path=/; SameSite=Lax; Max-Age='+age+(secure?'; Secure':''));
  }
+ const tokenFrom=req=>(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
  function read(req){
-   const id=digest((req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'');
+   const id=digest(tokenFrom(req));
    const guest=guests.get(id);
    if(guest?.expires>Date.now())return {id,...guest};
    return session.get(id,Date.now());
  }
+ const extend=db.prepare('UPDATE sessions SET expires=? WHERE id=? AND expires>?');
+ function renew(req,res,user){
+   const now=Date.now();
+   if(!user?.learner||user.expires>now+(deviceSeconds-daySeconds)*1000)return;
+   const token=tokenFrom(req);
+   if(!token||digest(token)!==user.id)return;
+   if(extend.run(now+deviceSeconds*1000,user.id,now).changes)cookie(res,token,deviceSeconds);
+ }
  function create(res,account){
    const token=random(),id=digest(token);
-   const ttl=account?604800:7200,expires=Date.now()+ttl*1000;
+   const ttl=account?deviceSeconds:7200,expires=Date.now()+ttl*1000;
    if(account){
      atomic(()=>db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(id,login(account),expires));
    }else{
@@ -168,5 +181,5 @@ export function accounts(path,secure) {
    });
  }
  const history=archive(db),letters=letterStore(db,growth);
- return {history,letters,course:courses(db,guests),support:supportStore(db,guests),profiles,growth,rewards,credit,read,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
+ return {history,letters,course:courses(db,guests),support:supportStore(db,guests),profiles,growth,rewards,credit,read,renew,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
 }

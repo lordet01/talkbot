@@ -8,6 +8,8 @@
 
 [Cambridge English의 유아·초급 평가 구성](https://www.cambridgeenglish.org/exams-and-tests/qualifications/young-learners/paper/starters/format/)에서 그림, 짧은 낱말, 구두 응답을 함께 쓰는 방식을 참고했다. 소리와 철자의 관계를 읽기 이해와 별도로 다루는 데 [EEF의 파닉스 자료](https://educationendowmentfoundation.org.uk/education-evidence/teaching-learning-toolkit/phonics)를 참고했다. 문항 50개, 답안 규칙, 추천 기준은 토키데이용으로 새로 작성했다. 공인 시험의 문항이나 등급표를 가져오지 않았다.
 
+문항을 넘길 때는 바로 다음 놀이를 보여 준다. 답이 불분명했는지, 글이나 예시를 보았는지는 내부 진단에만 반영한다. 마지막에는 함께 읽을 책이 나오고, 세부 결과는 **보호자용 결과 보기**에서 확인한다.
+
 ## 아이가 실제로 하는 일
 
 듣기, 낱말, 소리와 글자, 말하기, 읽기 순서로 한 문항씩 진행한다. 이 순서를 세 번 반복해 총 15문항을 제시한다. 이전에 잘한 영역만 어려워진다. 보기의 위치는 검사마다 섞고, 같은 영역에서는 세 번에 걸쳐 각 자리가 한 번씩 정답이 된다. 이미 진행한 검사로 돌아오면 보기의 순서를 유지한다.

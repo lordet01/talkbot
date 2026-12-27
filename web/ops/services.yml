@@ -29,9 +29,11 @@ services:
     networks: [edge,private]
     env_file: ["./auth.env"]
     environment:
+      APP_RELEASE: ${RELEASE:?}
       PORT: "3400"
       BIND: "0.0.0.0"
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?}
+      LEGACY_PUBLIC_ORIGIN: ${LEGACY_PUBLIC_ORIGIN:-}
       DB_FILE: /data/learners.sqlite
       MODEL_URL: http://tutor:8080
     volumes: ["./data:/data"]

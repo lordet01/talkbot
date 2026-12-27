@@ -1,8 +1,3 @@
-.account{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;justify-content:space-between;background:var(--foam);padding:12px 15px;border-radius:19px}
-.account>div{flex:1;min-width:130px}
-.account b{font-size:1.05rem;color:var(--dark)}
-.account small{display:block;color:#476359;line-height:1.45;margin-top:3px;font-weight:600;font-size:.9rem}
-.account button.tertiary{font-size:1rem;background:#fffefa;padding:8px 14px;border-radius:25px;min-height:44px}
 .information{display:grid;gap:14px;font-size:1.05rem;line-height:1.65}
 .information ul{margin:0;padding-left:22px;line-height:1.8}
 .information>.pill,.permissions .pill{justify-content:center;min-height:52px}
@@ -71,7 +66,6 @@
 /* Conversation notebook */
 .log-toggle,.log-link,.log-remove,.log-close{color:var(--green);border-radius:24px;gap:7px;font-weight:800;min-height:42px;padding:6px 12px}
 .log-toggle[aria-expanded=true],.log-toggle:hover,.log-link:hover,.log-close:hover{background:var(--foam)}
-.log-settings{width:100%;justify-content:center}
 #history{width:100%;min-width:0;display:flex;flex-direction:column;background:#fffdf8;border:1.5px solid var(--edge);box-shadow:0 5px 0 var(--edge);border-radius:28px;height:clamp(412px,72vh,755px);overflow:hidden}
 .log-top,.log-foot,.log-note{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .log-top{padding:14px 15px 13px 21px;border-bottom:1px solid var(--edge);background:#fff}
@@ -421,7 +415,6 @@ html #app:not(.welcome) .brand.child-brand{min-width:0;padding:0;font-size:1rem}
 #app.welcome .brand{flex:none}
 #app .tools .profile-chip{max-width:100%;min-width:0}
 #app .profile-chip .profile-name{min-width:0}
-#dialog .profile-link{background:#fff1d3;color:#745023}
 @media(max-width:550px){
  html:not(.tablet) #app .top .profile-chip{min-height:41px;gap:4px;padding:3px 8px 3px 4px}
  html:not(.tablet) #app .top .profile-face{width:32px;height:32px}

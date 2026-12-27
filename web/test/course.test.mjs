@@ -11,9 +11,10 @@ import {placementExample} from '../public/placement.js';
 import {books} from '../public/readers.js';
 
 // Exercise real HTTP, cookies and SQLite. Only the external identity verifier is stubbed.
-async function fixture(t){
+async function fixture(t,offline=false){
  const dir=mkdtempSync(join(tmpdir(),'talkyday-course-'));
  const env={PUBLIC_ORIGIN:'https://dorani.example',GOOGLE_CLIENT_ID:'123-example.apps.googleusercontent.com',DB_FILE:join(dir,'course.sqlite')};
+ if(offline)delete env.GOOGLE_CLIENT_ID;
  let server;
  async function restart(){
   if(server){server.close();await once(server,'close')}
@@ -80,6 +81,7 @@ test('diagnostic keys stay private, invalid input leaves the trial open, study c
  const reply=await act('answer',{mode:'text',input:phrase});
  assert.equal(reply.unit.progress.done,1);
  assert.equal(profile('a').exam.trials[0].outcome,'unclear');
+ assert.equal(reply.unit.notice,undefined);
  assert.doesNotMatch(JSON.stringify([profile('a'),reply,care]),/PurpleKite|lavender|مرحبا/);
 });
 
@@ -125,6 +127,10 @@ test('cross-device stale submissions cannot advance twice, erasure revokes all s
  assert.equal(profile('a'),null);
  assert.equal((await login('a')).start.study.active,null);
  assert.equal((await b.act('skip')).unit.progress.done,1);
+});
+
+test('an unconfigured local preview keeps guest lessons separate',async t=>{
+ const {login}=await fixture(t,true);
  const guest=await login();
  await guest.act('test');
  await guest.act('skip');

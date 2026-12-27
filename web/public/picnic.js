@@ -12,7 +12,8 @@ export function picnicStrip(p){
   '" title="'+name+'" aria-hidden="true" style="--scene-x:'+((index%3)*50)+'%;--scene-y:'+(Math.floor(index/3)*100)+'%"></span>').join('');
  const wear=p.wear==='hat'?' · 모자':p.wear==='scarf'?' · 목도리':'';
  const label=p.finished?'소풍 그림 6개 완성':p.scene+' 그림 조각 '+p.within+'/3';
- return '<div class="picnic-strip" role="status" aria-label="'+label+wear+'"><div class="picnic-icons">'+scenes+'</div><b>'+label+wear+'</b></div>';
+ const progress=p.finished?'<span>소풍 그림 6개 </span>완성':'<span>'+p.scene+' 그림 조각 </span>'+p.within+'/3';
+ return '<div class="picnic-strip" role="status" aria-label="'+label+wear+'"><div class="picnic-icons">'+scenes+'</div><b>'+progress+(wear?'<span>'+wear+'</span>':'')+'</b></div>';
 }
 export function outfitMarkup(wear){
  if(wear==='hat')return '<svg class="picnic-wear hat" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(11 11) scale(.78 .65) rotate(-10 50 24)"><path d="M33 24q2-2 4-2l4-11q1-3 5-3h12q4 0 5 3l3 11q4 1 5 4-17 6-38-2Z" fill="#18836b" stroke="#17644f" stroke-width="1.2"/><path d="M39 19q12 3 25 1l1 3q-13 3-27-1Z" fill="#f4bd59"/><path d="M45 10q3-1 8-1" fill="none" stroke="#fff2bf" stroke-width="1.3" stroke-linecap="round"/></g></svg>';
