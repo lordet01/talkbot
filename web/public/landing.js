@@ -170,6 +170,7 @@ const everyday=[
  ['노란색','yellow'],['파란색','blue'],['빨간색','red'],['초록색','green'],['보라색','purple'],
  ['분홍색','pink'],['하얀색','white'],['주황색','orange'],['검은색','black'],['회색','gray']
 ].sort((a,b)=>b[0].length-a[0].length);
+export const topicGlossary=everyday.map(([ko])=>ko).join(', ');
 const topicParticle=ko=>(ko.charCodeAt(ko.length-1)-44032)%28?'은':'는';
 const wordPatterns=everyday.map(([ko,en])=>[
  new RegExp('(?:^|[^a-z])'+en+'(?:s|es)?(?:[^a-z]|$)'),

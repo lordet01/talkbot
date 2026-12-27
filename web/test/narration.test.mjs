@@ -601,3 +601,60 @@ test('only a working microphone filter replaces server suppression during a topi
  processor.onprocessorerror();
  assert.equal(stage('phrase').type,'near_field');
 });
+
+test('shy listeners can speak softly before returning to bilingual word practice',async t=>{
+ const {sent}=await fixture(t);
+ Mic.subject({landing:{stage:'watch'}});
+ let input=sent.at(-1).session.audio.input;
+ assert.match(input.transcription.prompt,/수줍/);
+ assert.equal(input.transcription.language,undefined);
+ assert.equal(input.noise_reduction.type,'near_field');
+ Mic.subject({landing:{stage:'word',topic:'dog'}});
+ input=sent.at(-1).session.audio.input;
+ assert.equal(input.transcription.language,undefined);
+ assert.equal(input.noise_reduction.type,'near_field');
+});
+
+test('a low confidence isolated repetition only models the authored word on a single close turn',async t=>{
+ const {processor,emit,events,tick}=await fixture(t,false,TALKY,true);
+ Mic.subject({landing:{stage:'word',topic:'dog'}});
+ function send(item_id,transcript,near=true){
+  tick(1250);
+  emit('input_audio_buffer.speech_started',{item_id});
+  for(let i=0;i<12;i++){
+   tick(20);
+   processor.port.onmessage({data:{db:near?-19:-62,limit:-40,active:near}});
+  }
+  tick(510);
+  emit('input_audio_buffer.speech_stopped',{item_id});
+  emit('conversation.item.input_audio_transcription.completed',{item_id,transcript,logprobs:[{token:transcript,logprob:-2}]});
+ }
+ send('wrong','cat.');
+ send('more','dog food');
+ send('far','dog.',false);
+ assert.equal(events.some(e=>e.modelOnly),false);
+ send('same','Dog.');
+ const matches=events.filter(e=>e.modelOnly);
+ assert.equal(matches.length,1);
+ assert.equal(matches[0].local,true);
+ assert.deepEqual(matches[0].itemIds,[]);
+ assert.equal(matches[0].transcript,'Dog.');
+});
+
+test('a new topic in Korean follows the preceding language while English practice stays bilingual',async t=>{
+ const {sent}=await fixture(t);
+ const hear=stage=>{
+  Mic.subject({landing:{stage,topic:'dog'}});
+  return sent.at(-1).session.audio.input.transcription;
+ };
+ Mic.remember('토키야','안녕');
+ Mic.remember('조금 수줍어','괜찮아.');
+ assert.equal(hear('restHello').language,'ko');
+ assert.equal(hear('word').language,undefined);
+ Mic.remember('Dog','강아지!');
+ assert.equal(hear('phrase').language,'ko');
+ assert.doesNotMatch(hear('phrase').prompt,/수줍어|토키야|Dog/);
+ Mic.remember('How are you?','');
+ Mic.remember('I like birds','정말?');
+ assert.equal(hear('phrase').language,undefined);
+});

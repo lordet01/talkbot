@@ -369,3 +369,59 @@ test('a child may decline English or ask the teacher a personal question without
  assert.notEqual(stage('동생은 뭐 좋아해?'),'favourite');
  assert.notEqual(stage('영어 실력이 좋아'),'rest');
 });
+
+test('a second acoustic pace can back up a lost consonant but never replace an unrelated subject',async()=>{
+ const {recoverWord}=await import('../public/speech-repair.js');
+ const first={text:'나 고양이가 좋아',cost:.09,margin:.029,ratio:.84};
+ const both={...first,check:{...first,ratio:.97}};
+ const hear=(raw,hit=both)=>recoverWord(hit,raw,'phrase','기차');
+ assert.equal(hear('나 보양이가 좋아'),both.text);
+ assert.equal(hear('나 보양이가 좋아',first),null);
+ assert.equal(hear('나 보양이가 좋아',{...first,check:{...first,text:'강아지가 좋아'}}),null);
+ for(const raw of ['나 고양이 말고 사자가 좋아','나 강아지가 좋아','나는 오이가 좋아','나는 쿠키가 좋아','나는 피자가 좋아','나는 기차가 좋아','그만','이름은 보양이'])
+  assert.equal(hear(raw),null,raw);
+ const wish={text:'그냥 듣고 싶어',cost:.105,margin:.01,ratio:.95};
+ assert.equal(hear('그냥 듣고 싶어',{...wish,check:{...wish,text:'그냥 먹고 싶어',margin:.05}}),null);
+ assert.equal(recoverWord({...wish,check:{...wish,text:'그냥 먹고 싶어',margin:.05}},'','watch'),null);
+ const noisy={text:'기차가 좋아',ratio:.92,cost:.2,margin:.052};
+ assert.equal(hear('',noisy),null);
+ assert.equal(hear('',{...noisy,check:{text:'버스가 좋아',cost:.18,margin:.008,ratio:.85}}),null);
+ assert.equal(hear('나는 피자가 좋아',{...noisy,check:{text:'버스가 좋아',cost:.18,margin:.008,ratio:.85}}),null);
+});
+
+test('a missing initial consonant requires three matching vowel sequences and no known competing noun',async()=>{
+ const {recoverWord}=await import('../public/speech-repair.js');
+ const hit={text:'기차가 좋아',cost:.13,margin:.06,ratio:.9,check:{text:'기사가 좋아',margin:.009,cost:.12,ratio:.89}};
+ assert.equal(recoverWord(hit,'이파가 좋아','restHello'),hit.text);
+ for(const raw of ['비파가 좋아','치타가 좋아','기타가 좋아','피파가 좋아','이 차가 좋아','이 사과가 좋아','아기가 좋아','기사가 좋아','친구 이파가 좋아','이파가 더 좋아','이파가 싫어'])
+  assert.equal(recoverWord(hit,raw,'restHello'),null,raw);
+ assert.equal(recoverWord({...hit,check:{...hit.check,text:'토끼가 좋아'}},'이파가 좋아','restHello'),null);
+});
+
+test('a vocative can complete a split greeting, but a mixed command must not disappear',async()=>{
+ const {greetingFragment}=await import('../public/speech-repair.js');
+ const hit={text:'안뇽 토키야',cost:.093,margin:.03};
+ for(const raw of ['Hello, 선생님. 토키야.','네 토키야','안녕. 토키야!'])
+  assert.equal(greetingFragment(hit,'start',raw,'토키야.'),true,raw);
+ for(const raw of ['그만 토키야','네 아파 토키야','친구랑 놀자 토키야','123 토키야','잘 가 토키야'])
+  assert.equal(greetingFragment(hit,'start',raw,'토키야'),false,raw);
+ assert.equal(greetingFragment(hit,'phrase','yes 토키야','토키야'),false);
+ assert.equal(greetingFragment({...hit,margin:.01},'start','yes 토키야','토키야'),false);
+});
+
+test('short nouns and brief acknowledgements cannot trigger a long inferred turn',async()=>{
+ const {recoverWord}=await import('../public/speech-repair.js');
+ const hit={text:'기차가 좋아',cost:.128,ratio:.86,margin:.06,
+  check:{text:'기사가 좋아',margin:.009,cost:.11,ratio:.85},distances:{'기타':.06,'비파':.135}};
+ const recover=raw=>recoverWord(hit,raw,'restHello');
+ assert.equal(recover('기타가 좋아'),null);
+ assert.equal(recover(''),null);
+ assert.equal(recover('비파가 좋아'),hit.text);
+ assert.equal(recover('그만 비파가 좋아'),null);
+ const wish={text:'그냥 듣고 싶어',start:0,end:1750,cost:.085,ratio:.94,margin:.016};
+ wish.check={...wish,margin:.012};
+ assert.equal(recoverWord(wish,'네.','watch'),wish.text);
+ assert.equal(recoverWord({...wish,end:600},'네.','watch'),null);
+ assert.equal(recoverWord(wish,'응','word'),null);
+ assert.equal(recoverWord({...wish,check:null},'네','watch'),null);
+});

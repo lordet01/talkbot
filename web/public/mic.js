@@ -1,7 +1,7 @@
-import {recoverWord,contextQuestion,soundFragment,playSound} from './speech-repair.js';
+import {greetingFragment,recoverWord,contextQuestion,soundFragment,playSound} from './speech-repair.js';
 import {androidMedia,microphone,speakerSession} from './phone-audio.js';
 import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
-import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,recognitionInput,vocabulary,storyAnimal,storyGlossary} from './landing.js';
+import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,recognitionInput,topicGlossary,vocabulary,storyAnimal,storyGlossary} from './landing.js';
 import {TALKY,isFriend,voiceDirection,narrationDirection} from './friends.js';
 // The server negotiates a single call. Opus and the event channel stay on WebRTC.
 export const Mic=(()=>{
@@ -259,15 +259,22 @@ export const Mic=(()=>{
   // A new topic has no fixed vocabulary or expected answer.
   const short=practice&&!!word;
   const asking=!!word&&['invite','justSound'].includes(stage);
-  const play=opening||stage==='listeningOnly'||sound||asking;
+  const gentle=stage==='listeningOnly';
+  const play=opening||gentle||sound||asking;
+  // A Korean conversation may include short English repetitions.
+  // Use only the script of recent turns, never their content, as a hint.
+  const recent=c.recent?.slice(-4)||[];
+  const nativeTopic=openTopic&&recent.filter(t=>/[가-힣]/.test(t.child)).length>=2&&
+   !recent.some(t=>/[一-鿿ぁ-ヿ]/.test(t.child)||/[a-z]+\s+[a-z]+/i.test(t.child));
   const filtered=openTopic&&!!c.meter?.filtered;
-  if((c.cue||'')===cue&&!!c.soundPlay===play&&!!c.practice===short&&!!c.asking===asking&&!!c.filtered===filtered)return;
-  c.cue=cue;c.soundPlay=play;c.practice=short;c.asking=asking;c.filtered=filtered;
+  if((c.cue||'')===cue&&!!c.soundPlay===play&&!!c.practice===short&&!!c.asking===asking&&!!c.filtered===filtered&&!!c.nativeTopic===nativeTopic)return;
+  c.cue=cue;c.soundPlay=play;c.practice=short;c.asking=asking;c.filtered=filtered;c.nativeTopic=nativeTopic;
   const base=c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy});
   const effects=sound?' 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
   const book=['bookChat','bookCheck'].includes(stage)?' 책에 나오는 등장인물을 들을 수 있어요. 예를 들어 강아지, 토끼, 고양이, 공룡, 사람. 없는 말은 쓰지 마세요.':'';
   let prompt;
-  if(openTopic)prompt='아이와 한국어로 좋아하는 것, 하고 싶은 것을 이야기하고 있습니다. 말하는 사람의 첫 음절과 명사를 듣고 그대로 적으세요. 새 주제나 거절, 선생님에게 하는 질문도 들리는 대로 적으세요. 영어는 영어로 적으세요. 발음이 서툴어도 들리지 않는 말은 넣지 마세요. Ignore distant voices. Never translate.';
+  if(stage==='watch')prompt='선생님 앞에서 조금 수줍은 어린이가 한국어로 짧게 대답합니다. 같이 놀고 싶은지, 쉬거나 듣고 싶은지, 거절하거나 다른 얘기를 하는지 들린 대로 받아쓰세요. 들리지 않는 내용은 적지 마세요. 영어는 영어로 적으세요.';
+  else if(openTopic)prompt='가까이서 한국어로 영어 선생님과 대화하는 어린이입니다. 좋아하는 동물, 탈것, 색깔, 음식 등 관심사를 얘기하거나 영어 공부를 거절할 수 있습니다. 첫 음절과 받침을 듣고 새로운 주제도 그대로 적으세요. 짧은 영어는 영어로 적으세요. 주변 소리는 빼고 들리는 말만 적으세요. Never guess or translate.';
   else if(asking)prompt='현재 화제는 '+cue+'. 우리말로 이야기하며 영어 낱말을 알아보는 중입니다. 아이가 무엇을 영어로 어떻게 부르는지 물을 수 있습니다. 첫 음절과 조사에 유의하세요. 다른 언어, 다른 주제, 거절도 들린 그대로 적으세요. 추측하거나 답하지 마세요. Ignore nearby background voices. Never translate.';
   else if(short)prompt='현재 화제는 '+cue+'. Listen for a short learner utterance. Transcribe English words in English, preserve Korean or a language change as spoken. Include initial consonants. Do not guess or translate. Ignore the teacher and background.';
   else prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
@@ -275,7 +282,8 @@ export const Mic=(()=>{
   // Keep server filtering for the raw track and older Web Audio fallback.
   const input=recognitionInput(prompt,play);
   if(filtered)input.noise_reduction=null;
-  if(asking||stage==='listeningOnly')input.transcription.language='ko';
+  if(nativeTopic)input.transcription.prompt+=' 교실 낱말의 철자 참고: '+topicGlossary+'. 목록 밖의 말도 그대로 적고, 실제로 들리지 않는 단어는 넣지 마세요.';
+  if(asking||gentle||nativeTopic)input.transcription.language='ko';
   updateRecognizer(c,'asr-topic-'+(++c.cueId),input);
  }
  function updateRecognizer(c,event_id,input){
@@ -396,6 +404,10 @@ export const Mic=(()=>{
   resetWord(c);c.handled=performance.now();c.turns.clear();
   const accepted=turns.filter(t=>t.event).map(t=>t.event);
   const raw=turns.map(t=>t.raw).filter(Boolean).join(' ');
+  // Punctuation and confidence on the final verb do not tell us
+  // whether the recognizer heard the beginning of the noun.
+  const uncertainOnset=turns.length===1&&e?.logprobs?.some((token,i)=>
+   i<2&&token.logprob<-.7&&/[가-힣]/.test(token.token));
   const allowed=turns.some(t=>!t.signal?.weak)&&turns.every(t=>!t.overlap&&
    (!t.reason||t.reason==='unclear'||t.reason==='empty'));
   const fragments=turns.length>1;
@@ -406,8 +418,11 @@ export const Mic=(()=>{
    x.end-x.start<3100&&turns.length<=3&&x.margin>.009&&x.cost<.167;
   const sameQuestion=spanning&&x.text.startsWith(c.localTopic||'!')&&x.text.includes(' 영어로 ');
   const singleFragment=spanning&&x.margin>.019&&x.cost<.135&&accepted.length===1&&letters(raw).length<=4;
+  const greeting=turns.length===2&&accepted.length===1&&
+   turns.some(t=>t.reason==='unclear')&&x?.start<=turns.at(-1).start+1150&&
+   x.end-x.start<2200&&greetingFragment(x,c.stage,raw,accepted[0].transcript);
   const aligned=x&&x.end>=turns.at(-1).start&&x.start<=performance.now()&&
-   (!fragments||spanning&&(!raw||!accepted.length||sameQuestion||singleFragment));
+   (!fragments||greeting||spanning&&(!raw||!accepted.length||sameQuestion||singleFragment));
   const closeQuestion=allowed&&turns.length===1&&turns[0].signal?.strong&&!c.expectNumber;
   let repaired=closeQuestion?contextQuestion(raw,c.stage,c.localTopic,!accepted.length,aligned?x:null)||'':'';
   if(!repaired&&aligned&&allowed&&!c.expectNumber){
@@ -419,13 +434,24 @@ export const Mic=(()=>{
    const echoSound=soundFragment(x,raw,c.stage,c.localTopic);
    const conflict=(!echoSound&&named&&!previous&&!sameSound&&!x.text.includes(named[0]))||/말고|대신|아니|싫|하지마|[0-9]/.test(raw);
    const retry=!accepted.length&&turns.length===1&&turns[0].signal?.strong&&turns[0].reason==='unclear';
-   const word=conflict?null:(recoverWord(x,echoSound?'':raw,c.stage,c.localTopic)||
+   const word=conflict?null:(recoverWord(x,echoSound||greeting?'':raw,c.stage,c.localTopic,!!uncertainOnset)||
     (retry&&playSound(x,raw,c.stage,c.localTopic)));
    if(word&&(!accepted.length||letters(raw)!==letters(word))){
     repaired=word;idle(c);
    }
   }
   if(!accepted.length&&!repaired){
+   // A learner who may have just echoed the practice word can hear it
+   // in a phrase. Re-use only an exact transcript from a single nearby
+   // turn. The app independently checks the current prompt. No credit.
+   if(closeQuestion&&turn.reason==='unclear'&&c.stage==='word'&&
+      /^[a-z]+[.!?]?$/i.test(raw.trim())&&c.localTopic&&
+      vocabulary(c.localTopic)?.[1]===letters(raw)){
+    idle(c);
+    c.notify({type:'conversation.item.input_audio_transcription.completed',
+     transcript:raw.trim(),speechAt:turn.start+770,local:true,modelOnly:true,itemIds:[]});
+    return;
+   }
    if(turns.some(t=>t.reason==='distant'||t.reason==='unclear')){
     const near=turns.some(t=>t.reason==='unclear'&&t.signal?.strong&&!t.overlap);
     clearTimeout(c.clarify);

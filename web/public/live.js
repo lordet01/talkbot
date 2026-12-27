@@ -1321,10 +1321,21 @@ async function voiceEvent(e){
   case 'conversation.item.input_audio_transcription.completed':{
     const word=e.transcript.trim().slice(0,200);
     if(e.local){
-     // Acoustic recovery is for Korean conversation only. Never let a
-     // keyword change profiles, consent, game answers or practice scores.
+     // A low-confidence echo can only model the word in context.
+     // Never let a keyword change profiles, consent, game answers or scores.
      const step=line?.landing&&welcoming(s)&&!unit&&!book.round&&!picnicGame&&!proposal&&
       !panel&&!paused&&!busy&&!s.home&&!document.hidden&&landingTurn(line,word,null,Mic.recent);
+     if(e.modelOnly){
+      Mic.localAnswer([],false);
+      if(line?.landing?.stage==='word'&&step?.line?.landing?.stage==='phrase'&&
+         step.line.landing.topic===line.landing.topic&&step.credit){
+       cancelWait();voiceCue=null;problem='';heard='';guide='';
+       const next=step.line;
+       setLine({...next,buddy:s.buddy,lang:1,phase:'chat',clip:null});
+       draw();sayTeacher(line.text,false,false,'guided');
+      }
+      return;
+     }
      if(step?.line&&!step.credit){
       cancelWait();voiceCue=null;problem='';
       if(welcomeVoice(word,e,null))return;
