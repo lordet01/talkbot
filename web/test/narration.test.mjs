@@ -454,3 +454,31 @@ test('the same connection keeps a story animal through recall, clears after a su
  assert.equal(new Set(sent.map(m=>m.event_id)).size,4);
  assert.equal(sent.some(m=>m.type!=='session.update'),false);
 });
+
+test('game vocabulary updates both alternatives and clears when the game closes',async t=>{
+ const {sent}=await fixture(t);
+ const activityOptions='신발 (shoes), 모자 (hat)';
+ Mic.subject({activityOptions});
+ Mic.subject({activityOptions});
+ assert.equal(sent.length,1);
+ const prompt=sent.at(-1).session.audio.input.transcription.prompt;
+ assert.ok(prompt.includes(activityOptions));
+ Mic.subject({landing:{stage:'chat'}});
+ assert.equal(sent.length,2);
+ assert.ok(!sent.at(-1).session.audio.input.transcription.prompt.includes(activityOptions));
+});
+
+test('no premature clarification when the remaining VAD fragment is still pending',async t=>{
+ const {events,emit,tick}=await fixture(t);
+ for(const item_id of ['a','b']){
+  emit('input_audio_buffer.speech_started',{item_id});
+  emit('input_audio_buffer.speech_stopped',{item_id});
+ }
+ emit('conversation.item.input_audio_transcription.failed',{item_id:'a'});
+ tick(550);
+ assert.ok(!events.some(e=>e.type==='weak'));
+ emit('conversation.item.input_audio_transcription.completed',{item_id:'b',transcript:'안녕'});
+ tick(550);
+ assert.ok(!events.some(e=>e.type==='weak'));
+ assert.ok(events.some(e=>e.transcript==='안녕'));
+});

@@ -62,6 +62,7 @@ export function recoverWord(hit,raw,stage,topic){
  if(/(?:먹고|자고|보고|읽고|가고)싶|싫어|무서워|하지마|잠깐|다른거|기다려|대신|nope|dont|거절/.test(compact))return null;
  if(!opening&&!feeling&&!listen&&!preference&&!request&&!sound)return null;
  if(!listen&&!preference&&!request&&margin<.004)return null;
+ if(text.endsWith('배고파')&&(cost>.15||margin<.03))return null;
  if((opening||feeling||listen)&&cost>(margin>.02 ? .18 : .145))return null;
  if(preference&&!/^(?:(?:나|난|나는|나도) )?(?:강아지|고양이|기차|공룡|토끼|자동차|그림책)[가이] 좋아(?:해)?$/.test(text))return null;
  if(preference&&ratio<.805)return null;

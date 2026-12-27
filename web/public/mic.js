@@ -39,7 +39,7 @@ export const Mic=(()=>{
   current=null;
   release(c);
   cancelPage(c);
-  clearTimeout(c.localWait);clearTimeout(c.timeout);clearTimeout(c.idle);clearTimeout(c.limit);clearTimeout(c.cancelWait);
+  clearTimeout(c.clarify);clearTimeout(c.localWait);clearTimeout(c.timeout);clearTimeout(c.idle);clearTimeout(c.limit);clearTimeout(c.cancelWait);
   c.meter?.close();
   for(const turn of c.turns.values())clearTimeout(turn.timer);
   c.stream?.getTracks().forEach(t=>t.stop());
@@ -238,7 +238,7 @@ export const Mic=(()=>{
   const word=story?storyAnimal(c.recent):
    linked?vocabulary(topic==='bunny'?'rabbit':topic||''):null;
   c.localTopic=word?.[0];
-  const cue=word?word[0]+' ('+word[1]+')':['bookChat','bookCheck'].includes(stage)?'그림책 속 등장인물':'';
+  const cue=line?.activityOptions?'놀이 선택지 '+line.activityOptions:word?word[0]+' ('+word[1]+')':['bookChat','bookCheck'].includes(stage)?'그림책 속 등장인물':'';
   // Keep the existing peer connection and speaking voice. Short responses
   // to an English model and open Korean play have different ASR error modes.
   const play=stage==='listeningOnly'||!!word&&['notice','invite','justPlay','justSound','role','babyRole'].includes(stage);
@@ -346,10 +346,26 @@ export const Mic=(()=>{
     /^(?:안녕|안뇽)[ ,!~]*(?:토키|토끼|토비|톡이|토기|토피)야[.!?~ ]*$/.test(e?.transcript||'')){
    e={...e,transcript:'안녕',local:true};reason=null;
   }
+  // One utterance can be split into several VAD items. Resolve the entire
+  // outstanding group, including out-of-order transcripts, before asking
+  // the child to repeat a fragment or consuming the local candidate.
+  turn.reason=reason;
+  turn.raw=e?.transcript?.trim()||'';
+  const turns=[...c.turns.values()];
+  if(reason)discard(c,id);
+  else{turn.event=e;idle(c)}
+  if(turns.some(t=>!t.done))return;
   const x=c.word;
-  if(x&&x.end>=turn.start&&x.start<=performance.now()&&!turn.overlap&&!c.expectNumber&&
-    !turn.signal?.weak&&[...c.turns.values()].every(t=>t.done&&!t.event)&&(!reason||reason==='unclear'||reason==='empty')){
-   const raw=e?.transcript?.trim()||'';
+  resetWord(c);c.handled=performance.now();c.turns.clear();
+  const accepted=turns.filter(t=>t.event).map(t=>t.event);
+  const raw=turns.map(t=>t.raw).filter(Boolean).join(' ');
+  const allowed=turns.every(t=>!t.overlap&&!t.signal?.weak&&(!t.reason||t.reason==='unclear'||t.reason==='empty'));
+  const fragments=turns.length>1;
+  const aligned=x&&x.end>=turns.at(-1).start&&x.start<=performance.now()&&
+   (!fragments||x.start<=turns[0].start+900&&x.end-x.start<3100&&
+    x.margin>.014&&x.cost<.16&&x.text.startsWith(c.localTopic||'!')&&x.text.includes(' 영어로 '));
+  let repaired='';
+  if(aligned&&allowed&&!c.expectNumber){
    const named=vocabulary(raw);
    // Never overwrite an explicit subject or a multi-part story.
    const sameSound=c.localTopic===named?.[0]&&/^(?:멍멍|야옹|칙칙폭폭|부릉부릉|깡충깡충|크아앙|뿌뿌)$/.test(x.text);
@@ -357,32 +373,25 @@ export const Mic=(()=>{
     x.text.endsWith(' 좋아')&&x.margin>.025&&x.end-x.start>850;
    const conflict=named&&!previous&&!sameSound&&!x.text.includes(named[0])||/말고|대신|아니|싫|하지마|[0-9]/.test(raw);
    const word=conflict?null:recoverWord(x,raw,c.stage,c.localTopic);
-   if(word&&(reason||letters(raw)!==letters(word))){
-    e={transcript:word,item_id:id,local:true};
-    reason=null;
+   if(word&&(!accepted.length||letters(raw)!==letters(word))){
+    repaired=word;idle(c);
    }
   }
-  if(!reason||[...c.turns.values()].every(t=>t.done)){
-   resetWord(c);c.handled=performance.now();
+  if(!accepted.length&&!repaired){
+   if(turns.some(t=>t.reason==='distant'||t.reason==='unclear')){
+    const near=turns.some(t=>t.reason==='unclear'&&t.signal?.strong&&!t.overlap);
+    clearTimeout(c.clarify);
+    c.clarify=setTimeout(()=>{
+     if(current===c&&!c.pending&&!c.speaking&&!c.page&&!c.turns.size&&!c.word&&!c.meter.waiting)
+      c.notify({type:'weak',near});
+    },350);
+   }
+   return;
   }
-  if(reason){
-   discard(c,id);
-   if(reason==='distant'||reason==='unclear')c.notify({type:'weak',near:reason==='unclear'&&turn.signal?.strong&&!turn.overlap});
-  }else{
-   turn.event=e;
-   idle(c);
-  }
-  // Transcripts may arrive out of order. Never let an unverified newer
-  // item enter the model's context through an earlier response.create.
-  const turns=[...c.turns.values()];
-  if(turns.some(t=>!t.done))return;
-  c.turns.clear();
-  const accepted=turns.filter(t=>t.event).map(t=>t.event);
-  if(!accepted.length)return;
-  const text=accepted.map(t=>t.transcript.trim()).join(' ');
+  const text=repaired||accepted.map(t=>t.transcript.trim()).join(' ');
   c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text,
-   speechAt:turns.find(t=>t.event).start+770,
-   local:accepted.some(t=>t.local),uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
+   speechAt:repaired?x.start:turns.find(t=>t.event).start+770,
+   local:!!repaired||accepted.some(t=>t.local),uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
  }
  function event(c,e){
   if(current!==c)return;
@@ -414,6 +423,7 @@ export const Mic=(()=>{
     return;
    case 'input_audio_buffer.speech_started':{
     if(!id||c.turns.has(id))return;
+    clearTimeout(c.clarify);
     c.turns.set(id,{start:now-770,overlap:!c.manual&&!!(c.clipText||c.speaking||now-c.ended<410),
      echo:c.clipText||c.page?.script||c.echo,hint:c.page?.onSpeech||c.clipSpeech});
     listen(c,id,c.turns.get(id));

@@ -182,3 +182,32 @@ test('local speech repair abstains on safety, control and conflicts, including n
  assert.equal(recoverWord({...match,text:'멍멍'},'','justPlay','강아지'),'멍멍');
  assert.equal(recoverWord({...match,text:'강아지는 영어로 뭐야'},'그만','justSound'),null);
 });
+
+test('a short click during local classification does not discard the previous word or block the next turn',async t=>{
+ const {shortSpeech}=await import('../public/speech-repair.js');
+ let worker;
+ const old=globalThis.Worker;
+ t.after(()=>{if(old)globalThis.Worker=old;else delete globalThis.Worker});
+ globalThis.Worker=class{
+  constructor(){worker=this}
+  postMessage(packet){this.packet=packet}
+  terminate(){}
+ };
+ const accepted=[];
+ const decoder=shortSpeech(x=>accepted.push(x.text));
+ let now=0;
+ function add(active,n){
+  while(n-->0)decoder.frame({bands:[1],active,db:active?-15:-45,limit:-32},now+=20);
+ }
+ add(true,12);add(false,17);
+ const word={epoch:worker.packet.epoch,text:'안녕'};
+ add(true,2);add(false,17);
+ worker.onmessage({data:word});
+ assert.deepEqual(accepted,['안녕']);
+ assert.equal(decoder.waiting,false);
+ add(true,12);add(false,17);
+ decoder.reset();
+ worker.onmessage({data:{epoch:worker.packet.epoch,text:'다시'}});
+ assert.deepEqual(accepted,['안녕']);
+ decoder.close();
+});

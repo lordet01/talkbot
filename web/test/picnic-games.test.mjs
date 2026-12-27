@@ -132,3 +132,18 @@ test('scene order, alternative activities and optional help respect child choice
  assert.equal(gameInput(beginGame('color'),'파란색').kind,'retry');
  assert.equal(gameInput(beginGame('hide'),'next to the box').kind,'retry');
 });
+
+test('the current game owns the answer and leftover prompts do not create a new activity',()=>{
+ assert.equal(gameRequest('토끼의 가게 하자'), 'shop');
+ assert.equal(gameRequest('소풍 타구니 하자'), 'basket');
+ assert.equal(gameRequest('소풍 바구니 안 할래'), null);
+ assert.equal(gameRequest('토끼의 가게에서 놀았어'), null);
+ const hat=gameInput(beginGame('clothes'),'우산').state;
+ assert.equal(gameInput(hat,'모자').learned,'hat');
+ assert.equal(gameInput(hat,'모자').kind,'done');
+ assert.equal(gameInput(hat,'모자 싫어').kind,'unknown');
+ assert.equal(gameInput(hat,'다음에 할래').kind,'leave');
+ assert.equal(gameInput(hat,'다른 거 할래').kind,'alternative');
+ assert.equal(gameInput(hat,'토키야 뭐 하고 놀까').kind,'alternative');
+ assert.equal(gameInput(beginGame('home'),'안 보여').kind,'leave');
+});

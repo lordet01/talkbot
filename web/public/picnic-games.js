@@ -18,39 +18,39 @@ const blue=c('🟦','파란색','blue',['파란색','파랑','파란거','blue']
 const under=c('🌳⬇️🐰','나무 아래','under the tree',['아래','나무아래','under','under the tree']);
 const next=c('📦🐰','상자 옆','next to the box',['옆','상자옆','next to','next to the box']);
 const sun=c('☀️','해','sun',['해','태양','sun']);
-const happy=c('😊','기쁜 표정','happy',['기뻐','기쁘다','행복해','웃어','happy']);
-const sleepy=c('😴','졸린 표정','sleepy',['졸려','졸리다','잠','sleepy']);
+const happy=c('😊','기쁜 표정','happy',['기뻐','행복한 표정','웃는 얼굴','웃는 표정','기쁘다','행복해','웃어','happy']);
+const sleepy=c('😴','졸린 표정','sleepy',['졸려','졸린 얼굴','졸리다','잠','sleepy']);
 const found=c('🙌','찾았어','found it',['찾았어','찾았어요','여기','여기있어','found it','I found it','here it is','yes']);
 const later=c('🌱','나중에','later',['못찾았어','못찾겠어','아직못찾았어','아직못찾겠어','아직','아니','아니야','나중에','later','not yet','no']);
 const park=c('🌳','공원','park',['공원','park','the park']);
 const home=c('🏠','집','home',['집','home','house']);
 const at=(prompt,options,correct=null,help='')=>({prompt,options,correct,help});
 export const games=[
- {id:'basket',title:'소풍 바구니',topic:'food',word:'apple',intro:'소풍 바구니에 어떤 과일을 넣을까?',
+ {id:'basket',title:'소풍 바구니',topic:'food',word:'apple',intro:'소풍 바구니를 채워 보자!',
   steps:[at('사과랑 바나나 중에 뭐가 좋아? Apple or banana?',[apple,banana],null,'사과가 먹고 싶으면 I want an apple이라고 해 볼까?'),
    at('바구니에 넣자! Put it in. 같이 말해 볼까?',[c('🧺','바구니에 쏙','put it in',['넣자','넣어','쏙','put it in','in'])],null,'Put it in이라고 해 볼까?')]},
  {id:'toy',title:'장난감 여행',topic:'vehicles',word:'train',intro:'우리 장난감 여행을 떠나자!',
   steps:[at('기차를 찾아볼까? Find the train.',[train,bear],'train','칙칙폭폭, 기차는 train이야.'),
    at('어디로 갈까? To the park or home?',[park,home],null,'공원이면 park, 집이면 home이라고 해 볼까?')]},
- {id:'animal',title:'동물 소리',topic:'animals',word:'dog',intro:'귀를 쫑긋! 동물 소리를 들어 볼까?',
+ {id:'animal',title:'동물 소리',topic:'animals',word:'dog',intro:'귀를 쫑긋!',
   steps:[at('멍멍! Woof woof! 누가 말했을까?',[dog,cat],'dog','멍멍 하는 친구를 찾아볼까?')]},
  {id:'clothes',title:'비 오는 날',topic:'outside',word:'umbrella',intro:'토키와 비 오는 날을 준비해 보자!',
   steps:[at('비가 와요. Rain! 우산이 필요할까, 공이 필요할까?',[umbrella,ball],'umbrella','비를 막아 주는 우산을 찾아볼까?'),
    at('비가 그쳤네. 머리에는 뭘 쓸까? Hat or shoes?',[shoes,hat],'hat','머리에 쓰는 모자, hat을 찾아봐.')]},
- {id:'color',title:'색깔 배달',topic:'colors',word:'apple',intro:'토키에게 빨간 색깔을 배달해 줄래?',
+ {id:'color',title:'색깔 배달',topic:'colors',word:'red',intro:'토키에게 색깔을 배달해 줘!',
   steps:[at('빨간 동그라미를 건네줄래? Find red!',[red,blue],'red','빨강은 red야. 빨간 동그라미를 찾아볼까?')]},
- {id:'hide',title:'토키 숨바꼭질',topic:'outside',word:'tree',intro:'토키가 숨었어. 나무 아래를 살펴봐!',
+ {id:'hide',title:'토키 숨바꼭질',topic:'outside',word:'tree',intro:'토키가 숨었어. Under the tree!',
   steps:[at('나무 아래일까, 상자 옆일까? Under the tree or next to the box?',[under,next],'under the tree','나무 아래면 under the tree라고 해 볼까?')]},
  {id:'story',title:'한 쪽 이야기',topic:'animals',word:'cat',intro:'짧은 이야기를 들려줄게.',
   steps:[at('A cat has a ball. 고양이가 공을 갖고 있어. 누가 공을 가지고 있을까? Cat or dog?',[cat,dog],'cat','고양이는 cat이야. Cat이라고 해 볼까?')]},
- {id:'sound',title:'소리 탐험',topic:'outside',word:'sun',intro:'입에서 나는 소리를 함께 들어 볼까?',
-  steps:[at('쓰으, sss. Sun! 이 소리로 시작하는 해를 찾아볼까? Sun or dog?',[sun,dog],'sun','해는 sun. 쓰으, sun이라고 해 볼까?')]},
+ {id:'sound',title:'소리 탐험',topic:'outside',word:'sun',intro:'첫소리를 들어 봐. Sun은 쓰, dog는 드!',
+  steps:[at('쓰으, sss. 어느 그림일까? Sun or dog?',[sun,dog],'sun','해는 sun. 쓰으, sun이라고 해 볼까?')]},
  {id:'shop',title:'토키의 가게',topic:'food',word:'apple',intro:'어서 오세요! 토키의 과일 가게야.',
   steps:[at('사과와 바나나 중에 어떤 걸 드릴까? Apple or banana?',[apple,banana],null,'사과면 apple, 바나나면 banana라고 해 볼까?'),
    at('주세요! Please. 같이 말해 볼까?',[c('🛍️','주세요','please',['주세요','please','플리즈','주세요 please'])],null,'Please라고 해 볼까?')]},
- {id:'feelings',title:'표정 놀이',topic:'feelings',word:'cat',intro:'이번에는 토키의 표정을 살펴보자.',
+ {id:'feelings',title:'표정 놀이',topic:'feelings',word:'happy',intro:'이번에는 토키의 표정을 살펴보자.',
   steps:[at('지금 토키는 활짝 웃고 있어. Happy or sleepy?',[happy,sleepy],'happy','웃고 있는 기쁜 얼굴이야. Happy!')]},
- {id:'home',title:'집 안 탐험',topic:'colors',word:'ball',intro:'보호자와 함께 주변에서 파란색을 찾아볼까?',
+ {id:'home',title:'집 안 탐험',topic:'colors',word:'blue',intro:'보호자와 함께 주변에서 파란색을 찾아보자!',
   steps:[at('Find something blue. 파란색을 찾았니? 못 찾으면 나중에 해도 좋아.',[found,later],null,'찾았어 또는 나중에라고 말해 줘.')]},
  {id:'review',title:'다시 만난 낱말',topic:'food',word:'apple',intro:'우리 전에 배운 낱말을 다시 찾아볼까?',
   steps:[at('Apple. 아삭한 사과가 어디 있을까?',[apple,banana],'apple','사과는 apple이야. Apple을 찾아볼까?')]}
@@ -72,7 +72,10 @@ export function sceneGame(p={}){
 export function gamePrompt(view,level=0){
  if(!view)return '';
  const labels=view.options.length===1||level>=2?'':view.options.map((o,i)=>(i?'두 번째 ':'첫 번째 ')+o.ko+'.').join(' ');
- return [view.intro,view.prompt,labels].filter(Boolean).join(' ');
+ // For a beginner, the labelled pictures already say both alternatives.
+ // Do not ask twice or give away the answer in a second question.
+ const short=labels&&({basket:'어떤 과일이 좋아?',shop:'어떤 과일을 줄까?',toy:view.step?'기차를 타고 어디로 갈까?':'기차를 찾아볼까? Find the train.',clothes:view.step?'비가 그쳤네. 머리에 뭘 쓸까?':'비가 와! Rain! 뭘 챙길까?',color:'빨간 동그라미를 찾아볼까? Find red!',hide:'어디에 숨었을까?',story:'A cat has a ball. 누가 공을 가졌지?',sound:'쓰으, sss. 어느 그림일까?',feelings:'토키가 활짝 웃고 있어. 어떤 표정일까?'})[view.id];
+ return [view.intro,short||view.prompt,labels].filter(Boolean).join(' ');
 }
 export function chooseGame(attempts=0,interest=null){
  const index=Number.isSafeInteger(attempts)&&attempts>=0?attempts:0;
@@ -110,12 +113,13 @@ export function gameInput(state,text){
  const view=gameView(state);if(!view||typeof text!=='string')return {kind:'unknown'};
  const raw=norm(text).replace(/^토키야/,'');
  const value=raw.replace(/(?:이요|이에요|이야|요)$/,'');
- if(/^(?:그만|그만해|그만할래|안할래|안할거야|나중에|다음에|안해|싫어|그냥얘기하자|그냥이야기하자|퀴즈그만|stop|skip|nothanks)$/.test(value))return {kind:'leave'};
- if(/^(?:다른거|다른놀이|바꿔줘|다른거하자|somethingelse)$/.test(value))return {kind:'alternative'};
+ if(/^(?:그만|그만해|그만할래|안할래|안할거야|나중에|다음에|다음에할래|안해|싫어|그냥얘기하자|그냥이야기하자|퀴즈그만|stop|skip|nothanks)$/.test(value))return {kind:'leave'};
+ if(/^(?:다른거|다른놀이|바꿔줘|다른거하자|다른놀이하자|다른거할래|뭐하고놀까|뭐할까|somethingelse)$/.test(value))return {kind:'alternative'};
  if(/^(?:잠깐|잠깐만|기다려|기다려줘|잠시만|wait|pause)$/.test(value))return {kind:'pause'};
  if(/^(?:계속|이어서|다시시작|continue|resume)$/.test(value))return {kind:'resume'};
  if(/^(?:힌트|힌트줘|도와줘|모르겠어|몰라|help|helpme|idontknow)$/.test(value))return {kind:'hint'};
  if(asksToRepeat(text)||/^(?:다시|다시말해줘|다시들려줘|한번더|again)$/.test(value))return {kind:'repeat'};
+ if(state.id==='home'&&/^(?:못찾았어|안보여|없어|다음에할래)$/.test(value))return {kind:'leave'};
  const matches=(option,input)=>{
   const values=[option.ko,option.en,...option.aliases].map(norm).filter(Boolean);
   return values.some(term=>{
@@ -159,9 +163,13 @@ export function gameChoose(state,index){
 }
 export function gameRequest(text){
  const value=norm(text).replace(/^토키야/,'');
- const title=value.replace(/(?:하자|해줘|할래|시작해줘)$/,'');
+ const title=value.replace(/(?:하자|해줘|할래|시작해줘)$/,'').replace(/^토끼의가게/,'토키의가게');
+ if(/^소[풍품][타파바]구니(?:놀이)?(?:하자|해줘|할래)$/.test(value))return 'basket';
  const named=games.find(g=>title===norm(g.title)||title===norm(g.title)+'놀이');
  if(named)return named.id;
+ if(/^(?:소[풍품])?바[구꾸]니$/.test(title))return 'basket';
+ if(/^숨[바박]꼭[질찔](?:놀이)?$/.test(title))return 'hide';
+ if(/^(?:한쪽|한장|그림책한쪽)이야기(?:놀이)?$/.test(title))return 'story';
  const names=[
   ['basket',/^(?:소풍바구니|바구니)(?:놀이|하자|해줘)?$/],
   ['toy',/^(?:장난감|기차)(?:여행|놀이)(?:하자|해줘)?$/],
