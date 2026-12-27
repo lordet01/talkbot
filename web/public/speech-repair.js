@@ -66,7 +66,7 @@ export function recoverWord(hit,raw,stage,topic){
  if(!compact&&(opening&&margin<.012||sound&&cost>.11&&margin<.05))return null;
  if(sound&&/뭐|누구|언제|어디|해줘|오늘|할까|친구|안녕|왜|같이|싫|아파/.test(compact))return null;
  if(opening&&/나비|친구|누구|뭐|어디|왜|오늘/.test(compact))return null;
- if(preference&&/얼마|요즘|음료|계산|사탕|나비야|커피|장난감|가격|주세요/.test(compact))return null;
+ if(preference&&/피자|팽이|비행기|사과|바나나|친구|동생|얼마|요즘|음료|계산|사탕|나비야|커피|장난감|가격|주세요/.test(compact))return null;
  // A recognisable alternate, language request or correction always wins.
  if(/(?:먹고|자고|보고|읽고|가고)싶|싫어|무서워|하지마|잠깐|다른거|기다려|대신|nope|dont|거절/.test(compact))return null;
  if(!opening&&!feeling&&!listen&&!preference&&!request&&!sound)return null;
@@ -85,6 +85,8 @@ export function recoverWord(hit,raw,stage,topic){
  if(!sound&&/^(?:멍멍|야옹|칙칙폭폭|부릉부릉|깡충깡충)$/.test(compact))return null;
  if(listen&&!['watch','easy','quiet','rest','start','returning','gesture','called','meet','chat'].includes(stage))return null;
  if(preference&&/싫|말고|못|안좋|좋지|아니|어디|왜|뭐|얼마|자막/.test(compact))return null;
+ // Never invent a switch based on acoustic distance alone.
+ if(request&&topic&&!text.startsWith(topic))return null;
  if(request&&/일본어|중국어|우리말|한국말|한국어|불어|스페인어|독일어/.test(compact))return null;
  if(!request&&/영어|우리말|한국어|그림책|뭐야|뭘|어디|할래|말해|아파/.test(compact))return null;
  if(!/^[가-힣 ]+$/.test(text)||compact.length>text.length+5)return null;
@@ -103,17 +105,24 @@ export function soundFragment(hit,raw,stage,topic){
 
 // Only an unrecognised noun inside a translation question may borrow the
 // current play subject. Do not apply to names, quiz answers or a new topic.
-export function contextQuestion(raw,stage,topic,uncertain=false){
+export function contextQuestion(raw,stage,topic,uncertain=false,hit){
  if(!['justSound','invite','justPlay','notice'].includes(stage)||!topic||
     /싫|그만|아니|이름|엄마|아빠|불러|도와|다른|말고|멈춰|대신/.test(raw)||safetyRisk(raw)||supportive(raw))return null;
- const q=raw.replace(/[ ?.!]/g,'').match(/^([가-힣]+?)(?:는|은|이|가)?영어로(?:뭐야|뭐지|모야|알려줘)$/);
+ const words=raw.replace(/[ ?.!]/g,'');
+ const q=words.match(/^([가-힣]+?)(?:는|은|이|가)?영어로(?:뭐야|뭐지|모야|알려줘)$/);
  if(!q||(!uncertain&&q[1]===topic))return null;
  if(q[1]!==topic&&(vocabulary(raw)||topic.length<3||q[1].length!==topic.length||q[1].slice(2)!==topic.slice(2)))return null;
  // Only allow a nasal onset in place of an elided nasal final.
  const initial=s=>Math.floor((s.charCodeAt(1)-44032)/588);
  if(q[1][1]!==topic[1]&&((topic.charCodeAt(0)-44032)%28!==21||initial(topic)!==11||initial(q[1])!==2))return null;
  const vowels=w=>[...w].map(k=>Math.floor((k.charCodeAt(0)-44032)%588/28)).join('/');
- if(vowels(q[1])!==vowels(topic))return null;
+ if(vowels(q[1])!==vowels(topic)){
+  // Different initial vowel needs independent near-match evidence,
+  // including the same suffix and a nasal boundary. Never use this to
+  // resolve an arbitrary name or a known word.
+  if(!hit?.questions?.includes(topic)||q[1][1]===topic[1]||
+     vowels(q[1].slice(1))!==vowels(topic.slice(1)))return null;
+ }
  return topic+((topic.charCodeAt(topic.length-1)-44032)%28?'은':'는')+' 영어로 뭐야';
 }
 

@@ -426,6 +426,8 @@ test('ASR context follows the current authored subject without assuming an answe
  assert.equal(question.transcription.model,'gpt-transcribe');
  assert.equal(question.noise_reduction.type,'near_field');
  assert.doesNotMatch(question.transcription.prompt,/놀이 소리도 들린/);
+ assert.match(question.transcription.prompt,/영어 낱말/);
+ assert.doesNotMatch(question.transcription.prompt,/영어로 뭐야|영어로 모야/);
  Mic.subject({landing:{stage:'word',topic:'dog'}});
  const term=sent.at(-1).session.audio.input;
  assert.equal(sent.length,3);

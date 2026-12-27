@@ -1,6 +1,7 @@
 // Log energy in 18 speech bands. One frame is 20 ms regardless of device.
 // No PCM leaves the worklet. Reuse FFT scratch space across ticks.
 const size=256, bands=[2,5,8,11,14,17,20,24,28,32,37,42,48,55,62,70,79,89,100,113];
+export const bandCentres=bands.slice(1,-1);
 export function spectrum(rate){
  const n=Math.round(rate*.02),real=new Float32Array(size),imag=real.slice();
  const cos=real.slice(),sin=real.slice(),window=real.slice(),order=new Uint8Array(size);

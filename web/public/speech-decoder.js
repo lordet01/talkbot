@@ -100,11 +100,56 @@ export function bestMatch(input){
  if(!all.length)return null;
  const [text,cost,count]=all[0],key=canonical(text);
  const rival=all.find(([t])=>canonical(t)!==key);
- return {text,cost,ratio:count/input.length,margin:(rival?.[1]??cost)-cost};
+ // Fast speakers compress an entire noun and particle into a few
+ // frames. Keep close alternatives for a translation question only.
+ // No topic or guessed answer is given to the acoustic search.
+ const questions=[];
+ if(text.includes(' 영어로 ')&&cost<.25){
+  const scores=new Map();
+  for(const [label,score,frames]of all){
+   if(!label.includes(' 영어로 '))continue;
+   const noun=label.split(' ')[0].slice(0,-1);
+   const ratio=frames/input.length;
+   const adjusted=score-.65*(ratio-.91)**2+.65*Math.max(0,ratio-1.15)**2;
+   scores.set(noun,Math.min(scores.get(noun)??Infinity,adjusted));
+  }
+  const best=Math.min(...scores.values());
+  for(const [noun,score] of [...scores].sort((a,b)=>a[1]-b[1])){
+   if(questions.length===3||score>best+.028||score>.235)break;
+   questions.push(noun);
+  }
+ }
+ return {text,cost,ratio:count/input.length,margin:(rival?.[1]??cost)-cost,questions};
+}
+// A small, fast voice may shift energy to higher bands while compressing
+// the vowels in time. Try a second feature scale only on uncertain matches.
+// Never retime the actual audio or change what goes to the server.
+import {bandCentres} from './speech-bands.js';
+const scale=1.16;
+const shifts=bandCentres.map(centre=>{
+ const freq=centre*scale;
+ const next=bandCentres.findIndex(v=>v>=freq);
+ if(next<1)return [bandCentres.length-1,0];
+ const prev=next-1;
+ return [prev,(freq-bandCentres[prev])/(bandCentres[next]-bandCentres[prev])];
+});
+export function recognize(rows){
+ const vectors=features(rows);
+ const first=bestMatch(vectors);
+ if(!first||first.cost<.18||vectors.length<28||vectors.length>108)return first;
+ const remapped=rows.map(r=>({...r,bands:shifts.map(([i,w])=>
+  r.bands[i]*(1-w)+(r.bands[i+1]||0)*w)}));
+ const slowed=Array.from({length:Math.round(remapped.length*scale)},
+  (_,i)=>remapped[Math.min(remapped.length-1,Math.floor(i/scale))]);
+ const other=bestMatch(features(slowed));
+ if(!other||other.cost>=.15||other.cost>first.cost-.055||other.margin<.008)return first;
+ // Never turn a negative or unrelated word into a positive preference.
+ if(!/^(안녕|안뇽)|부끄러워$|듣고 싶어$| 영어로 (뭐야|뭐지|알려줘)$/.test(other.text))return first;
+ return other;
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
  self.onmessage=({data:{rows,start,end,epoch}})=>{
-  const hit=bestMatch(features(rows));
+  const hit=recognize(rows);
   self.postMessage({...hit,start,end,epoch});
  };
 }

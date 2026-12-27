@@ -367,7 +367,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'snackCheck':return topic==='apple'?line('사과 얘기구나! 어떤 색인지 한 번 더 들려줘.'):null;
   case 'snackDetail':return snack(topic)?line('맛있겠다! '+ko+' 한 입 나눠 먹을까?'):null;
   case 'snack':return snack(topic)?line(ko+'가 먹고 싶구나! '+(topic==='apple'?'아삭아삭, 무슨 색 사과가 좋아?':topic==='banana'?'껍질을 쏙 벗겨 볼까?':'커다란 딸기 하나는 어때?')):null;
-  case 'listeningOnly':return line('응, 편하게 들어. 내 그림책 속 작은 새가 포르르 날아올랐어.');
+  case 'listeningOnly':return line('편하게 들어 봐. 내 그림책 속 작은 새가 포르르 날아올랐어.');
   case 'whyPlay':return line(['dog','cat','bunny','dinosaur'].includes(topic)?ko+'랑 인사해 보려고 그랬어. '+sound:'너랑 같이 놀고 싶어서 그랬어!');
   case 'justPlay':return line(sound+' 같이 놀자!');
   case 'justSound':return line(playAlong[topic][1]);
@@ -400,7 +400,8 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(line.lang===0&&!active)return null;
  // Limit common child pronunciations to the play router. The original
  // words remain intact for captions, safety, commands and progress.
- const t=normal(text).replace(/강아디(?=가|는|랑|를|이름|좋|조아|$)/g,'강아지')
+ const t=normal(text).replace(/^(칙칙폭폭|멍멍|야옹|부릉부릉|깡충깡충)\1$/,'$1')
+  .replace(/강아디(?=가|는|랑|를|이름|좋|조아|$)/g,'강아지')
   .replace(/공뇽(?=이|을|할|좋|조아|$)/g,'공룡').replace(/조아(해|요|해요)?$/,'좋아$1')
   .replace(/^우야(?=토끼|토키)/,'우와').replace(/^(나|난|조금|좀)?뿌끄러워(요)?$/,'$1부끄러워$2')
   .replace(/영어로모야$/,'영어로뭐야').replace(/시퍼$/,'싶어')
@@ -410,8 +411,11 @@ export function landingTurn(line,text,cmd,recent=[]){
  // Resolve a demonstrative only from a currently active word, never from
  // a past topic after a switch. Keep an explicit noun ahead of a pronoun.
  const referent=['justPlay','justSound','bookAnimal','shareTerm','offerTerm','favouriteColour','notice','invite','word','meaning','practised'].includes(stage)&&
-  /^(?:그거|그건|그걸|이거|이건|이걸|그색|그색깔|그말)(?:은|는|을)?영어로(?:뭐야|뭐지|뭐라고해|어떻게말해|알려줘)$/.test(t)&&
+  /^(?:그거|그건|그걸|이거|이건|이걸|이것|그것|그색|그색깔|그말|그단어|이단어)(?:은|는|을)?영어로(?:뭐야|뭐지|뭐라고해|어떻게말해|알려줘)$/.test(t)&&
   everyday.find(([ko,en])=>(active.topic===en||active.topic==='bunny'&&ko==='토끼')&&(!t.includes('색')||ko.endsWith('색')));
+ const followup=['justSound','invite','offerWord','offerTerm'].includes(stage)&&
+  /^(?:영어로|영어론)(?:뭐야|뭐지|뭐라고해|뭔데|뭐라고하지|어떻게말해)$/.test(t)&&
+  everyday.find(([ko,en])=>active.topic===en||active.topic==='bunny'&&ko==='토끼');
  const explicit=lookupWord(t);
  // "그 색" and "회색" can sound alike. Ask instead of silently
  // changing a specific colour or awarding practice credit.
@@ -419,7 +423,7 @@ export function landingTurn(line,text,cmd,recent=[]){
   return {line:landingLine('whichColour',active.topic),credit:false};
  const clarified=stage==='whichColour'&&everyday.find(([ko,en])=>ko.endsWith('색')&&
   (t===ko||t===ko+'이야'||en===active.topic&&/^(그색|아까말한색|아까그색|처음거)$/.test(t)));
- const direct=explicit||referent||clarified||(stage==='clarify'&&everyday.find(([ko])=>normal(ko)===t));
+ const direct=explicit||referent||followup||clarified||(stage==='clarify'&&everyday.find(([ko])=>normal(ko)===t));
  if(direct){
   const key=Object.keys(topics).find(k=>topics[k][0]===direct[0]);
   return {line:key?landingLine('word',key,line.buddy):landingLine('meaning',direct[1]),credit:false};
@@ -508,12 +512,18 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(active&&/^(?:(?:너|네|선생님|토키)(?:의)?)?이름(?:이|은)?뭐(?:야|예요|니)$/.test(idea))return next('who','hello');
  if(active&&/^(?:나|저)?(?:다시|또)?왔어(?:요)?$/.test(idea))return next('back','hello');
  if(active&&/^(?:나랑|우리|같이|우리둘이)?친구(?:하자|할래|해줘|해줄래|해요|가되자)$/.test(idea))return next('friend','hello');
- if(active&&line.buddy===TALKY&&/^(?:너는?|넌|토키는|토끼는|선생님은|혹시(?:는)?)?(?:뭐|뭘|무엇을)(?:가|를)?좋아(?:해|하니|해요)$/.test(idea))return next('favourite','hello');
+ if(active&&line.buddy===TALKY&&/^(?:너는?|넌|토키는|토끼는|포키는|선생님은|(?:또)?혹시(?:는)?)?(?:뭐|뭘|무엇을)(?:가|를)?좋아(?:해|하니|해요)$/.test(idea))return next('favourite','hello');
  if(stage==='whyPlay'&&agreed)return next('justSound');
  if(stage==='favourite'&&(agreed||/^(?:나도|나도좋아|나도좋아해)$/.test(idea)))return next('storySound','dog');
  if(active&&/^(?:지금|너|너는|선생님|토키는)?(?:지금)?뭐(?:하고있어|해|하니|하세요|해요)$/.test(idea))return next('busy','hello');
  if(active&&/^(?:너|너는|너무|진짜|토끼)?(?:예쁘다|귀엽다|귀여워|귀여워요)$/.test(idea))return next('compliment','hello');
  if(active&&/^(?:내목소리|네목소리|목소리|내말|나)?(?:잘)?들려(?:요)?$/.test(idea))return next('near','hello');
+ // A distinct sound can re-establish the topic even if the preceding
+ // noun was lost. Use whole utterances only, never mentions or refusals.
+ if(active&&['watch','chat','rest','restHello','listeningOnly','easy','quiet','justPlay','justSound','notice','invite'].includes(stage)&&
+    named&&/^(?:칙칙폭폭|멍멍|야옹|부릉부릉|깡충깡충)$/.test(idea)&&
+    !(stage==='notice'&&named===topic))
+  return next('justSound',named);
  const joined=agreed||/^(?:했어|다했어|해봤어|나도|같이하자|나도할래|해볼게|따라했어|이렇게|해봐|나도했어)$/.test(idea);
  if(stage==='notice'&&/^(?:왜){1,3}(?:요)?$/.test(idea))return next('whyPlay');
  if(stage==='notice'&&(joined||/^(맞아|맞아요)$/.test(idea)||playAlong[topic][2].test(idea)))return next('invite');

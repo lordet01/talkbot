@@ -50,6 +50,16 @@ export class VoiceFrames{
   this.release=1-Math.exp(-1/(rate*.022));
   this.at=this.count=this.power=this.gain=this.target=this.frames=0;
   this.speaker=-100;
+  // Emphasise consonants in the transmitted signal. A broad 1.8 kHz
+  // peak leaves low voices and high-frequency clatter close to unity.
+  // Keep the meter, echo gate and local recognizer on the original signal.
+  const w=2*Math.PI*1800/rate,A=10**(5/40),alpha=Math.sin(w)/(2*.78);
+  const norm=1/(1+alpha/A);
+  this.b0=(1+alpha*A)*norm;
+  this.b1=-2*Math.cos(w)*norm;
+  this.b2=(1-alpha*A)*norm;
+  this.a2=(1-alpha/A)*norm;
+  this.z1=this.z2=0;
  }
  render(input,output){
   for(let i=0;i<output.length;i++){
@@ -71,7 +81,10 @@ export class VoiceFrames{
     this.count=this.power=0;
    }
    this.gain+=(this.target-this.gain)*(this.target>this.gain?this.attack:this.release);
-   const v=past*this.gain;
+   const emphasized=this.b0*past+this.z1;
+   this.z1=this.b1*(past-emphasized)+this.z2;
+   this.z2=this.b2*past-this.a2*emphasized;
+   const v=emphasized*this.gain;
    output[i]=Math.abs(v)<=.7?v:Math.sign(v)*(.7+.28*Math.tanh((Math.abs(v)-.7)/.28));
   }
  }

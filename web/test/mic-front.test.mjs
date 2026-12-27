@@ -260,3 +260,69 @@ test('ambiguous short sounds abstain and an uncertain syllable never implies a c
  assert.equal(recoverWord({...hit,cost:.128,margin:.035},'','notice','강아지'),null);
  assert.equal(recoverWord({...hit,text:'안녕 토키야',margin:.009},'','start'),null);
 });
+
+
+test('a close runner-up never changes the subject of a clear translation question',async()=>{
+ const {recoverWord,contextQuestion}=await import('../public/speech-repair.js');
+ const hit={text:'토끼는 영어로 뭐야',cost:.12,margin:.02,ratio:1,questions:['토끼','강아지']};
+ assert.equal(recoverWord(hit,'하나지는 영어로 뭐야?','justSound','강아지'),null);
+ assert.equal(contextQuestion('하나지는 영어로 뭐야?','justSound','강아지'),'강아지는 영어로 뭐야');
+ assert.equal(contextQuestion('소나지는 영어로 뭐야?','invite','강아지',false,hit),'강아지는 영어로 뭐야');
+ assert.equal(contextQuestion('소나지는 영어로 뭐야?','invite','강아지'),null);
+ for(const raw of ['강아지는 일본어로 뭐야','고양이는 영어로 뭐야','오렌지는 영어로 뭐야','토끼는 영어로 뭐야','소나기는 영어로 뭐야','나는 피자가 좋아']){
+  assert.equal(contextQuestion(raw,'invite','강아지',true,hit),null);
+ }
+ assert.equal(recoverWord({...hit,text:'기차가 좋아'},'피자가 좋아','phrase','강아지'),null);
+});
+test('a clear play sound recovers the subject while a correction and an unrelated question win',()=>{
+ const ask=(stage,topic,text)=>landingTurn({...landingLine(stage,topic),lang:1,buddy:TALKY},text);
+ for(const [sound,topic] of [['칙칙폭폭','train'],['야옹','cat'],['부릉부릉','car'],['멍멍','dog']]){
+  const step=ask('restHello','hello',sound);
+  assert.equal(step.line.landing.topic,topic);
+  assert.equal(step.credit,false);
+  const reply=ask('justSound',topic,'영어로 뭐야?');
+  assert.equal(reply.line.landing.topic,topic);
+  assert.equal(reply.line.landing.stage,'word');
+  assert.equal(reply.credit,false);
+ }
+ assert.notEqual(ask('justSound','dog','멍멍 하지 마')?.line?.landing.stage,'justSound');
+ assert.equal(ask('justSound','dog','고양이는 영어로 뭐야?').line.landing.topic,'cat');
+ assert.equal(ask('invite','dog','이 단어 영어로 뭐야?').line.landing.topic,'dog');
+ assert.equal(ask('invite','train','이것은 영어로 뭐야?').line.landing.topic,'train');
+});
+
+test('repeated play sounds and a softly spoken teacher name keep their meaning',()=>{
+ const start={...landingLine('start'),lang:1,buddy:TALKY};
+ for(const text of ['포키는 뭐 좋아해?', '또 혹시는 뭐 좋아해?'])
+  assert.equal(landingTurn(start,text).line.landing.stage,'favourite');
+ const train={...landingLine('justPlay','train'),lang:1,buddy:TALKY};
+ assert.equal(landingTurn(train,'칙칙폭폭. 칙칙폭폭.')?.line?.landing.stage,'justSound');
+ assert.notEqual(landingTurn(train,'칙칙폭폭 말고 다른 거')?.line?.landing.stage,'justSound');
+});
+
+test('transmit EQ improves consonant audibility without biasing level decisions',()=>{
+ for(const rate of [16000,24000,44100,48000]){
+  function tone(freq){
+   const {out,levels}=run(rate,120,(n,i)=>(n<50?.0005:.08)*Math.sin(2*Math.PI*freq*i/rate));
+   const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+   return {db:mean(levels.slice(60,90).map(x=>x.db)),rms:Math.sqrt(mean(out.slice(Math.round(1.4*rate),Math.round(1.8*rate)).map(x=>x*x)))};
+  }
+  const low=tone(250),mid=tone(1800),high=tone(6500);
+  assert.ok(Math.abs(low.db-mid.db)<.03);
+  assert.ok(mid.rms>1.5*low.rms&&mid.rms<1.9*low.rms);
+  assert.ok(high.rms<1.25*low.rms);
+ }
+});
+
+test('the fast-speech fallback cannot mutate the microphone evidence or manufacture a silent turn',async()=>{
+ const {recognize}=await import('../public/speech-decoder.js');
+ const {bandCentres}=await import('../public/speech-bands.js');
+ assert.equal(bandCentres.length,18);
+ const rows=Array.from({length:50},(_,i)=>Object.freeze({
+  db:-20,limit:-38,bands:Object.freeze(bandCentres.map((v,b)=>.0003*(1+Math.sin(i+b))))
+ }));
+ assert.equal(recognize(rows.map(x=>({...x,db:-90}))),null);
+ const first=recognize(rows);
+ assert.deepEqual(recognize(rows),first);
+ if(first)assert.ok(first.questions.length<=3);
+});

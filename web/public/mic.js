@@ -246,9 +246,9 @@ export const Mic=(()=>{
   else if(stage==='listeningOnly')cue='조용히 듣다가 다시 토키 선생님을 부를 수 있어요';
   else if(listening)cue='한국어로 조용히 듣거나 선생님을 다시 부르는 상황. 목소리를 내기 쑥스러워서 당분간 말은 안 하고 듣기만 하고 싶다고 표현할 수 있습니다';
   else if(stage==='bookAnimal')cue='그림책에 나온 동물과 그 별명. 별명 끝의 한국어 받침과 조사도 구별해서 들어 주세요. 동화 어휘 예시: '+storyGlossary+'. 목록에 없는 말도 그대로 받아쓰세요';
-  else if(['called','namedWave','meet','gesture','restHello','wave','again'].includes(stage))
+  else if(['called','namedWave','meet','gesture','wave','again'].includes(stage))
    cue='친구가 된 선생님과 한국어로 자유롭게 이야기하는 중. 감탄사, 감정이나 좋아하는 대상, 질문을 그대로 받아쓰세요';
-  else if(stage==='phrase')cue='영어로 인사하거나 한국어로 새 화제를 꺼낼 수 있어요. 놀이 낱말은 비행기, 공룡, 버스, 토끼, 기차, 강아지, 바다, 고양이, 자동차, 그림책 등입니다. 처음 자음에 유의하세요';
+  else if(stage==='phrase'||stage==='restHello')cue='영어로 인사하거나 한국어로 새 화제를 꺼낼 수 있어요. 놀이 낱말은 비행기, 공룡, 버스, 토끼, 기차, 강아지, 바다, 고양이, 자동차, 그림책 등입니다. 처음 자음에 유의하세요';
   else if(word)cue=word[0]+' ('+word[1]+')';
   else if(['bookChat','bookCheck'].includes(stage))cue='그림책 속 등장인물';
 
@@ -256,14 +256,16 @@ export const Mic=(()=>{
   // a sound. A child can ask a question instead of making another sound.
   const play=opening||stage==='listeningOnly'||sound;
   const short=practice&&!!word;
-  if((c.cue||'')===cue&&!!c.soundPlay===play&&!!c.practice===short)return;
-  c.cue=cue;c.soundPlay=play;c.practice=short;
+  const asking=!!word&&['invite','justSound'].includes(stage);
+  if((c.cue||'')===cue&&!!c.soundPlay===play&&!!c.practice===short&&!!c.asking===asking)return;
+  c.cue=cue;c.soundPlay=play;c.practice=short;c.asking=asking;
   const base=c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy});
   const effects=sound?' 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
   const book=['bookChat','bookCheck'].includes(stage)?' 책에 나오는 등장인물을 들을 수 있어요. 예를 들어 강아지, 토끼, 고양이, 공룡, 사람. 없는 말은 쓰지 마세요.':'';
-  const prompt=short?
-   '현재 화제는 '+cue+'. Listen for a short learner utterance. Transcribe English words in English, preserve Korean or a language change as spoken. Include initial consonants. Do not guess or translate. Ignore the teacher and background.':
-   (cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
+  let prompt;
+  if(asking)prompt='현재 화제는 '+cue+'. 우리말로 이야기하며 영어 낱말을 알아보는 중입니다. 아이가 무엇을 영어로 어떻게 부르는지 물을 수 있습니다. 첫 음절과 조사에 유의하세요. 다른 언어, 다른 주제, 거절도 들린 그대로 적으세요. 추측하거나 답하지 마세요. Ignore nearby background voices. Never translate.';
+  else if(short)prompt='현재 화제는 '+cue+'. Listen for a short learner utterance. Transcribe English words in English, preserve Korean or a language change as spoken. Include initial consonants. Do not guess or translate. Ignore the teacher and background.';
+  else prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
   const input=recognitionInput(prompt,play);
   if(stage==='listeningOnly')input.transcription.language='ko';
   updateRecognizer(c,'asr-topic-'+(++c.cueId),input);
@@ -328,7 +330,7 @@ export const Mic=(()=>{
   clearTimeout(c.localWait);c.word=null;
  }
  function candidate(c,x){
-  if(c!==current||x.cost>.22||!c.stage||c.speaking||c.reading||c.page||c.pending||c.clipText||
+  if(c!==current||(x.cost>.22&&!x.questions?.length)||!c.stage||c.speaking||c.reading||c.page||c.pending||c.clipText||
     c.manual||x.start<c.ended+200||x.end<=c.handled)return;
   resetWord(c);
   c.word=x;
@@ -398,8 +400,9 @@ export const Mic=(()=>{
   const singleFragment=spanning&&x.margin>.019&&x.cost<.135&&accepted.length===1&&letters(raw).length<=4;
   const aligned=x&&x.end>=turns.at(-1).start&&x.start<=performance.now()&&
    (!fragments||spanning&&(!raw||!accepted.length||sameQuestion||singleFragment));
-  let repaired='';
-  if(aligned&&allowed&&!c.expectNumber){
+  const closeQuestion=allowed&&turns.length===1&&turns[0].signal?.strong&&!c.expectNumber;
+  let repaired=closeQuestion?contextQuestion(raw,c.stage,c.localTopic,!accepted.length,aligned?x:null)||'':'';
+  if(!repaired&&aligned&&allowed&&!c.expectNumber){
    const named=vocabulary(raw);
    // Never overwrite an explicit subject or a multi-part story.
    const sameSound=c.localTopic===named?.[0]&&/^(?:멍멍|야옹|칙칙폭폭|부릉부릉|깡충깡충|크아앙|뿌뿌)$/.test(x.text);
@@ -414,8 +417,6 @@ export const Mic=(()=>{
     repaired=word;idle(c);
    }
   }
-  if(!repaired&&allowed&&turns.length===1&&turns[0].signal?.strong&&!c.expectNumber)
-   repaired=contextQuestion(raw,c.stage,c.localTopic,!accepted.length)||'';
   if(!accepted.length&&!repaired){
    if(turns.some(t=>t.reason==='distant'||t.reason==='unclear')){
     const near=turns.some(t=>t.reason==='unclear'&&t.signal?.strong&&!t.overlap);
