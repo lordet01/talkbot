@@ -335,7 +335,7 @@ html #app .right>.live.voice-scene.touch-play{
 #app .touch-play button.touch-return{margin-left:auto;color:#0c6859;background:#dff3e8;min-height:44px;padding:8px 13px;border-radius:22px;font-size:.96rem}
 #app .touch-return .ico{width:19px;height:19px}
 #app .touch-question{display:flex;align-items:center;gap:12px}
-#app .touch-question strong{display:block;font:900 clamp(1.8rem,5vw,2.35rem)/1.1 Nunito,sans-serif;letter-spacing:-.035em}
+#app .touch-question strong{display:block;font:900 clamp(1.8rem,5vw,2.35rem)/1.1 var(--ui-font);letter-spacing:-.035em}
 #app .touch-question div>span{font-weight:800;font-size:.99rem;color:#4f635e}
 #app .touch-question .touch-art{font-size:48px}
 #app .touch-play .touch-hint{margin-left:auto;min-width:46px;min-height:46px;background:#fff0be;border-radius:50%}

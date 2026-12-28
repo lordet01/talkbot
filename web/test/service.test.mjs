@@ -328,7 +328,7 @@ test('production entry and the cookie-free version check agree on the deployed a
   });
   r.on('error',reject);r.end();
  });
- for(const path of ['/picnic-scenes.jpg','/fonts/nunito.woff2','/media/dino-0.m4a','/media/Things.png']){
+ for(const path of ['/picnic-scenes.jpg','/fonts/nunito.woff2','/fonts/PretendardVariable.woff2','/media/dino-0.m4a','/media/Things.png']){
   const {status,headers}=await read('HEAD',path,{'if-none-match':'"vOld'+path+'"'});
   assert.equal(status,200);
   assert.equal(headers.etag,'"vExample1'+path+'"');
@@ -347,12 +347,13 @@ test('production entry and the cookie-free version check agree on the deployed a
   else {
    assert.ok(body.includes('name="talkyday-release" content="vExample1"'));
    assert.ok(body.includes('href="/media/Things.png?v=vExample1"'));
+   assert.ok(body.includes('href="fonts/PretendardVariable.woff2?v=vExample1"'));
    for(const f of ['live.js','tablet.css','live.css','speech.js','style.css']){
     assert.ok(body.includes(f+'?v=vExample1"'),f);
     const asset=await read('GET','/'+f+'?v=vExample1');
     assert.equal(asset.status,200);
     assert.equal(asset.headers['cache-control'],'no-store');
-    if(f==='style.css')for(const name of ['media/Things.png','media/Picnic.png','fonts/nunito.woff2','fonts/jua.ttf']){
+    if(f==='style.css')for(const name of ['media/Things.png','media/Picnic.png','fonts/nunito.woff2','fonts/jua.ttf','fonts/PretendardVariable.woff2']){
      assert.ok(asset.body.includes(name+'?v=vExample1'),name);
     }
     if(f==='live.css')assert.ok(asset.body.includes('/picnic-scenes.jpg?v=vExample1'));

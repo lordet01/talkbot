@@ -10,7 +10,7 @@
 .profiles-view .profile-icon{width:1.3em;height:1.3em}
 .profiles-head{position:sticky;top:0;display:flex;align-items:center;gap:10px;z-index:2;background:#fffaf0;padding:18px var(--pad) 10px}
 .profiles-head img{width:38px;height:38px;border-radius:50%;box-shadow:0 2px 0 #0e755422}
-.profiles-head h2{font:400 1.82em/1.1 Jua,sans-serif;letter-spacing:-.04em;color:#19453f;margin:3px auto 0 0}
+.profiles-head h2{font:850 1.82em/1.1 var(--ui-font);letter-spacing:-.04em;color:#19453f;margin:3px auto 0 0}
 .profiles-view .profile-close{width:43px;height:43px;flex:none;border-radius:50%;background:#f3eddf;color:#6c6659}
 .profiles-view .profile-close:hover{background:#ffe0b9}
 .profiles-body{padding:0 var(--pad) 24px}

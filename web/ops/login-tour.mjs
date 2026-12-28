@@ -1,6 +1,7 @@
 // A fresh browser profile is reopened from disk. Only the provider SDK and
 // identity verifier are simulated. Session cookies and SQLite are real.
 import assert from 'node:assert/strict';
+import {checkHangul} from './check-hangul.mjs';
 import {once} from 'node:events';
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -145,6 +146,7 @@ try{
   await page.waitForTimeout(250);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight+1));
   assert.ok(await page.locator('.sign-in').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await checkHangul(page,'signin-'+width,{alphabet:width===1024});
   await page.screenshot({path:join(out,'signin-'+width+'.png'),animations:'disabled'});
  }
  await page.goto(origin+'/#developer');
@@ -176,6 +178,7 @@ try{
    return box.top>=-1&&box.bottom<=innerHeight+1&&box.left>=-1&&box.right<=innerWidth+1;
   });
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await checkHangul(page,'home-'+width);
   await page.screenshot({path:join(out,'home-'+width+'.png'),animations:'disabled'});
  }
  const cookie=(await ctx.cookies(origin)).find(c=>c.name==='local_dorani');
@@ -206,9 +209,11 @@ try{
  await click('settings');await click('account');await click('logout');await gated();
  await page.goto(origin+'/#records');await gated();
  await click('google');await page.locator('#history').waitFor();
+ await checkHangul(page,'records');
  assert.equal(verifications,2);
  await ctx.clearCookies();await page.goto(origin+'/?fresh=1#settings');await gated();
  await click('google');await page.locator('.parent-menu').waitFor();
+ await checkHangul(page,'settings');
  assert.equal(verifications,3);
  await ctx.clearCookies();
  await page.addInitScript(()=>{
@@ -218,6 +223,7 @@ try{
  });
  await page.goto(origin);await gated();
  await click('google');await page.locator('#overlay[data-panel="install"]').waitFor();
+ await checkHangul(page,'install');
  assert.equal(verifications,4);
  if(env.NAVER_CLIENT_ID){
   await click('close');

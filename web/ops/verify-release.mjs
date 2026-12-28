@@ -23,13 +23,14 @@ async function check(){
  assert.ok(html.includes('src="/live.js?v='+version+'"'));
  assert.ok(html.includes('href="/tablet.css?v='+version+'"'));
  assert.ok(html.includes('href="/media/Things.png?v='+version+'"'));
- const paths=['live.js','touch-play.js','picture-art.js','growth.css','worksheet.js','live.css','tablet.css','landing.js','interests.js','interest-card.js','settings.js','settings.css','mic.js','phone-audio.js','speech-gate.js','mic-front.js','speech-bands.js','speech-decoder.js','speech-lexicon.js','speech-repair.js','study.js','profiles.js','records.js','guide.js','picnic.js','spoken-help.js','history.js','records.css','friends.js','head.js','style.css'];
+ assert.ok(html.includes('href="fonts/PretendardVariable.woff2?v='+version+'"'));
+ const paths=['live.js','touch-play.js','picture-art.js','growth.css','profiles.css','study.css','guide.css','responsive.css','worksheet.js','live.css','tablet.css','landing.js','interests.js','interest-card.js','settings.js','settings.css','mic.js','phone-audio.js','speech-gate.js','mic-front.js','speech-bands.js','speech-decoder.js','speech-lexicon.js','speech-repair.js','study.js','profiles.js','records.js','guide.js','picnic.js','spoken-help.js','history.js','records.css','friends.js','head.js','style.css'];
  await Promise.all(paths.map(async name=>{
   const url='/'+name+(html.includes(name+'?v=')?'?v='+version:'');
   const r=await get(url);
   let data=Buffer.from(await r.arrayBuffer());
   const assets={
-   'style.css':['Things.png','Picnic.png','nunito.woff2','jua.ttf'],
+   'style.css':['Things.png','Picnic.png','nunito.woff2','jua.ttf','PretendardVariable.woff2'],
    'live.css':['picnic-scenes.jpg'],
    'tablet.css':['google-login.png']
   }[name];
@@ -38,7 +39,7 @@ async function check(){
    for(const asset of assets)assert.ok(text.includes(asset+'?v='+version),asset);
    data=Buffer.from(text.replaceAll('?v='+version,''));
   }
-  const dir=name==='style.css'?'../../sites/talkbot-mini/dist/':'../public/';
+  const dir=['style.css','responsive.css'].includes(name)?'../../sites/talkbot-mini/dist/':'../public/';
   assert.ok(data.equals(readFileSync(new URL(dir+name,import.meta.url))),url+' differs from the checked source');
  }));
  for(const path of ['/picnic-scenes.jpg','/media/google-login.png','/media/Things.png','/fonts/nunito.woff2','/media/dino-0.m4a']){
@@ -46,7 +47,7 @@ async function check(){
   assert.equal(r.status,200,path);
   assert.match(r.headers.get('cache-control')||'',/no-cache|no-store/,path);
  }
- for(const path of ['fonts/jua.ttf','media/google-login.png']){
+ for(const path of ['fonts/jua.ttf','fonts/PretendardVariable.woff2','media/google-login.png']){
   const r=await fetch(origin+'/'+path+'?v='+version,{cache:'no-store',signal:AbortSignal.timeout(10000)});
   assert.equal(r.status,200);
   assert.ok(Buffer.from(await r.arrayBuffer()).equals(readFileSync(new URL('../../sites/talkbot-mini/dist/'+path,import.meta.url))),path);

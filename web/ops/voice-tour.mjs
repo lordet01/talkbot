@@ -3,6 +3,7 @@
 // No listener outside loopback, credentials, API charges, or personal audio.
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
+import {checkHangul} from './check-hangul.mjs';
 import {makeApp} from '../server.mjs';
 import {books} from '../public/readers.js';
 import {friends,TALKY,voiceDirection} from '../public/friends.js';
@@ -245,6 +246,7 @@ try{
   const total=(await growth()).total;
   const screen=async (w,h,k)=>{
    await page.setViewportSize({width:w,height:h});await page.waitForTimeout(k.includes('done')?850:450);
+   await checkHangul(page,k);
    if(process.env.TOUCH_SHOTS)await page.screenshot({path:process.env.TOUCH_SHOTS+'/'+k+'.png'});
    const geometry=await view.evaluate(el=>{
     const a=el.getBoundingClientRect(),controls=[...el.querySelectorAll('button')].filter(x=>x.offsetWidth>0);
@@ -492,6 +494,7 @@ try{
   const checkScene=async(width,height,guided=false)=>{
    await page.setViewportSize({width,height});
    await page.waitForTimeout(180);
+   await checkHangul(page,guided?'hint':'chat');
    const dims=await page.evaluate(()=>{
     const bubble=document.querySelector('.live');
     const rect=selector=>document.querySelector(selector).getBoundingClientRect().toJSON();
@@ -715,7 +718,7 @@ try{
    ['소풍바구니','basket',['apple','put it in']],
    ['장난감여행','toy',['train','park']],
    ['동물소리놀이','animal',['dog']],
-   ['비오는날놀이','clothes',['umbrella']],
+   ['비오는날놀이','clothes',['umbrella','hat']],
    ['색깔놀이','color',['red']],
    ['숨바꼭질','hide',['under the tree']],
    ['한쪽이야기','story',['cat']],
@@ -729,6 +732,7 @@ try{
    await say(command);
    const game=page.locator('.picnic-game[data-game="'+id+'"]');
    await game.waitFor();
+   await checkHangul(page,id);
    if(process.env.GAME_SCREENSHOT&&id==='hide')await page.screenshot({path:process.env.GAME_SCREENSHOT,animations:'disabled'});
    for(const [i,answer] of answers.entries()){
     await say(answer);
@@ -750,6 +754,7 @@ try{
   await page.locator('.settings-view [data-do=growth]').click();
   await page.locator('.weekly-card').filter({hasText:'보호자 주간 요약'}).waitFor();
   assert.match(await page.locator('.weekly-card').innerText(),/동물/);
+  await checkHangul(page,'week');
   if(process.env.WEEK_SCREENSHOT){
    await page.screenshot({path:process.env.WEEK_SCREENSHOT,animations:'disabled'});
    await page.setViewportSize({width:320,height:568});
@@ -787,6 +792,7 @@ try{
   assert.match(await letter.innerText(),/보호자님께/);
   assert.match(await letter.innerText(),/표준 자료가 없어/);
   assert.match(await letter.innerText(),/진단하는 자료로 사용하지 말아/);
+  await checkHangul(page,'letter');
   if(process.env.LETTER_SCREENSHOT){
    await page.screenshot({path:process.env.LETTER_SCREENSHOT,animations:'disabled'});
    await page.setViewportSize({width:320,height:568});

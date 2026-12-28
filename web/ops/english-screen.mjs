@@ -8,6 +8,7 @@ console.log(output);
 import {makeApp} from '../server.mjs';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
+import {checkHangul} from './check-hangul.mjs';
 const url=process.argv[2]||'http://127.0.0.1:32461';
 const server=!process.argv[2]&&makeApp({env:{PUBLIC_ORIGIN:url}}).listen(32461,'127.0.0.1');
 if(server)await once(server,'listening');
@@ -34,6 +35,7 @@ for(const [w,h] of [[390,844],[1024,768],[320,568],[740,375]]){
    await p.waitForTimeout(60);
  };
  const snap=async(title)=>{
+   await checkHangul(p,title);
    await p.screenshot({path:join(output,title+w+'.jpg'),quality:83});
    const metrics=await p.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight,document.querySelector('.studio')?.clientHeight,document.querySelector('.studio')?.scrollHeight]);
    assert.ok(metrics[0]<=w&&metrics[1]<=h+1,title+' exceeds the viewport');

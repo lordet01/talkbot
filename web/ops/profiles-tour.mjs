@@ -2,6 +2,7 @@
 // one mock mic / Realtime channel per call. No Google, model or audio traffic.
 // Set PLAYWRIGHT_MODULE to playwright/index.mjs and PROFILE_OUT for screenshots.
 import assert from 'node:assert/strict';
+import {checkHangul} from './check-hangul.mjs';
 import {once} from 'node:events';
 import {mkdirSync,mkdtempSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -27,7 +28,8 @@ function mockVoice(){
  window.channels=[];
  window.clicks=0;
  document.addEventListener('click',()=>window.clicks++);
- let count=0,track;
+ // Match voice-tour: steady input is background noise to the speech gate.
+ let count=0,track,foreground=false;
  navigator.mediaDevices.getUserMedia=async()=>{
   const input=track={enabled:true,stop(){this.stopped=true}};
   return {getAudioTracks:()=>[input],getTracks:()=>[input]};
@@ -36,16 +38,20 @@ function mockVoice(){
   state='running';currentTime=0;
   createMediaStreamSource(){return {connect(){}}}
   createBiquadFilter(){return {frequency:{},connect(){}}}
-  createAnalyser(){return {getFloatTimeDomainData(wave){wave.fill(.25)}}}
+  createAnalyser(){return {getFloatTimeDomainData(wave){wave.fill(foreground ? .25 : .002)}}}
   createDelay(){return {delayTime:{},connect(){}}}
   createGain(){return {gain:{setTargetAtTime(){}},connect(){}}}
   createMediaStreamDestination(){return {stream:{getAudioTracks:()=>[track]}}}
   async close(){}
  };
- window.say=transcript=>{
+ window.say=async transcript=>{
   const channel=window.channels.at(-1),item_id='speech'+(++count);
   if(channel.readyState!=='open'||channel.track.stopped)throw Error('Mic closed');
+  foreground=true;
   channel.emit('input_audio_buffer.speech_started',{item_id});
+  await new Promise(resolve=>setTimeout(resolve,190));
+  foreground=false;
+  await new Promise(resolve=>setTimeout(resolve,440));
   channel.emit('input_audio_buffer.speech_stopped',{item_id});
   channel.emit('conversation.item.input_audio_transcription.completed',{item_id,transcript});
  };
@@ -129,6 +135,7 @@ try{
   const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll(
    '#tools,#dialog,.records-card,.records-dates,.profiles-view,.profiles-body,.profile-list,#profile-form,.profile-avatars'
   )].filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1).map(el=>[el.id||el.className,el.scrollWidth,el.clientWidth]));
+  await checkHangul(page,name);
   await page.screenshot({path:join(out,name+'-'+width+'.png'),animations:'disabled'});
   assert.deepEqual(overflow,[],name+' horizontal overflow '+JSON.stringify(overflow));
  };

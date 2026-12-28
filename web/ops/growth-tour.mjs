@@ -1,6 +1,7 @@
 // Local browser test with synthetic activity. No external login, paid calls or real account data.
 // Run with Chrome and Playwright. GROWTH_OUT may point to a screenshot directory.
 import assert from 'node:assert/strict';
+import {checkHangul} from './check-hangul.mjs';
 import {once} from 'node:events';
 import {mkdirSync,mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -114,6 +115,7 @@ try{
   const width=page.viewportSize().width;
   const over=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('#dialog,.growth-view,.peer-card,.growth-course')].filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1).map(el=>[el.className,el.scrollWidth,el.clientWidth]));
   assert.deepEqual(over,[],name+' horizontal overflow '+JSON.stringify(over));
+  await checkHangul(page,name);
   await page.screenshot({path:join(out,name+'-'+width+'.png'),animations:'disabled'});
  };
  await page.goto(origin);

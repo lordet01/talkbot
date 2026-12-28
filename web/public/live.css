@@ -336,7 +336,7 @@
 }
 [data-panel=install] .dialog-head{display:block;margin:0 0 8px}
 [data-panel=install] .round{position:absolute;right:15px;top:14px;background:#ffffffa8;margin:0;width:44px;height:44px}
-[data-panel=install] .dialog-head h2{font:400 clamp(1.55rem,6.8vw,1.95rem)/1.18 Jua,sans-serif;letter-spacing:-.035em}
+[data-panel=install] .dialog-head h2{font:850 clamp(1.55rem,6.8vw,1.95rem)/1.18 var(--ui-font);letter-spacing:-.035em}
 .app-badge{position:relative;width:80px;margin:0 auto 18px}
 .app-badge img{display:block;border-radius:23%;box-shadow:0 4px 0 #e6b86560,0 8px 20px #ae742727;border:2px solid #fff}
 .app-badge::before,.app-badge::after{position:absolute;content:'✦';color:#ffad26;line-height:1;font-size:28px;top:5px;right:-30px}
