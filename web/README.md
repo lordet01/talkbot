@@ -176,12 +176,19 @@ Firebase 전용 프로젝트 `talkyday`(고정 ID `dorani-talkbot-7fa3`)의 Goog
 - 서버 작업 폴더에서 `docker compose -p dorani ps`로 앱 상태를, `cat public-origin`으로 마지막 배포 주소를 확인한다. 임시 터널의 로그는 `docker compose -p dorani-edge -f web/ops/edge.yml logs`, 고정 터널의 로그는 `docker compose -p dorani-fixed -f web/ops/talkyday.yml logs`로 조회한다.
 - 장애 시 서버의 `.env`에서 `RELEASE`를 이전 태그로 되돌리고 `docker compose -p dorani up -d --no-deps app`을 실행한다. DB 마이그레이션은 별도로 검토한다.
 
+### 이전 주소와 검색 노출 확인
+
+- 이전 임시 주소(`LEGACY_PUBLIC_ORIGIN`)로 보낸 GET·HEAD 요청은 경로와 쿼리를 유지한 채 [토키데이](https://talkyday.xyz/)로 이동한다(HTTP 301). 기존 Quick Tunnel을 다시 시작하면 이전 주소를 잃을 수 있다.
+- [첫 화면](https://talkyday.xyz/)의 대표 주소(`canonical`)와 공유 주소(`og:url`)는 모두 `https://talkyday.xyz/`다. 첫 화면에서만 `noindex`를 해제하고 `/index.html`과 API 응답에는 유지한다.
+- [robots.txt](https://talkyday.xyz/robots.txt)는 Daum, Daum-Preview, kakaotalk-scrap에 첫 화면 수집을 허용하고 `/api/`와 `/healthz`를 제외한다. 다른 크롤러에는 전체 경로 수집을 금지한다.
+- 카카오톡에서 `#토키데이`와 `#talkyday`를 각각 검색하고, 결과에 표시된 `talkyday.xyz`를 눌러 첫 화면이 열리는지 확인한다.
+
 ### talkyday.xyz 전환 절차
 
 1. 등록과 소유권 확인을 마친 도메인을 Cloudflare DNS에 연결한다. 같은 계정에서 원격 관리 터널을 만들고 공개 호스트 `talkyday.xyz`를 Docker 내부의 `http://app:3400`으로 연결한다. Host 헤더는 그대로 전달한다. 인증서 발급 후 HTTPS 리디렉션을 켠다.
 2. Firebase 프로젝트 `dorani-talkbot-7fa3`의 Authentication 승인 도메인에 `talkyday.xyz`를 추가한다. 기존 주소는 전환 검증까지 유지한다.
 3. 서버 `~/works/dorani/tunnel.token`에 터널 토큰만 저장한다. 서버 배포 계정 소유, 권한 0600으로 관리한다. `web/ops/talkyday.yml`과 `web/ops/switch-domain.sh`는 서버 작업 폴더의 같은 상대 경로에 배치한다.
 4. 서버 `~/works/dorani`에서 `sh web/ops/switch-domain.sh`를 실행한다. 새 주소의 HTTPS 상태 확인 후 기존 앱 이미지와 DB를 유지한 채 앱을 재시작한다. 첫 화면, 익명 세션과 이전 주소의 리디렉션을 검증한다. 검증에 실패하면 이전 주소로 앱 설정을 복원한다.
-5. 새 주소에서 Google 재로그인과 기존 프로필 조회를 확인한다. 안내 문서에는 고정 주소를 사용한다. 이전 임시 링크는 기존 Quick Tunnel이 실행되는 동안 새 주소로 이동한다. Quick Tunnel을 다시 시작하면 이전 주소를 잃을 수 있다.
+5. 새 주소에서 Google 재로그인과 기존 프로필 조회를 확인한다. 안내 문서에는 고정 주소를 사용한다.
 
 [Firebase Google 로그인](https://firebase.google.com/docs/auth/web/google-signin) · [ID 토큰 검증](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) · [대화 모델](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) · [Realtime 연결](https://developers.openai.com/api/reference/resources/realtime/subresources/calls/methods/create/) · [Realtime 음성 모델](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)
