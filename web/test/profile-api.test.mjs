@@ -385,13 +385,14 @@ test('Family onboarding is atomic, scoped, preserves the first learner and keeps
  const {login}=await fixture(t);
  const a=await login('new-parent'),other=await login('other-parent');
  const id=a.initial.activeProfile,version=a.initial.profileVersion;
- const first={surname:'전',name:'이준',englishName:'Yijun'};
+ const first={surname:'전',name:'이준',englishName:'Yijun',age:5};
  const second={surname:'김',name:'서아',englishName:'Seo-ah'};
  const setup=(children,status=200)=>a.post('profiles/setup',{version,children},status);
  await setup([first,{...second,name:first.name}],400);
  await setup([first,{...second,surname:'<img>'}],400);
  await setup([first,{...second,englishName:'<script>'}],400);
  await setup([],400);
+ for(const age of [-1,18,2.5,'5'])await setup([first,{...second,age}],400);
  assert.deepEqual((await a.post('session')).profiles,a.initial.profiles);
  const next=await setup([first,second]);
  assert.equal(next.activeProfile,id);
@@ -407,7 +408,8 @@ test('Family onboarding is atomic, scoped, preserves the first learner and keeps
  assert.deepEqual(again.initial.profiles,next.profiles);
  const renamed=await a.post('profiles/rename',{id,avatar:1,name:'준'});
  assert.equal(renamed.profiles[0].surname,'전');
+ assert.equal(renamed.profiles[0].age,5);
  assert.equal(renamed.profiles[0].englishName,'Yijun');
- const cleared=await a.post('profiles/rename',{id,avatar:1,name:'준',surname:'',englishName:''});
+ const cleared=await a.post('profiles/rename',{id,avatar:1,name:'준',surname:'',englishName:'',age:null});
  assert.deepEqual(cleared.profiles[0],{id,avatar:1,name:'준'});
 });

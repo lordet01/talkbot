@@ -23,21 +23,22 @@ export function profileStore(db,atomic){
  for(const key of ['surname','englishName']){
   if(!columns.some(c=>c.name===key))db.exec("ALTER TABLE learner_profiles ADD COLUMN "+key+" TEXT NOT NULL DEFAULT ''");
  }
- const insert=db.prepare('INSERT INTO learner_profiles(learner,account,id,name,avatar,surname,englishName) VALUES(?,?,?,?,?,?,?)');
+ if(!columns.some(c=>c.name==='age'))db.exec('ALTER TABLE learner_profiles ADD COLUMN age INTEGER');
+ const insert=db.prepare('INSERT INTO learner_profiles(learner,account,id,name,avatar,surname,englishName,age) VALUES(?,?,?,?,?,?,?,?)');
  const newLearner=db.prepare('INSERT INTO learners(id,lang,buddy,turns) VALUES(?,1,?,0)');
  // Old logins used the same key for the Google account and the learner.
  // Preserve it, including all foreign keys and any open device sessions.
  atomic(()=>{
   const legacy=db.prepare(`SELECT id FROM learners l WHERE NOT EXISTS
     (SELECT 1 FROM learner_profiles p WHERE p.learner=l.id)`).all();
-  for(const {id} of legacy)insert.run(id,id,randomUUID(),'첫째',0,'','');
+  for(const {id} of legacy)insert.run(id,id,randomUUID(),'첫째',0,'','',null);
  });
  const preferred=db.prepare('SELECT learner FROM learner_profiles WHERE account=? ORDER BY preferred DESC,seq LIMIT 1');
  function login(account){
   const current=preferred.get(account);
   if(current)return {learner:current.learner,firstLogin:false};
   newLearner.run(account,TALKY);
-  insert.run(account,account,randomUUID(),'첫째',0,'','');
+  insert.run(account,account,randomUUID(),'첫째',0,'','',null);
   return {learner:account,firstLogin:true};
  }
 
@@ -49,11 +50,11 @@ export function profileStore(db,atomic){
   if(!profile)fail(401,'SESSION');
   return profile.id;
  }
- const rows=db.prepare('SELECT id,name,avatar,surname,englishName FROM learner_profiles WHERE account=? ORDER BY seq');
+ const rows=db.prepare('SELECT id,name,avatar,surname,englishName,age FROM learner_profiles WHERE account=? ORDER BY seq');
  function list(u){
   active(u);
-  return rows.all(u.account).map(({surname,englishName,...row})=>({
-   ...row,...(surname?{surname}:{}),...(englishName?{englishName}:{})
+  return rows.all(u.account).map(({surname,englishName,age,...row})=>({
+   ...row,...(surname?{surname}:{}),...(englishName?{englishName}:{}),...(age===null?{}:{age})
   }));
  }
  const another=db.prepare('SELECT 1 FROM learner_profiles WHERE account=? AND learner<>? LIMIT 1');
@@ -87,13 +88,15 @@ export function profileStore(db,atomic){
   const surname=field(data.surname,/^[가-힣A-Za-z]{0,16}$/,'PROFILE_SURNAME');
   const englishName=field(data.englishName,/^(?:[A-Za-z]+(?:[- ][A-Za-z]+)*)?$/,'PROFILE_ENGLISH');
   if(englishName?.length>24)fail(400,'PROFILE_ENGLISH');
-  return {name,avatar,surname,englishName};
+  const age=data.age;
+  if(age!==undefined&&age!==null&&(!Number.isInteger(age)||age<0||age>17))fail(400,'PROFILE_AGE');
+  return {name,avatar,surname,englishName,age};
  }
  function createChild(u,data){
-  const {name,avatar,surname,englishName}=validate(u,data,'');
+  const {name,avatar,surname,englishName,age}=validate(u,data,'');
   const learner='child:'+randomUUID(),id=randomUUID();
   newLearner.run(learner,TALKY);
-  insert.run(learner,u.account,id,name,avatar,surname||'',englishName||'');
+  insert.run(learner,u.account,id,name,avatar,surname||'',englishName||'',age??null);
   return id;
  }
  function add(u,data){
@@ -102,11 +105,11 @@ export function profileStore(db,atomic){
    return createChild(u,data);
   });
  }
- const update=db.prepare('UPDATE learner_profiles SET name=?,avatar=?,surname=COALESCE(?,surname),englishName=COALESCE(?,englishName) WHERE learner=?');
+ const update=db.prepare('UPDATE learner_profiles SET name=?,avatar=?,surname=COALESCE(?,surname),englishName=COALESCE(?,englishName),age=CASE WHEN ? THEN ? ELSE age END WHERE learner=?');
  function edit(u,data,id){
   const learner=target(u,id);
-  const {name,avatar,surname,englishName}=validate(u,data,id);
-  update.run(name,avatar,surname,englishName,learner);
+  const {name,avatar,surname,englishName,age}=validate(u,data,id);
+  update.run(name,avatar,surname,englishName,Number(age!==undefined),age??null,learner);
  }
  function rename(u,data){
   atomic(()=>edit(u,data,data?.id));

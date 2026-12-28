@@ -4,6 +4,8 @@ import {begin,turn,view} from '../lesson.mjs';
 import {assess,rejectReason} from '../public/speech-gate.js';
 import {guideFor} from '../public/guide.js';
 import {safetyRisk} from '../public/safety.js';
+import {beginTouch,chooseTouch,playOpportunity} from '../public/touch-play.js';
+import {childGreeting} from '../public/profiles.js';
 import {lessonEvent} from '../english.mjs';
 
 const words=[['토끼','bunny'],['강아지','dog'],['고양이','cat'],['공룡','dinosaur'],['기차','train'],['자동차','car'],['공','ball'],['사과','apple'],['딸기','strawberry'],['바나나','banana']];
@@ -30,6 +32,24 @@ async function group(name,run){
  }
  results.push(row);
 }
+// Synthetic preschool profile. Exercise the first voice exchange, a
+// self-paced picture break, and the next subject without a paid model.
+await group('preschoolReturn',async(s,ko,en,i,n)=>{
+ const child={surname:'전',name:'이준',age:5};
+ const hello=childGreeting(child);
+ const opening=['안녕','안녕 토키야','안녕하세요','Hi','Hello','Hi Talky'][n%6];
+ const a=await tell(s,opening),b=await tell(s,ko+' 좋아해'),c=await tell(s,ko+' 영어로 뭐야');
+ const offer=playOpportunity(c.landing,3,'',child.age);
+ let board=offer&&beginTouch(c.landing.topic);
+ if(!board)return [ko,[a.text,b.text,c.text],false];
+ if(i%2)board=chooseTouch(board,board.options.findIndex(x=>x!==board.target));
+ if(i%3)board=chooseTouch(board,'hint');
+ for(let step=0;step<4;step++)board=chooseTouch(board,step===2?'hide':board.options.indexOf(board.target));
+ const [other,topic]=words[(i+1+n%9)%10];
+ const after=await tell(s,other+' 좋아해');
+ return [opening+' / '+ko,[a.text,b.text,c.text,after.text],hello.ko==='안녕, 이준아!'&&hello.en==='Hi, Yijun!'&&
+  /[가-힣]/.test(a.text)&&b.landing?.topic===en&&c.text.toLowerCase().includes(en)&&board.stage===4&&after.landing?.topic===topic];
+});
 await group('welcome',async(s,ko,en,i,n)=>{
  const input=ko+['',' 좋아해','이 좋아'][n%3];
  const a=await tell(s,intros[Math.floor(n/3)]),b=await tell(s,input),joined=await tell(s,practice[n%4]),c=await tell(s,practice[n%4]);

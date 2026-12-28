@@ -51,7 +51,14 @@ try{
  const headers={origin,'x-dorani':'web'};
  await page.request.post(origin+'/api/session',{headers,data:{}});
  const login=await page.request.post(origin+'/api/google',{headers,data:{credential:'fixture'}});
- const {historyTag:tag}=await login.json();
+ const account=await login.json();
+ const {historyTag:tag}=account;
+ const preschool=process.argv.includes('--preschool');
+ if(preschool){
+  const setup=await page.request.post(origin+'/api/profiles/setup',{headers,data:{tag,version:account.profileVersion,
+   children:[{surname:'전',name:'이준',age:5}]}});
+  assert.ok(setup.ok());
+ }
  const growth=async()=> (await page.request.post(origin+'/api/growth',{headers,data:{tag}})).json();
  if(rapport){
   // Return to a saved Korean profile with an earlier English turn, like a
@@ -190,7 +197,7 @@ try{
   loads++;
   return route.fulfill({response:res,body:(await res.text()).replaceAll('vTest1',version)});
  });
- if(familySetup)await page.addInitScript(()=>{
+ if(familySetup||preschool)await page.addInitScript(()=>{
   window.greetings=[];
   Object.defineProperty(window,'speechSynthesis',{value:{
    getVoices:()=>['ko-KR','en-AU'].map(lang=>({name:'Local',lang,localService:true})),
@@ -229,26 +236,30 @@ try{
    if(process.env.BUILD_OUT)await page.screenshot({path:process.env.BUILD_OUT+'/'+name+'.png',animations:'disabled'});
   };
   await capture('first-child');
-  await press('family-many');
-  await press('family-add');
-  assert.equal(await form.locator('.child-card').count(),3);
-  await form.locator('.child-remove:visible').click();
-  for(const [i,first,last,en] of [[0,'이준','전',''],[1,'서아','김','Sophie']]){
-   const card=form.locator('.child-card').nth(i);
-   await card.locator('[name=surname]').fill(last);
-   await card.locator('[name=name]').fill(first);
-   if(en)await card.locator('[name=englishName]').fill(en);
+  const nextStep=()=>form.locator('[type=submit]').click();
+  const field=k=>form.locator('[name="'+k+'"]');
+  await field('count').selectOption('3');
+  await press('family-back');
+  await press('family-count:2');
+  for(const [i,first,last,en,age] of [[0,'이준','전','','5'],[1,'서아','김','Sophie','3']]){
+   for(const [k,v] of Object.entries({name:first,surname:last,englishName:en,age})){
+    assert.equal(await form.getAttribute('data-step'),k);
+    assert.equal(await form.locator('input,select').count(),1);
+    if(k==='age')await field(k).selectOption(v);
+    else await field(k).fill(v);
+    if(!i&&k==='surname'){
+     await press('family-back');
+     assert.equal(await field('name').inputValue(),first);
+     await nextStep();
+     assert.equal(await field('surname').inputValue(),last);
+    }
+    if(!i)for(const [width,height] of [[320,568],[1024,650],[390,844]]){
+     await page.setViewportSize({width,height});
+     await capture(k+'-'+width);
+    }
+    await nextStep();
+   }
   }
-  await press('family-one');
-  assert.equal(await form.locator('.child-card').count(),1);
-  await press('family-many');
-  assert.equal(await form.locator('[name=englishName]').nth(1).inputValue(),'Sophie');
-  for(const [width,height] of [[320,568],[1024,650],[390,844]]){
-   await page.setViewportSize({width,height});
-   await form.evaluate(el=>el.closest('#dialog').scrollTop=0);
-   await capture('siblings-'+width);
-  }
-  await form.locator('[type=submit]').click();
   const topic=key=>page.locator('[data-interest="'+key+'"]');
   for(const [name,key] of [['이준','train'],['서아','dinosaur']]){
    await page.locator('.interest-card').filter({hasText:name+' 프로필'}).waitFor();
@@ -265,6 +276,7 @@ try{
   assert.equal(next.profiles.length,2);
   assert.deepEqual(next.interests.topics,['train']);
   assert.equal(next.profiles[0].surname,'전');
+  assert.deepEqual(next.profiles.map(c=>c.age),[5,3]);
   await capture('hello-first');
   await press('profiles');
   await press('profile-switch:'+next.profiles[1].id);
@@ -303,6 +315,10 @@ try{
   assert.deepEqual(failures,[]);
   console.log('Settings footer verified',version,expected,'KST');
  }else{
+ if(preschool){
+  await page.waitForFunction(()=>window.greetings.length===2);
+  assert.deepEqual(await page.evaluate(()=>window.greetings),['안녕, 이준아!','Hi, Yijun!']);
+ }
  const beforeStart=await page.evaluate(()=>window.clicks);
  await press('start');
  await page.waitForFunction(text=>window.voiceLog.at(-1)?.includes(text),interests?'기차 놀이':'우리말로 편하게');
@@ -327,7 +343,7 @@ try{
   const mic=()=>page.evaluate(()=>[capture.enabled,rtcTrack.enabled]);
   const click=async sel=>{await page.waitForTimeout(290);await sel.first().click()};
   const target=()=>page.locator('.touch-tile[aria-label$="강아지"]');
-  for(const phrase of ['안녕 토키야','나 부끄러워','그냥 듣고 싶어','토키야','나는 강아지가 좋아','멍멍','강아지는 영어로 뭐야','Dog']){
+  for(const phrase of preschool?['안녕 토키야','나는 강아지가 좋아','강아지는 영어로 뭐야']:['안녕 토키야','나 부끄러워','그냥 듣고 싶어','토키야','나는 강아지가 좋아','멍멍','강아지는 영어로 뭐야','Dog']){
    await say(phrase);
    await page.waitForTimeout(100);
    assert.equal(await view.count(),0);
@@ -337,6 +353,15 @@ try{
   assert.equal(await responses(),count);
   assert.deepEqual(await mic(),[false,false]);
   assert.equal(await view.locator('strong').innerText(),'Dog');
+  if(preschool){
+   const log=await page.evaluate(()=>window.voiceLog);
+   console.log('Preschool introduction',JSON.stringify(log));
+   assert.equal(count,4);
+   assert.doesNotMatch(log[0],/안녕/);
+   await page.waitForTimeout(9000);
+   assert.equal(await responses(),count);
+   assert.deepEqual(await mic(),[false,false]);
+  }
   const total=(await growth()).total;
   const screen=async (w,h,k)=>{
    await page.setViewportSize({width:w,height:h});await page.waitForTimeout(k.includes('done')?850:450);

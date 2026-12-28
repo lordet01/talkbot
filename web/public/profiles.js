@@ -92,63 +92,105 @@ function nameFields(child,esc,editing=false){
   field('englishName','영어로 부를 이름 <small>선택</small>',child?.englishName,englishSpelling(child?.name||'')||'Yijun',24,'lang="en" autocapitalize="words"')+
   '<p class="name-preview" aria-live="polite"></p></div>';
 }
-export function previewName(fields){
- const name=fields.querySelector('[name=name]').value.trim();
- const input=fields.querySelector('[name=englishName]');
- const englishName=input.value.trim();
- input.placeholder=englishSpelling(name)||'Yijun';
- const greeting=childGreeting({name,englishName});
- fields.querySelector('.name-preview').textContent=greeting?greeting.ko+'  '+greeting.en:'';
+// Only one prompt is mounted at a time. The current dialog owns the draft,
+// so going back never writes partial names or profile IDs to browser storage.
+export function familyDraft(profiles,adding){
+ const avatar=Math.max(0,animals.findIndex((_,i)=>!profiles.some(p=>p.avatar===i)));
+ return {adding,count:1,index:0,step:adding?0:-1,children:[{avatar:adding?avatar:0}]};
 }
-function childCard(index,btn,esc){
- return '<div class="child-card"><div class="child-index">'+profileFace(index)+'<strong>아이 '+(index+1)+'</strong>'+
-  (index>0?btn('family-remove','삭제','child-remove','aria-label="아이 '+(index+1)+' 입력란 삭제"'):'')+
-  '</div>'+nameFields(null,esc)+'</div>';
+const keys=['name','surname','englishName','age','avatar'];
+function avatars(avatar){
+ return '<div class="profile-avatars">'+animals.map(([label],i)=>'<label><input type="radio" name="avatar" value="'+i+'"'+(i===avatar?' checked':'')+'>'+
+  '<span>'+profileFace(i)+label+'<i>'+tick+'</i></span></label>').join('')+'</div>';
 }
-function setupForm(btn,esc){
- return '<form id="family-form"><p>함께 배울 아이가 몇 명인가요?</p>'+
-  '<div class="family-count">'+btn('family-one','한 명','','aria-pressed="true"')+
-  btn('family-many','두 명 이상','','aria-pressed="false"')+'</div>'+
-  '<div class="child-cards">'+childCard(0,btn,esc)+'</div>'+
-  btn('family-add',plus+'아이 추가','family-add','hidden')+
-  '<p class="family-tip">성은 빼고 이름만 불러요. 다음 화면에서 아이별로 유튜브 시청 기록을 캡처해 올리거나 관심사를 직접 고를 수 있어요.</p>'+
-  '<button type="submit" class="profile-primary">다음 · 아이별 관심사</button>'+
-  btn('family-skip','이름은 나중에 입력할게요','family-skip')+'</form>';
+function ageField(age){
+ return '<select name="age" aria-label="만 나이"><option value="">선택 안 함</option>'+
+  Array.from({length:18},(_,i)=>'<option value="'+i+'"'+(age===i?' selected':'')+'>만 '+i+'세</option>').join('')+'</select>';
 }
-// Keep extra rows only for the lifetime of this form. Detached inputs do
-// not participate in validation or saving when "한 명" is selected.
-const siblingDrafts=new WeakMap();
-export function resizeFamily(form,action,btn,esc){
- const cards=form.querySelector('.child-cards');
- const many=action==='family-many';
- if(many&&cards.children.length>1)return;
- if(action==='family-one'&&cards.children.length>1){
-  const siblings=[...cards.children].slice(1);
-  siblingDrafts.set(form,siblings);
-  siblings.forEach(row=>row.remove());
- }else if(action==='family-remove'){
-  if(cards.children.length>1)cards.lastElementChild.remove();
- }else if(many&&siblingDrafts.has(form)){
-  cards.append(...siblingDrafts.get(form));
-  siblingDrafts.delete(form);
- }else if(action!=='family-one'&&cards.children.length<8){
-  cards.insertAdjacentHTML('beforeend',childCard(cards.children.length,btn,esc));
-  cards.lastElementChild.scrollIntoView({block:'nearest'});
+function question(d,btn,esc){
+ const {index,step,count,adding}=d;
+ const child=d.children[index],key=keys[step];
+ const form='<form id="family-form" data-step="'+(key||'count')+'">';
+ if(step===-1){
+  return ['우리 집 이야기',form+'<h3>함께 배울 아이가 몇 명인가요?</h3><div class="family-count">'+
+   [1,2].map(n=>btn('family-count:'+n,profileFace(0)+(n===2?profileFace(1):'')+'<strong>'+(n===1?'한 명':'두 명')+'</strong>')).join('')+
+   '</div><select aria-label="세 명 이상" name="count"><option value="">세 명 이상</option>'+
+   [3,4,5,6,7,8].map(n=>'<option value="'+n+'">'+n+'명</option>').join('')+'</select>'+
+   btn('family-skip','이름은 나중에 입력할게요','family-skip')+'</form>'];
  }
- const n=cards.children.length;
- form.querySelector('[data-do=family-one]').setAttribute('aria-pressed',String(n===1));
- form.querySelector('[data-do=family-many]').setAttribute('aria-pressed',String(n>1));
- form.querySelector('[data-do=family-add]').hidden=n===1||n===8;
+ const title=adding?'아이 프로필 추가':count===1?'토키와 첫 만남':'아이 '+(index+1)+' / '+count;
+ const steps=adding?5:4;
+ const hint=englishSpelling(child.name||'');
+ const [prompt,tip,example,limit]=[
+  ['어떻게 불러 줄까요?','성은 빼고 이름이나 별명만 적어 주세요.','이준',10],
+  ['성은 무엇인가요?','인사할 때는 이름만 불러요.','전',16],
+  ['영어로는 뭐라고 부를까요?','다른 영어 이름을 써도 좋아요.',hint,24],
+  ['지금 몇 살인가요?','생일은 입력하지 않아도 돼요.'],
+  ['어떤 그림이 좋을까요?','프로필에 쓸 그림을 골라 주세요.']
+ ][step];
+ const control=key==='age'?ageField(child.age):key==='avatar'?avatars(child.avatar):
+  '<input aria-labelledby="family-question" autocomplete="off" spellcheck="false" type="text" name="'+key+
+  '" value="'+esc(child[key]||'')+'" placeholder="'+esc(example)+'" maxlength="'+limit+'"'+
+  (key==='name'?' required':key==='englishName'?' lang="en" autocapitalize="words"':'')+'>';
+ const last=step===steps-1&&index===count-1;
+ const hello=childGreeting(child);
+ return [title,form+'<div class="family-where">'+profileFace(child.avatar)+'<strong>'+esc(child.name||'우리 아이')+'</strong>'+
+  '<span>'+Array.from({length:steps},(_,i)=>'<i class="'+(i<=step?'filled':'')+'"></i>').join('')+'</span>'+
+  '<small>'+(step+1)+' / '+steps+'</small></div><h3 id="family-question">'+prompt+'</h3><p>'+tip+'</p>'+control+
+  (key==='name'||key==='englishName'?'<p class="name-preview" aria-live="polite">'+(hello?esc(key==='name'?hello.ko:hello.en):'')+'</p>':'')+
+  '<div class="family-buttons">'+btn('family-back','이전','family-back')+
+  '<button type="submit" class="profile-primary">'+(last?'다음 · 관심사':step===steps-1?'다음 아이':'다음')+'</button></div>'+
+  (step>0&&step<4?btn('family-next','건너뛰기','family-skip'):'')+'</form>'];
+}
+export function previewName(fields){
+ const name=fields.querySelector('[name=name]')?.value.trim();
+ const input=fields.querySelector('[name=englishName]');
+ const preview=fields.querySelector('.name-preview');
+ if(!preview)return;
+ if(fields.id==='family-form'){
+  preview.textContent=input?'Hi, '+(input.value.trim()||input.placeholder)+'!':childGreeting({name})?.ko||'';
+ }else{
+  input.placeholder=englishSpelling(name)||'Yijun';
+  const hello=childGreeting({name,englishName:input.value.trim()});
+  preview.textContent=hello?hello.ko+'  '+hello.en:'';
+ }
+}
+export function advanceFamily(d,action,value,profiles){
+ if(action==='count'){
+  if(!Number.isInteger(value)||value<1||value>8)return;
+  d.count=value;
+  while(d.children.length<value)d.children.push({avatar:d.children.length});
+  d.step=0;
+  return;
+ }
+ const key=keys[d.step],child=d.children[d.index];
+ if(!key)return;
+ const field=typeof value==='string'?value.normalize('NFKC').trim():'';
+ child[key]=key==='age'?(field===''?null:Number(field)):key==='avatar'?Number(field):field;
+ const last=d.adding?4:3;
+ if(action==='back'){
+  if(!d.step&&d.adding)return {cancel:true};
+  if(!d.step&&d.index){d.index--;d.step=last}
+  else d.step--;
+  return;
+ }
+ if(key==='name'){
+  if(!/^[가-힣A-Za-z]{1,10}$/.test(field))return {error:'PROFILE_NAME'};
+  const siblings=d.adding?profiles:d.children.slice(0,d.index);
+  if(siblings.some(p=>p.name.toLowerCase()===field.toLowerCase()))return {error:'PROFILE_DUPLICATE'};
+ }
+ if(key==='surname'&&!/^[가-힣A-Za-z]{0,16}$/.test(field))return {error:'PROFILE_SURNAME'};
+ if(key==='englishName'&&(field.length>24||!/^(?:[A-Za-z]+(?:[- ][A-Za-z]+)*)?$/.test(field)))return {error:'PROFILE_ENGLISH'};
+ if(d.step<last)d.step++;
+ else if(d.index+1<d.count){d.index++;d.step=0}
+ else return {children:d.children.slice(0,d.count)};
 }
 
-function editor(profiles,target,active,btn,esc){
- const avatar=target?.avatar??Math.max(0,animals.findIndex((_,i)=>!profiles.some(p=>p.avatar===i)));
- const options=animals.map(([label],i)=>'<label><input type="radio" name="avatar" value="'+i+'"'+(i===avatar?' checked':'')+'>'+
-  '<span>'+profileFace(i)+label+'<i>'+tick+'</i></span></label>').join('');
+function editor(target,active,btn,esc){
  return '<form id="profile-form">'+
-  nameFields(target,esc,true)+
+  nameFields(target,esc,true)+'<label class="profile-age">만 나이 '+ageField(target.age)+'</label>'+
   '<p id="profile-name-tip">이름은 한글 또는 영문 10자까지 쓸 수 있어요. 성은 인사할 때 부르지 않아요.</p>'+
-  '<fieldset><legend>내 그림</legend><div class="profile-avatars">'+options+'</div></fieldset>'+
+  '<fieldset><legend>내 그림</legend>'+avatars(target.avatar)+'</fieldset>'+
   '<div class="profile-actions">'+btn('profiles','취소','profile-secondary')+
   '<button type="submit" class="profile-primary" data-do="profile-save">'+(target?'저장하기':'만들고 시작하기')+'</button></div>'+
   (target&&target.id!==active?btn('profile-remove:'+esc(target.id),'이 프로필 삭제','profile-delete'):'')+'</form>';
@@ -161,14 +203,13 @@ function confirmation(target,btn,esc){
   btn('profile-confirm:'+esc(target.id),'프로필 삭제','profile-danger')+'</div>';
 }
 
-export function profileView({profiles=[],activeProfile,mode='list',id,error},btn,esc){
+export function profileView({profiles=[],activeProfile,mode='list',id,error,draft},btn,esc){
  const target=profiles.find(p=>p.id===id);
  let title='우리 집 프로필',body;
- if(mode==='setup'){
-  title='어떻게 불러 줄까요?';body=setupForm(btn,esc);
- }else if(mode==='add'||(mode==='edit'&&target)){
-  title=mode==='add'?'아이 프로필 추가':'프로필 수정';
-  body=editor(profiles,mode==='edit'?target:null,activeProfile,btn,esc);
+ if(mode==='setup'||mode==='add'){
+  [title,body]=question(draft||familyDraft(profiles,mode==='add'),btn,esc);
+ }else if(mode==='edit'&&target){
+  title='프로필 수정';body=editor(target,activeProfile,btn,esc);
  }else if(mode==='remove'&&target&&id!==activeProfile){
   title='프로필을 지울까요?';
   body=confirmation(target,btn,esc);

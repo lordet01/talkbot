@@ -13,13 +13,16 @@ const shuffle=(choices,random)=>{
 };
 
 // Wait for a complete exchange and give spontaneous speech priority.
-export function playOpportunity(landing,turns,previous){
+export function playOpportunity(landing,turns,previous,age){
  const card=picture(landing?.topic);
- if(!card||turns<4||previous===card.word)return null;
+ // For younger children a greeting, an interest and one modelled word
+ // are enough. Never interrupt rapport, a refusal or an active speaker.
+ const young=Number.isInteger(age)&&age>=0&&age<=6;
+ if(!card||turns<(young?3:4)||previous===card.word)return null;
  const practiced=['phrase','practised'].includes(landing.stage);
  const modelled=['meaning','word'].includes(landing.stage);
  if(!practiced&&!modelled)return null;
- return {word:card.word,wait:practiced?3200:7600};
+ return {word:card.word,wait:practiced?3200:young?4500:7600};
 }
 export function playWord(topic){return picture(topic)?.word}
 export function playRequest(text){

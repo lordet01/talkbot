@@ -176,9 +176,11 @@ try{
  await view.locator('[data-do="profile-add"]').click();
  const nickname=view.locator('input[name=name]');
  await nickname.fill('하늘');
+ await nickname.press('Enter');
+ for(let i=0;i<3;i++)await control('family-next').click();
  await view.locator('input[name=avatar][value="2"]').check();
  await capture('add');
- await control('profile-save').click();
+ await view.locator('#family-form [type=submit]').click();
  await page.locator('.interest-card').filter({hasText:'하늘 프로필'}).locator('[data-interest="leave"]').click();
  await view.waitFor({state:'hidden'});
  await chip.filter({hasText:'하늘'}).first().waitFor();

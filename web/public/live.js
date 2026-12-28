@@ -5,7 +5,7 @@ import {TALKY,picnicVoice,friendMedia,deviceVoice,friends as roster} from './fri
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
 import {mountInterests} from './interest-card.js';
 import {parentSettings,settingsArrow} from './settings.js';
-import {profileChip,profileView,childGreeting,resizeFamily,previewName} from './profiles.js';
+import {profileChip,profileView,childGreeting,familyDraft,advanceFamily,previewName} from './profiles.js';
 import {profileIntent} from './profile-command.js';
 import {breakDue} from './break.js';
 import {picnicStrip,picnicScene,outfitMarkup} from './picnic.js';
@@ -499,7 +499,7 @@ const sheets={interests:interestSheet,firstInterests:interestSheet,letters:['토
  eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 계정에 연결된 모든 아이의 프로필, 관심사, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
  if(panel==='profiles'){
-  dialog.innerHTML=profileView({profiles:profile.profiles,activeProfile:profile.activeProfile,mode:profileMode,id:profileTarget},btn,esc);
+  dialog.innerHTML=profileView({profiles:profile.profiles,activeProfile:profile.activeProfile,mode:profileMode,id:profileTarget,draft:familyQuestions},btn,esc);
   return;
  }
  if(panel==='growth'){dialog.innerHTML=growth.render();return}
@@ -545,6 +545,7 @@ function shut(){
  if(panel==='letters')letterAction=null;
  if(!panel)return;
  if(panel==='firstInterests')familyOrder=null;
+ if(panel==='profiles')familyQuestions=null;
  if(panel==='install'){install.later();queueMicrotask(()=>greetHome())}
  byId('app').removeAttribute('inert');byId('tablet-bar').removeAttribute('inert');
  panel='';overlay.hidden=true;dialog.innerHTML='';
@@ -1086,14 +1087,15 @@ function openBoard(word,preview=false,route='classic'){
 }
 function offerBoard(spoken,call){
  if(!pictureBreaks()||!s.auto||s.manual||!guided(s)||!call)return;
- const offer=playOpportunity(spoken.landing,boardTurns,previousPicture);
+ const age=activeChild()?.age;
+ const offer=playOpportunity(spoken.landing,boardTurns,previousPicture,age);
  if(!offer)return;
  // This particular idle window replaces the automatic spoken hint.
  // An early reply, navigation or any other lesson takes precedence.
  clearTimeout(boardTimer);
  cancelWait();
  boardTimer=setTimeout(()=>{
-  if(line===spoken&&Mic.id===call&&puzzle===null)openBoard(spoken.landing.topic,spoken.landing.stage==='practised'||support.level===0);
+  if(line===spoken&&Mic.id===call&&puzzle===null)openBoard(spoken.landing.topic,spoken.landing.stage==='practised'||support.level===0||age<=6);
  },offer.wait);
 }
 function tapBoard(value){
@@ -1879,6 +1881,11 @@ async function start(silent=false){
    profile.growth=data.growth;profile.picnic=data.picnic;worksheetId=data.journal;worksheetRound=0;
    study=data.study;rev=data.rev;
    support=data.support||initialSupport(study?.result);clips=data.recordings||[];
+   // The local bilingual welcome already greeted this child. Keep a
+   // topic-specific opening, but don't immediately say hello a second time.
+   if(greetedChild&&greetedChild===profile.activeProfile&&['start','returning'].includes(data.line.landing?.stage)){
+    data.line={...data.line,text:'우리말로 편하게 얘기하자. 무슨 놀이가 좋아?'};
+   }
    setLine(data.line);s.home=false;s.hint=0;journal.begin(data);draw();
    face.react('joy');
    if(!silent&&textLab&&s.auto){
@@ -2068,12 +2075,21 @@ async function send(value,setting=false,observed=false){
 let profileMode='list',profileTarget=null,profileSaving=false,profileGreeting=false,resumeMic=false;
 // The original learner keeps its ID. Switch through the existing authenticated
 // profile flow for each screenshot, then return to the first child.
-let familyOrder=null;
-async function saveFamily(form){
+let familyOrder=null,familyQuestions=null;
+function familyStep(action,value){
+ if(!familyQuestions||profileSaving||panel!=='profiles')return;
+ const form=dialog.querySelector('#family-form');
+ const field=form.dataset.step;
+ const input=action==='count'?Number(value):action==='skip'?'':new FormData(form).get(field);
+ const result=advanceFamily(familyQuestions,action,input,profile.profiles);
+ if(result?.cancel)return showProfiles();
+ if(result?.error)return profileError(result.error);
+ if(result?.children)return familyQuestions.adding?changeProfile('add',result.children[0]):saveFamily(result.children);
+ renderPanel();dialog.scrollTop=0;dialog.focus({preventScroll:true});
+}
+async function saveFamily(children){
  if(profileSaving||panel!=='profiles'||profileMode!=='setup'||!profile?.loggedIn)return;
  const owner=profile;
- const children=[...form.querySelectorAll('.child-names')].map(row=>
-  Object.fromEntries([...row.querySelectorAll('input')].map(input=>[input.name,input.value.trim()])));
  profileSaving=true;
  try{
   const next=await api('profiles/setup',{children,version:owner.profileVersion,tag:owner.historyTag});
@@ -2114,6 +2130,7 @@ async function nextInterest(){
 
 function showProfiles(mode='list',id=null){
  if(!profile?.loggedIn)return openPanel('account');
+ familyQuestions=['setup','add'].includes(mode)?familyDraft(profile.profiles,mode==='add'):null;
  profileMode=mode;profileTarget=id;
  openPanel('profiles');
 }
@@ -2133,6 +2150,7 @@ async function readProfiles(){
 }
 function profileError(code){
  const message=({
+  PROFILE_AGE:'만 나이를 다시 골라 주세요.',
   PROFILE_SURNAME:'성은 한글이나 영문으로 16자까지 쓸 수 있어요.',
   PROFILE_ENGLISH:'영어 이름은 영문자, 띄어쓰기, 하이픈으로 24자까지 쓸 수 있어요.',
   PROFILE_NAME:'이름이나 별명은 한글이나 영문으로 띄어쓰기 없이 1~10자로 지어 주세요.',
@@ -2247,8 +2265,9 @@ async function action(name,value){
   case 'archive':shut();if(!journal.open)journal.toggle();return;
   case 'records-days':case 'records-file':if(panel==='developer'&&recordAction)return recordAction(name,value);return;
   case 'profiles':showProfiles();return readProfiles();
-  case 'family-one':case 'family-many':case 'family-add':case 'family-remove':
-   return resizeFamily(dialog.querySelector('#family-form'),name,btn,esc);
+  case 'family-count':return familyStep('count',value);
+  case 'family-back':return familyStep('back');
+  case 'family-next':return familyStep('skip');
   case 'family-skip':return openPanel('firstInterests');
   case 'profile-add':return showProfiles('add');
   case 'profile-edit':return showProfiles('edit',value);
@@ -2262,7 +2281,7 @@ async function action(name,value){
    if(!form)return;
    const values=new FormData(form);
    return changeProfile(profileMode==='edit'?'rename':'add',
-     {id:profileTarget,name:values.get('name'),surname:values.get('surname'),englishName:values.get('englishName'),avatar:Number(values.get('avatar'))});
+     {id:profileTarget,name:values.get('name'),surname:values.get('surname'),englishName:values.get('englishName'),age:values.get('age')===''?null:Number(values.get('age')),avatar:Number(values.get('avatar'))});
   }
   case 'personal':{
    if(!profile?.loggedIn)return;
@@ -2451,13 +2470,16 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{if([' ','Enter'].includes(e.key))releaseHold()});
 document.addEventListener('focusout',e=>{if(e.target.closest('.hold'))releaseHold()});
+dialog.addEventListener('change',e=>{
+ if(e.target.matches('#family-form select[name=count]'))familyStep('count',e.target.value);
+});
 dialog.addEventListener('input',e=>{
- const fields=e.target.closest('.child-names');
+ const fields=e.target.closest('.child-names,#family-form');
  if(fields)previewName(fields);
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();
- if(e.target.id==='family-form')return saveFamily(e.target);
+ if(e.target.id==='family-form')return familyStep('next');
  if(e.target.id==='profile-form'){action('profile-save');return}
  if(textLab&&e.target.id==='write'&&!busy)send(byId('words').value.trim());
 });

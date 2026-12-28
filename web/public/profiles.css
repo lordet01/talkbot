@@ -101,26 +101,34 @@
 /* Family setup and later edits share the same name fields. */
 #family-form{text-align:left}
 .family-count,.child-names{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 15px}
-.family-count button,#family-form .profile-primary,.family-add,.family-skip{width:100%;min-height:46px;border-radius:15px;padding:9px}
-.family-count button{color:#50675f;background:#fff;border:2px solid #e6e2d6}
-.family-count button[aria-pressed=true]{background:#e0f4eb;color:#00634f;border-color:#0b806a}
-.child-cards{display:grid;gap:12px}
-.child-card{background:white;border-radius:20px;border:1px solid #e9e4d9;padding:14px}
-.child-index{display:flex;align-items:center;gap:9px;color:#174a3d}
-.child-index .profile-face{width:35px;height:35px}
-.child-remove{margin-left:auto;font-size:.85em;min-height:40px;color:#9e422b;padding:4px 9px}
-.child-card:not(:last-child) .child-remove{display:none}
+.family-count button,.family-buttons button,.family-skip{width:100%;min-height:46px;border-radius:15px;padding:9px}
+.family-count button{color:#165949;background:#fff;border:2px solid #e6e2d6;display:block;padding:18px 4px}
+.family-count button:hover,.family-count button:focus-visible{background:#e0f4eb;border-color:#0b806a}
+.family-count .profile-face{display:inline-block;width:42px;height:42px}
+.family-count .profile-face+.profile-face{margin-left:-10px}
+.family-count strong{display:block;margin-top:7px}
+#family-form h3{margin:15px 0 7px;color:#16463e;line-height:1.32;font-size:1.32em;letter-spacing:-.035em}
+#family-form .profile-avatars,#family-form input[type=text],#family-form select{margin:14px 0 6px}
+.family-where,.profile-age{display:flex;align-items:center;gap:8px;margin:10px 0;color:#285347}
+.family-where .profile-face{width:36px;height:36px}
+.family-where strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.family-where span{margin-left:auto;display:flex;gap:4px}
+.family-where i{width:12px;height:6px;background:#e3e6db;border-radius:4px}
+.family-where i.filled{background:#14836d}
+.family-where small{white-space:nowrap}
+.family-buttons{display:grid;gap:10px;grid-template-columns:1fr 2fr;margin-top:17px}
+.family-back{background:#efece2;color:#465e55}
+#family-form select,.profile-age select{font:inherit;background:#fff;color:#23443d;border:1px solid #dedcd1;border-radius:14px;padding:10px;min-height:46px;width:100%}
+.profile-age select{width:auto;flex:1}
 .child-names{grid-template-columns:minmax(0,.82fr) minmax(0,1.25fr);text-align:left;margin-bottom:0}
 .child-names label{font-weight:800;font-size:.92em;min-width:0;color:#264d45}
 .child-names small{font-weight:600;color:#677772;font-size:.84em}
-.child-names input{display:block;width:100%;min-width:0;border:2px solid #dfded3;border-radius:13px;background:white;color:#1b3c38;min-height:46px;padding:8px 10px;margin-top:5px;font:inherit;font-size:max(1rem,1em)}
+#family-form input[type=text],.child-names input{display:block;width:100%;min-width:0;border:2px solid #dfded3;border-radius:13px;background:white;color:#1b3c38;min-height:46px;padding:8px 10px;margin-top:5px;font:inherit;font-size:max(1rem,1em)}
 .child-names input::placeholder{font-weight:550;color:#75857e}
-.child-names input:focus{border-color:var(--green);outline:3px solid #bde8d4}
+#family-form input[type=text]:focus,.child-names input:focus{border-color:var(--green);outline:3px solid #bde8d4}
 .child-names .name-englishName,.name-preview{grid-column:1/-1}
 #dialog .name-preview{color:#006a56;background:#eff9f4;border-radius:12px;padding:9px 12px;font-weight:800;overflow-wrap:anywhere;white-space:pre-wrap}
 .name-preview:empty{display:none}
-.family-add{color:var(--green);border:1px dashed #93b8a6;margin-top:12px}
-#dialog .family-tip{font-size:.86em;color:#506259;margin:14px 1px;line-height:1.55}
 .family-skip{color:#526962;font-size:.9em;margin-top:4px}
 #app .home-view.named .title,#app .home-view.named .subheading{font-family:var(--ui-font);font-weight:850;overflow-wrap:anywhere}
 #app .home-view.named .subheading{font-weight:800}

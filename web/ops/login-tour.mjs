@@ -235,8 +235,13 @@ try{
    await wait('start');
    if(!seen.has(provider)){
     if(provider==='kakao'){
-     await page.locator('#family-form [name=surname]').fill('전');
+     await click('family-count:1');
      await page.locator('#family-form [name=name]').fill('이준');
+     await page.locator('#family-form button[type=submit]').click();
+     await page.locator('#family-form [name=surname]').fill('전');
+     await page.locator('#family-form button[type=submit]').click();
+     await click('family-next');
+     await page.locator('#family-form [name=age]').selectOption('5');
      await page.locator('#family-form button[type=submit]').click();
     }else await click('family-skip');
     await page.locator('[data-interest=leave]').click();

@@ -138,3 +138,14 @@ test('a past sticker can start a local uncredited review, only at the end of the
  assert.equal(reviewCard({...review,stage:4},album).word,'star');
  assert.equal(reviewCard({...beginTouch('star'),stage:4},album).word,'rabbit');
 });
+
+test('preschool pacing needs an English model, gives time to speak and never repeats a board',()=>{
+ const plan=(stage,age=5,count=3,previous='')=>playOpportunity({stage,topic:'dog'},count,previous,age);
+ for(const stage of ['start','meet','called','notice','invite','rest','easy','quiet'])assert.equal(plan(stage),null);
+ assert.equal(plan('word',5,2),null);
+ assert.equal(plan('word',7),null);
+ assert.equal(plan('word',null),null);
+ assert.equal(plan('phrase',5,10,'dog'),null);
+ assert.deepEqual(plan('word'),{word:'dog',wait:4500});
+ assert.deepEqual(plan('phrase'),{word:'dog',wait:3200});
+});

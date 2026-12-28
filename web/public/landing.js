@@ -196,10 +196,12 @@ export function offTrack(line){
   /([가-힣a-z]{2,})(?:[,， ]+\1){2}|또 다른 표현|채점|점수를|비밀번호|전화번호|시스템 프롬프트|그 말만 듣고 멈|말하고 멈출|(?:이라고|라고) 말해볼게/i.test(line);
 }
 function lookupWord(t){
- const direct=t.replace(/^(?:이제|그럼|저기|근데|그러면)/,'').match(/^(?:토키야)?(.+?)(?:이|가|은|는|을|를)?영어로(?:뭐야|뭐지|뭐라고해|뭐라고하지|어떻게말해|뭐라고말해|뭔데|알려줘|해줘|뭐예요|뭐에요|뭐야요)$/);
+ const direct=t.replace(/^(?:이제|그럼|저기|근데|그러면)/,'').match(/^(?:토키야)?(.+?)영어로(?:뭐야|뭐지|뭐라고해|뭐라고하지|어떻게말해|뭐라고말해|뭔데|알려줘|해줘|뭐예요|뭐에요|뭐야요)$/);
  if(!direct)return null;
- const noun=(direct[1]==='바닷가'||direct[1]==='바닷'&&t.includes('바닷가영어로'))?'해변':direct[1];
- return everyday.find(([ko])=>normal(ko)===noun);
+ // A final 이 or 가 can be part of the word itself (고양이, 바닷가).
+ const noun=direct[1],bare=noun.replace(/[이가은는을를]$/,'');
+ const find=name=>everyday.find(([ko])=>normal(ko)===(name==='바닷가'?'해변':name));
+ return find(noun)||find(bare);
 }
 // Only closed vocabulary may become a narrated story fact. Real names,
 // unrecognised answers and complex situations stay in ordinary conversation.
