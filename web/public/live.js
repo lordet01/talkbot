@@ -299,7 +299,7 @@ function welcomeAccount(){
  const google=profile?.auth?.type!=='social'?'<div id="login" role="status">Google 로그인 연결 중…</div>':'';
  const social=(id,title,icon)=>enabled.includes(id)?btn('social:'+id,icon+title,'provider '+id):'';
  const choices=google+social('kakao','카카오 로그인','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C6 2 1 5.8 1 10.5c0 3 2 5.7 5.4 7.2l-1.1 4.1q-.2.8.6.4l4.9-3.3L12 19c6 0 11-3.8 11-8.5S18 2 12 2Z"/></svg>')+
-  social('naver','네이버 로그인','<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="white" d="M2 2h7l6 9V2h7v20h-7L9 13v9H2Z"/></svg>');
+  social('naver',profile?.auth?.naverMembersOnly?'네이버 로그인 · 멤버 전용':'네이버 로그인','<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="white" d="M2 2h7l6 9V2h7v20h-7L9 13v9H2Z"/></svg>');
  return '<div class="home-view sign-in"><div class="greeting">'+
   '<h1 class="title">'+(loading?'토키데이':'보호자 로그인')+'</h1>'+
   (!loading&&unavailable?'<p>연결을 확인하고 다시 시도해 주세요.</p>':'')+'</div>'+
@@ -390,7 +390,7 @@ async function showLogin(){
      const provider=new auth.GoogleAuthProvider();
      provider.setCustomParameters({prompt:'select_account'});
      const cred=await auth.signInWithPopup(client,provider);
-     try{const token=await cred.user.getIdToken();if(current())await signIn(token)}finally{await auth.signOut(client)}
+     try{const token=await cred.user.getIdToken();if(owner===profile)await signIn(token)}finally{await auth.signOut(client)}
    };
    target.innerHTML=btn('google','Google 계정으로 로그인','google');
   }else{
@@ -413,11 +413,20 @@ async function signIn(credential){
  if(next.firstLogin)openPanel('firstInterests');
  else openEntry();
 }
-async function loginError(){
+async function loginError(error){
  if(profile?.loggedIn)return;
+ // In the developer view only, expose a short SDK code, never provider
+ // messages, authorization URLs, credentials or account information.
+ const code=/^auth\/[a-z-]{1,60}$/.test(error?.code)?error.code:
+   ['GOOGLE','SESSION','ORIGIN'].includes(error?.message)?error.message:'retry';
  toast('로그인을 마치지 못했어요. 다시 시도해 주세요.');
  await connect();
  if(profile?.loggedIn)openEntry();
+ else if(location.hash==='#developer'&&byId('login')){
+  const status=document.createElement('span');
+  status.textContent='Login · '+code;
+  byId('login').parentElement.append(status);
+ }
 }
 function help(){
  return `<div class="information"><p>“같이 놀자!”를 누르고 “안녕” 하고 말을 걸어 봐. 그만하려면 “그만”이라고 말해 줘.</p>

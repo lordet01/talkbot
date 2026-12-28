@@ -170,6 +170,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
  const google=loginConfig(env);
  if(google?.firebase&&env.FIREBASE_AUTH_DOMAIN===publicHost&&!isLocal)google.firebase.authDomain=publicHost;
  const auth=social.enabled.length?{...(google||{type:'social'}),providers:social.enabled}:google;
+ if(social.enabled.includes('naver')&&env.NAVER_PUBLIC!=='1')auth.naverMembersOnly=true;
  const loginRequired=!!auth||officialSite;
  const rtc=calls(env,transport);
  const users=accounts(env.DB_FILE||':memory:',!isLocal);

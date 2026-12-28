@@ -88,9 +88,11 @@ test('hide unfinished integrations, constrain the Firebase helper to the configu
  const guest=await session();
  assert.deepEqual(guest.body.auth.providers,['kakao']);
  assert.equal(guest.body.auth.firebase.authDomain,host);
+ assert.equal(guest.headers['cross-origin-opener-policy'],'same-origin-allow-popups');
  const start=await req('/api/social/start',guest.cookie,{provider:'naver',tag:guest.body.historyTag});
  assert.equal(start.status,403);
  const helper=await req('/__/auth/handler?mode=signIn',guest.cookie);
+ assert.equal(helper.headers['cross-origin-opener-policy'],undefined);
  assert.equal(helper.raw,'helper');assert.equal(helper.headers['set-cookie'],undefined);
  assert.equal(calls[0].url,'https://talky-test.firebaseapp.com/__/auth/handler?mode=signIn');
  assert.equal(calls[0].o.headers,undefined);
@@ -106,4 +108,13 @@ test('a stale social flow expires before any exchange',async t=>{
  const stale=await req(a.callback+'&code=expired',a.cookie);
  assert.equal(stale.headers.location,'/#login-failed');
  assert.equal(calls.length,0);
+});
+
+test('Naver shows its member restriction until the app passes review',async t=>{
+ for(const [flag,expected] of [['0',true],['1',false]]){
+  const {session}=await fixture(t,{NAVER_PUBLIC:flag});
+  const {body:{auth}}=await session();
+  assert.equal(!!auth.naverMembersOnly,expected);
+  assert.deepEqual(auth.providers,['naver','kakao']);
+ }
 });

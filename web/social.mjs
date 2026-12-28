@@ -66,6 +66,11 @@ export async function firebaseHelper(req,res,project,send=fetch){
  res.setHeader('Content-Type',path.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');
  res.setHeader('Referrer-Policy','no-referrer');
  res.setHeader('X-Frame-Options','SAMEORIGIN');
+ // A returning cross-origin popup must stay connected to the app window.
+ // Preserve Firebase's opener policy independently of the top-level app.
+ res.removeHeader('Cross-Origin-Opener-Policy');
+ const opener=upstream.headers.get('cross-origin-opener-policy');
+ if(opener)res.setHeader('Cross-Origin-Opener-Policy',opener);
  res.removeHeader('Content-Security-Policy');
  const csp=upstream.headers.get('content-security-policy');
  if(csp)res.setHeader('Content-Security-Policy',csp);

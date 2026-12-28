@@ -126,6 +126,7 @@ async function gated(){
  assert.doesNotMatch(notice,/OpenAI|대화 맥락|외부|보내요/);
  assert.match(notice,/공용 기기에서는 사용 후 로그아웃해 주세요/);
  assert.equal(await page.locator('.provider').count(),env.NAVER_CLIENT_ID?2:0);
+ if(env.NAVER_CLIENT_ID)assert.match(notice,/네이버 로그인 · 멤버 전용/);
  for(const name of ['start','voice','settings','learn'])assert.equal(await control(name).count(),0);
  await page.keyboard.press('Escape');
  await wait('google');
@@ -143,7 +144,10 @@ try{
   assert.ok(await page.locator('.sign-in').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await page.screenshot({path:join(out,'signin-'+width+'.png'),animations:'disabled'});
  }
+ await page.goto(origin+'/#developer');
  await click('google');await page.locator('#login button:enabled').waitFor();
+ await page.getByText('Login · retry',{exact:true}).waitFor();
+ await page.goto(origin);await gated();
  assert.equal(verifications,0);
  assert.ok(requests.every(p=>p==='/api/session'));
  await click('google');await wait('start');
