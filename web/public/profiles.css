@@ -37,9 +37,6 @@
 .profile-hint strong{display:block;margin-top:2px;font-size:1.13em;font-weight:850;color:#64421c;overflow-wrap:anywhere}
 #profile-form{display:block;padding-top:4px}
 #profile-form .profile-label,#profile-form legend{display:block;font-size:1.03em;font-weight:850;margin-bottom:8px;padding:0;color:#224239}
-#profile-name{width:100%;border-radius:16px;border:2px solid #dfded3;color:#1b3c38;background:#fff;font:inherit;font-weight:750;min-height:49px;padding:8px 14px}
-#profile-name::placeholder{color:#7b807a;font-weight:600}
-#profile-name:focus{border-color:var(--green);outline:3px solid #bde8d4}
 #dialog #profile-name-tip{font-size:.87em;font-weight:600;line-height:1.47;margin-top:8px}
 #profile-form fieldset{border:0;padding:0;margin:15px 0 0;min-width:0}
 .profile-avatars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
@@ -100,3 +97,31 @@
  .profiles-head h2{font-size:1.52em}
  .profiles-view{--pad:18px}
 }
+
+/* Family setup and later edits share the same name fields. */
+#family-form{text-align:left}
+.family-count,.child-names{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 15px}
+.family-count button,#family-form .profile-primary,.family-add,.family-skip{width:100%;min-height:46px;border-radius:15px;padding:9px}
+.family-count button{color:#50675f;background:#fff;border:2px solid #e6e2d6}
+.family-count button[aria-pressed=true]{background:#e0f4eb;color:#00634f;border-color:#0b806a}
+.child-cards{display:grid;gap:12px}
+.child-card{background:white;border-radius:20px;border:1px solid #e9e4d9;padding:14px}
+.child-index{display:flex;align-items:center;gap:9px;color:#174a3d}
+.child-index .profile-face{width:35px;height:35px}
+.child-remove{margin-left:auto;font-size:.85em;min-height:40px;color:#9e422b;padding:4px 9px}
+.child-card:not(:last-child) .child-remove{display:none}
+.child-names{grid-template-columns:minmax(0,.82fr) minmax(0,1.25fr);text-align:left;margin-bottom:0}
+.child-names label{font-weight:800;font-size:.92em;min-width:0;color:#264d45}
+.child-names small{font-weight:600;color:#677772;font-size:.84em}
+.child-names input{display:block;width:100%;min-width:0;border:2px solid #dfded3;border-radius:13px;background:white;color:#1b3c38;min-height:46px;padding:8px 10px;margin-top:5px;font:inherit;font-size:max(1rem,1em)}
+.child-names input::placeholder{font-weight:550;color:#75857e}
+.child-names input:focus{border-color:var(--green);outline:3px solid #bde8d4}
+.child-names .name-englishName,.name-preview{grid-column:1/-1}
+#dialog .name-preview{color:#006a56;background:#eff9f4;border-radius:12px;padding:9px 12px;font-weight:800;overflow-wrap:anywhere;white-space:pre-wrap}
+.name-preview:empty{display:none}
+.family-add{color:var(--green);border:1px dashed #93b8a6;margin-top:12px}
+#dialog .family-tip{font-size:.86em;color:#506259;margin:14px 1px;line-height:1.55}
+.family-skip{color:#526962;font-size:.9em;margin-top:4px}
+#app .home-view.named .title,#app .home-view.named .subheading{font-family:var(--ui-font);font-weight:850;overflow-wrap:anywhere}
+#app .home-view.named .subheading{font-weight:800}
+#app .home-view.named .title mark{white-space:normal}

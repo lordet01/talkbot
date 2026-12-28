@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {profileChip,profileView} from '../public/profiles.js';
+import {childGreeting,profileChip,profileView} from '../public/profiles.js';
 
 const profiles=[{id:'first',name:'첫째',avatar:0},{id:'second',name:'하늘이',avatar:1}];
 const btn=(action,body,cl,props='')=>'<button type="button" class="'+cl+'" data-do="'+action+'" '+props+'>'+body+'</button>';
@@ -44,4 +44,12 @@ test('deletion needs confirmation, excludes current and missing profiles, and te
   assert.match(page,/&lt;img src=&quot;&quot;/);
   assert.match(page,/data-profile-error>&lt;script&gt;/);
  }
+});
+
+test('A greeting uses only the given name, a natural Korean ending and the preferred spelling',()=>{
+ assert.deepEqual(childGreeting({surname:'전',name:'이준'}),{ko:'안녕, 이준아!',en:'Hi, Yijun!'});
+ assert.deepEqual(childGreeting({surname:'남궁',name:'서아',englishName:'Sophie'}),{ko:'안녕, 서아야!',en:'Hi, Sophie!'});
+ assert.equal(childGreeting({name:'첫째'}),null);
+ assert.equal(childGreeting({name:'Joy'}).ko,'안녕, Joy!');
+ assert.match(render({mode:'setup'}),/두 명 이상/);
 });

@@ -380,3 +380,34 @@ test('an image cannot cross profile switches and OCR failures never echo provide
  assert.deepEqual(result,{error:'OCR'});
  assert.deepEqual((await post('session')).interests.topics,[]);
 });
+
+test('Family onboarding is atomic, scoped, preserves the first learner and keeps surnames out of lessons',async t=>{
+ const {login}=await fixture(t);
+ const a=await login('new-parent'),other=await login('other-parent');
+ const id=a.initial.activeProfile,version=a.initial.profileVersion;
+ const first={surname:'전',name:'이준',englishName:'Yijun'};
+ const second={surname:'김',name:'서아',englishName:'Seo-ah'};
+ const setup=(children,status=200)=>a.post('profiles/setup',{version,children},status);
+ await setup([first,{...second,name:first.name}],400);
+ await setup([first,{...second,surname:'<img>'}],400);
+ await setup([first,{...second,englishName:'<script>'}],400);
+ await setup([],400);
+ assert.deepEqual((await a.post('session')).profiles,a.initial.profiles);
+ const next=await setup([first,second]);
+ assert.equal(next.activeProfile,id);
+ assert.deepEqual(next.profiles[0],{...first,avatar:0,id});
+ assert.equal(next.profiles[1].surname,second.surname);
+ await setup([first],409);
+ assert.deepEqual((await other.post('session')).profiles,other.initial.profiles);
+ const lesson=await a.post('start');
+ assert.doesNotMatch(JSON.stringify(lesson),/전이준|Yijun|Seo-ah|surname/);
+ await a.post('end');
+ const again=await login('new-parent');
+ assert.equal(again.initial.firstLogin,false);
+ assert.deepEqual(again.initial.profiles,next.profiles);
+ const renamed=await a.post('profiles/rename',{id,avatar:1,name:'준'});
+ assert.equal(renamed.profiles[0].surname,'전');
+ assert.equal(renamed.profiles[0].englishName,'Yijun');
+ const cleared=await a.post('profiles/rename',{id,avatar:1,name:'준',surname:'',englishName:''});
+ assert.deepEqual(cleared.profiles[0],{id,avatar:1,name:'준'});
+});

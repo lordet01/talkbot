@@ -311,7 +311,10 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
    limit('profiles:'+u.account,30);
    // Refuse an obsolete nickname or ordinal from a different device.
    if(data.version!==undefined&&data.version!==registry(u).profileVersion)throw failure(409,'PROFILE_CHANGED');
-   if(op==='rename')users.profiles.rename(u,data);
+   if(op==='setup'){
+    if(!data.version)throw failure(409,'PROFILE_CHANGED');
+    users.profiles.setup(u,data.children);
+   }else if(op==='rename')users.profiles.rename(u,data);
    else if(op==='remove'){
     const learner=users.profiles.remove(u,data.id);
     forget({learner},true);

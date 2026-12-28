@@ -157,6 +157,7 @@ try{
  assert.ok(requests.every(p=>p==='/api/session'));
  await click('google');await wait('start');
  assert.equal(verifications,1);
+ await click('family-skip');
  await checkTopics();
  await page.locator('.home-view .title').filter({hasText:'선생님'}).waitFor();
  await page.evaluate(()=>document.fonts.ready);
@@ -232,7 +233,15 @@ try{
    await click('settings');await click('account');await click('logout');await gated();
    await click('social:'+provider);
    await wait('start');
-   if(!seen.has(provider))await page.locator('[data-interest=leave]').click();
+   if(!seen.has(provider)){
+    if(provider==='kakao'){
+     await page.locator('#family-form [name=surname]').fill('전');
+     await page.locator('#family-form [name=name]').fill('이준');
+     await page.locator('#family-form button[type=submit]').click();
+    }else await click('family-skip');
+    await page.locator('[data-interest=leave]').click();
+   }
+   if(provider==='kakao')await page.locator('.home-view.named').filter({hasText:'안녕, 이준아!'}).waitFor();
    const acct=await post('session');
    assert.ok(acct.loggedIn);
    if(seen.has(provider))assert.equal(acct.activeProfile,seen.get(provider));

@@ -5,7 +5,7 @@ import {TALKY,picnicVoice,friendMedia,deviceVoice,friends as roster} from './fri
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
 import {mountInterests} from './interest-card.js';
 import {parentSettings,settingsArrow} from './settings.js';
-import {profileChip,profileView} from './profiles.js';
+import {profileChip,profileView,childGreeting,resizeFamily,previewName} from './profiles.js';
 import {profileIntent} from './profile-command.js';
 import {breakDue} from './break.js';
 import {picnicStrip,picnicScene,outfitMarkup} from './picnic.js';
@@ -137,12 +137,68 @@ function voiceStatus(){
   (s.manual?btn('hold','꾹 눌러 말하기','voice-button hold','hidden'):'')+
   btn('voice','다시 연결','rejoin','hidden')+'</div>';
 }
+// A greeting never opens the microphone, creates a lesson or sends a name to
+// a model. Use the selected character's local voice pair, when installed.
+let greetingJob=null,greetedChild=null;
+function cancelGreeting(){
+ if(!greetingJob)return;
+ greetingJob.finish();
+ window.speechSynthesis?.cancel();
+}
+function greetHome(tapped=false){
+ const child=activeChild(),hello=childGreeting(child);
+ if(!hello||!s.auto||panel||!s.home||document.hidden||Mic.active||child.id===greetedChild)return;
+ if(greetingJob){
+  if(!tapped||greetingJob.started)return greetingJob.done;
+  cancelGreeting();
+ }
+ const synth=window.speechSynthesis;
+ if(!synth||!window.SpeechSynthesisUtterance)return;
+ face.react('joy');
+ let resolve,timer;
+ const job=greetingJob={done:new Promise(r=>resolve=r),finish(){
+  if(job!==greetingJob)return;
+  clearTimeout(timer);
+  synth.removeEventListener?.('voiceschanged',begin);
+  greetingJob=null;
+  face.stopDevice();
+  resolve();
+ }};
+ function begin(){
+  if(job!==greetingJob||job.queued)return;
+  if(child.id!==profile?.activeProfile||panel||document.hidden)return job.finish();
+  const voices=synth.getVoices();
+  const ko=deviceVoice(voices,s.buddy,'ko-KR');
+  if(!ko)return;
+  job.queued=true;
+  const en=deviceVoice(voices,s.buddy,'en-AU');
+  function speak(text,voice,next){
+   if(job!==greetingJob)return;
+   const u=new SpeechSynthesisUtterance(text);
+   u.voice=voice;u.lang=voice.lang;u.rate=.91;
+   u.onstart=u.onboundary=e=>{
+    if(job!==greetingJob)return;
+    job.started=true;greetedChild=child.id;face.boundary(text,e.charIndex||0);
+   };
+   u.onend=next;u.onerror=job.finish;
+   try{synth.speak(u)}catch{job.finish()}
+  }
+  speak(hello.ko,ko,en?()=>speak(hello.en,en,job.finish):job.finish);
+ }
+ timer=setTimeout(()=>{if(job===greetingJob)cancelGreeting()},4500);
+ synth.addEventListener?.('voiceschanged',begin);
+ begin();
+ if(tapped&&!job.queued)job.finish();
+ return job.done;
+}
+
 function home(){
  if(needsAccount())return welcomeAccount();
  const b=current();
- const title=b[3].replace(b[1],accent(b[1],b[1]));
- return `<div class="home-view">
-  <div class="greeting"><h1 class="title">${title}</h1><p class="subheading">${b[4]}</p></div>
+ const child=activeChild(),hello=childGreeting(child);
+ const title=hello?accent(esc(hello.ko),esc(child.name)):b[3].replace(b[1],accent(b[1],b[1]));
+ return `<div class="home-view${hello?' named':''}">
+  <div class="greeting"><h1 class="title">${title}</h1><p class="subheading"${hello?' lang="en"':''}>${hello?esc(hello.en):b[4]}</p></div>
   <div class="call-row">${btn('start',invitation(),'main-btn start-button invite', 'aria-label="같이 놀자! 이야기 시작"')}</div>
  </div>`;
 }
@@ -412,7 +468,7 @@ async function signIn(credential){
  if(owner!==profile||!next.loggedIn)return;
  profile=next;lastCheck=Date.now();loginReady=null;notifyTabs();
  resetView();
- if(next.firstLogin)openPanel('firstInterests');
+ if(next.firstLogin)showProfiles('setup');
  else openEntry();
 }
 async function loginError(error){
@@ -447,7 +503,8 @@ function renderPanel(){
   return;
  }
  if(panel==='growth'){dialog.innerHTML=growth.render();return}
- const [title,body]=sheets[panel];
+ let [title,body]=sheets[panel];
+ if(panel==='firstInterests'&&familyOrder?.length>1)title='우리 아이 관심사 · '+(familyOrder.indexOf(profile.activeProfile)+1)+' / '+familyOrder.length;
  const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
  const badge=panel==='install'?'<div class="app-badge"><img width="80" height="80" src="/icon-180.png" alt=""></div>':'';
  dialog.innerHTML=`<div class="dialog-head">${badge}<h2 id="dialog-title">${title}</h2>${btn('close',icon('close'),'round',captionLabel('닫기'))}</div>`+body();
@@ -457,10 +514,8 @@ function renderPanel(){
   mountInterests({root:dialog.querySelector('.interest-card'),owner:profile,child:activeChild(),first,
    current:()=>profile,api,esc,expired:message=>{refreshAccount();if(message)toast(message)},
    finish:saved=>{
-    if(first){
-     shut();
-     if(location.hash)openEntry();
-    }else openPanel('settings');
+    if(first)return nextInterest();
+    openPanel('settings');
     if(saved)toast(profile.interests.topics.length?'다음 대화부터 고른 주제로 시작해요.':'저장한 주제를 지웠어요.');
    }});
  }
@@ -478,12 +533,19 @@ function openPanel(which){
  renderPanel();dialog.scrollTop=0;dialog.focus({preventScroll:true});
  if(which==='growth')growth.load();
 }
+function dismissPanel(){
+ if(profileSaving)return;
+ const welcome=panel==='firstInterests';
+ shut();
+ if(welcome)greetHome();
+}
 function shut(){
  if(panel==='growth')growth.close();
  if(panel==='developer')recordAction=null;
  if(panel==='letters')letterAction=null;
  if(!panel)return;
- if(panel==='install')install.later();
+ if(panel==='firstInterests')familyOrder=null;
+ if(panel==='install'){install.later();queueMicrotask(()=>greetHome())}
  byId('app').removeAttribute('inert');byId('tablet-bar').removeAttribute('inert');
  panel='';overlay.hidden=true;dialog.innerHTML='';
  if(returnTo?.isConnected)returnTo.focus({preventScroll:true});
@@ -1159,7 +1221,7 @@ function draw(){
  layoutScene();
  if(!window.ResizeObserver)frameFace();
  if(!s.home&&oldWords&&byId('words'))byId('words').value=oldWords;
- byId('announcement').textContent=puzzle?talk.querySelector('.touch-question').innerText:s.home?current()[3]:proposal?proposal.text:unit?unit.en||'오늘의 영어':picnicGame?gameView(picnicGame)?.prompt:book.round?book.prompt(s.lang):line.text;
+ byId('announcement').textContent=puzzle?talk.querySelector('.touch-question').innerText:s.home?(talk.querySelector(".greeting")?.innerText||current()[3]):proposal?proposal.text:unit?unit.en||'오늘의 영어':picnicGame?gameView(picnicGame)?.prompt:book.round?book.prompt(s.lang):line.text;
  updatePlayer();paint();allowThinking();
 }
 function paint(){
@@ -1251,6 +1313,7 @@ function speakLocally(text,mode='study',lang='en-AU',continuous=false,slow=false
  try{synth.speak(utterance)}catch{finish(true)}
 }
 function stopAudio(){
+ cancelGreeting();
  clearTimeout(boardTimer);cancelWait();
  endSample();
  stopReading();
@@ -1774,6 +1837,7 @@ audio.addEventListener('ended',()=>{
 });
 
 function resetView(){
+ greetedChild=null;
  forgetBoard();
  connection++;hideVoiceProfiles();byId('toast').hidden=true;
  worksheetId=null;activity=null;priorTalkMs=0;breakShown=false;
@@ -2002,6 +2066,52 @@ async function send(value,setting=false,observed=false){
 
 
 let profileMode='list',profileTarget=null,profileSaving=false,profileGreeting=false,resumeMic=false;
+// The original learner keeps its ID. Switch through the existing authenticated
+// profile flow for each screenshot, then return to the first child.
+let familyOrder=null;
+async function saveFamily(form){
+ if(profileSaving||panel!=='profiles'||profileMode!=='setup'||!profile?.loggedIn)return;
+ const owner=profile;
+ const children=[...form.querySelectorAll('.child-names')].map(row=>
+  Object.fromEntries([...row.querySelectorAll('input')].map(input=>[input.name,input.value.trim()])));
+ profileSaving=true;
+ try{
+  const next=await api('profiles/setup',{children,version:owner.profileVersion,tag:owner.historyTag});
+  if(profile!==owner)return;
+  profile=next;notifyTabs();resetView();
+  familyOrder=next.profiles.map(p=>p.id);
+  openPanel('firstInterests');
+ }catch(error){
+  if(owner!==profile)return;
+  if(['LOGIN','SESSION','PROFILE_CHANGED'].includes(error.message))return refreshAccount();
+  profileError(error.message);
+ }finally{profileSaving=false}
+}
+async function nextInterest(){
+ if(profileSaving||panel!=='firstInterests')return;
+ const owner=profile,order=familyOrder;
+ const index=order?.indexOf(owner.activeProfile);
+ const last=!order||index===order.length-1;
+ const id=order?.[last?0:index+1];
+ if(id&&id!==owner.activeProfile){
+  profileSaving=true;
+  try{
+   const next=await api('profiles/switch',{id,version:owner.profileVersion,tag:owner.historyTag});
+   if(profile!==owner)return;
+   profile=next;notifyTabs();resetView();
+  }catch(error){
+   if(profile!==owner)return;
+   if(['LOGIN','SESSION','PROFILE_CHANGED'].includes(error.message))return refreshAccount();
+   openPanel('firstInterests');
+   toast('다음 프로필을 열지 못했어요. 다시 시도해 주세요.');
+   return;
+  }finally{profileSaving=false}
+ }
+ if(!last){familyOrder=order;openPanel('firstInterests');return}
+ shut();familyOrder=null;
+ if(location.hash)openEntry();else greetHome();
+}
+
 function showProfiles(mode='list',id=null){
  if(!profile?.loggedIn)return openPanel('account');
  profileMode=mode;profileTarget=id;
@@ -2023,7 +2133,9 @@ async function readProfiles(){
 }
 function profileError(code){
  const message=({
-  PROFILE_NAME:'별명은 한글이나 영문으로 띄어쓰기 없이 1~10자로 지어 주세요.',
+  PROFILE_SURNAME:'성은 한글이나 영문으로 16자까지 쓸 수 있어요.',
+  PROFILE_ENGLISH:'영어 이름은 영문자, 띄어쓰기, 하이픈으로 24자까지 쓸 수 있어요.',
+  PROFILE_NAME:'이름이나 별명은 한글이나 영문으로 띄어쓰기 없이 1~10자로 지어 주세요.',
   PROFILE_DUPLICATE:'이미 쓰고 있는 별명이에요. 다른 별명을 골라 주세요.',
   PROFILE_AVATAR:'그림을 하나 골라 주세요.',
   PROFILE_CHANGED:'다른 기기에서 프로필이 바뀌었어요. 다시 골라 주세요.',
@@ -2063,13 +2175,14 @@ async function changeProfile(op,fields,byVoice=false){
   if(profile!==owner)return;
   if(!changing){
    owner.profiles=next.profiles;owner.profileVersion=next.profileVersion;
-   drawHeader();showProfiles();
+   if(s.home)draw();else drawHeader();showProfiles();
    toast(op==='rename'?'프로필을 수정했어요.':'프로필을 삭제했어요.');
    return;
   }
   profile=next;
   notifyTabs();resetView();
   if(op==='add')return openPanel('firstInterests');
+  if(!chatting)greetHome();
   toast(activeChild().name+' 프로필로 바꿨어.'+(next.historyEnabled?' 대화 저장 중이야.':''),true);
   if(chatting){
    await start(resumeMic);
@@ -2134,6 +2247,9 @@ async function action(name,value){
   case 'archive':shut();if(!journal.open)journal.toggle();return;
   case 'records-days':case 'records-file':if(panel==='developer'&&recordAction)return recordAction(name,value);return;
   case 'profiles':showProfiles();return readProfiles();
+  case 'family-one':case 'family-many':case 'family-add':case 'family-remove':
+   return resizeFamily(dialog.querySelector('#family-form'),name,btn,esc);
+  case 'family-skip':return openPanel('firstInterests');
   case 'profile-add':return showProfiles('add');
   case 'profile-edit':return showProfiles('edit',value);
   case 'profile-remove':return showProfiles('remove',value);
@@ -2146,7 +2262,7 @@ async function action(name,value){
    if(!form)return;
    const values=new FormData(form);
    return changeProfile(profileMode==='edit'?'rename':'add',
-     {id:profileTarget,name:values.get('name'),avatar:Number(values.get('avatar'))});
+     {id:profileTarget,name:values.get('name'),surname:values.get('surname'),englishName:values.get('englishName'),avatar:Number(values.get('avatar'))});
   }
   case 'personal':{
    if(!profile?.loggedIn)return;
@@ -2200,7 +2316,7 @@ async function action(name,value){
   case 'start':{
    if(lock||!s.home||panel)return;
    textLab=false;
-   await start(true);
+   await Promise.all([start(true),greetHome(true)]);
    if(!s.home&&!panel&&!document.hidden)await startVoice();
    return;
   }
@@ -2278,7 +2394,7 @@ async function action(name,value){
    notifyTabs();profile=null;resetView();ready=connect();await ready;
    toast(name==='erase'?'모든 프로필을 지웠어요.':'로그아웃했어요.');break;
   }
-  case 'close':shut();break;
+  case 'close':dismissPanel();break;
   case 'buddy':
     if(busy||lock){toast('답이 오면 바꿀 수 있어요.');return}
     if(s.home){
@@ -2335,8 +2451,13 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{if([' ','Enter'].includes(e.key))releaseHold()});
 document.addEventListener('focusout',e=>{if(e.target.closest('.hold'))releaseHold()});
+dialog.addEventListener('input',e=>{
+ const fields=e.target.closest('.child-names');
+ if(fields)previewName(fields);
+});
 document.addEventListener('submit',e=>{
  e.preventDefault();
+ if(e.target.id==='family-form')return saveFamily(e.target);
  if(e.target.id==='profile-form'){action('profile-save');return}
  if(textLab&&e.target.id==='write'&&!busy)send(byId('words').value.trim());
 });
@@ -2353,14 +2474,14 @@ document.addEventListener('click',e=>{
   return;
  }
  titleTaps=0;
- if(e.target===overlay){shut();return}
+ if(e.target===overlay){dismissPanel();return}
  const target=e.target.closest('button[data-do]');
- if(!target||target.disabled||(panel&&!dialog.contains(target)))return;
+ if(!target||target.dataset.do==='profile-save'||target.disabled||(panel&&!dialog.contains(target)))return;
  action(...target.dataset.do.split(':')).catch(()=>toast('연결을 확인하고 다시 시도해 주세요.'));
 });
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&profileSaving){resumeMic=false;return}
- if(e.key==='Escape'){if(panel)shut();else if(journal.open)journal.toggle();else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
+ if(e.key==='Escape'){if(panel)dismissPanel();else if(journal.open)journal.toggle();else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
  if(e.key!=='Tab'||!panel)return;
  const els=dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),summary,iframe'),first=els[0],last=els[els.length-1];
  if(e.shiftKey&&[first,dialog].includes(document.activeElement)){e.preventDefault();last.focus()}
@@ -2380,6 +2501,7 @@ async function resumePage(){
   }catch{/* A temporary network failure is not a logout. */}
  }
  if(panel==='growth')growth.refresh();
+ else if(!journal.open&&!lock)greetHome();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rest();else resumePage()});
 window.addEventListener('pagehide',rest);
@@ -2394,7 +2516,12 @@ function openEntry(){
  if(location.hash==='#developer')openPanel('developer');
  else if(location.hash==='#records'){if(profile.loggedIn)openRecords();else openPanel('account')}
  else if(location.hash==='#settings')openPanel('settings');
- else if(install.recommend())openPanel('install');
+ else{
+  const owner=profile,welcome=greetHome();
+  if(install.recommend())Promise.resolve(welcome).then(()=>{
+   if(profile===owner&&s.home&&!panel&&!lock&&!document.hidden&&!journal.open)openPanel('install');
+  });
+ }
 }
 window.addEventListener('hashchange',openEntry);
 // App releases are served with no-store. An installed web app can stay open
@@ -2441,7 +2568,7 @@ ready=connect().then(()=>{
   }
   if(profile?.loggedIn){
    notifyTabs();
-   if(dest==='#welcome'){openPanel('firstInterests');return}
+   if(dest==='#welcome'&&profile.profiles.length===1&&activeChild()?.name==='첫째'){showProfiles('setup');return}
   }
  }
  openEntry();

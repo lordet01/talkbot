@@ -10,7 +10,8 @@ import {friends,TALKY,voiceDirection} from '../public/friends.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const touch=process.argv.includes('--touch');
 const published=process.argv.includes('--published');
-const buildInfo=process.argv.includes('--build-info');
+const familySetup=process.argv.includes('--family');
+const buildInfo=familySetup||process.argv.includes('--build-info');
 const upgrade=process.argv.includes('--upgrade');
 const interests=process.argv.includes('--interests');
 const voices=process.argv.includes('--voices');
@@ -189,7 +190,15 @@ try{
   loads++;
   return route.fulfill({response:res,body:(await res.text()).replaceAll('vTest1',version)});
  });
- await page.goto(published?'https://talkyday.xyz/':origin,{timeout:45000});
+ if(familySetup)await page.addInitScript(()=>{
+  window.greetings=[];
+  Object.defineProperty(window,'speechSynthesis',{value:{
+   getVoices:()=>['ko-KR','en-AU'].map(lang=>({name:'Local',lang,localService:true})),
+   speak(u){window.greetings.push(u.text);u.onstart?.({charIndex:0});setTimeout(()=>u.onend?.(),50)},cancel(){}
+  }});
+  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+ });
+ await page.goto((published?'https://talkyday.xyz':origin)+(familySetup?'/#welcome':'/'),{timeout:45000});
  if(published)console.log('Public UI',await page.locator('meta[name=talkyday-release]').getAttribute('content'));
  if(allGames){
   await page.locator('[data-do=settings]').click();
@@ -211,6 +220,65 @@ try{
  }
  await wait('[data-do=start]');
  assert.equal(await page.evaluate(()=>window.micStarts),0);
+ if(familySetup){
+  const form=page.locator('#family-form');
+  await form.waitFor();
+  const capture=async name=>{
+   await checkHangul(page,name);
+   assert.ok(await page.evaluate(()=>[document.documentElement,document.querySelector('#dialog')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+   if(process.env.BUILD_OUT)await page.screenshot({path:process.env.BUILD_OUT+'/'+name+'.png',animations:'disabled'});
+  };
+  await capture('first-child');
+  await press('family-many');
+  await press('family-add');
+  assert.equal(await form.locator('.child-card').count(),3);
+  await form.locator('.child-remove:visible').click();
+  for(const [i,first,last,en] of [[0,'이준','전',''],[1,'서아','김','Sophie']]){
+   const card=form.locator('.child-card').nth(i);
+   await card.locator('[name=surname]').fill(last);
+   await card.locator('[name=name]').fill(first);
+   if(en)await card.locator('[name=englishName]').fill(en);
+  }
+  await press('family-one');
+  assert.equal(await form.locator('.child-card').count(),1);
+  await press('family-many');
+  assert.equal(await form.locator('[name=englishName]').nth(1).inputValue(),'Sophie');
+  for(const [width,height] of [[320,568],[1024,650],[390,844]]){
+   await page.setViewportSize({width,height});
+   await form.evaluate(el=>el.closest('#dialog').scrollTop=0);
+   await capture('siblings-'+width);
+  }
+  await form.locator('[type=submit]').click();
+  const topic=key=>page.locator('[data-interest="'+key+'"]');
+  for(const [name,key] of [['이준','train'],['서아','dinosaur']]){
+   await page.locator('.interest-card').filter({hasText:name+' 프로필'}).waitFor();
+   await capture('topics-'+key);
+   await topic('all').click();await topic(key).click();await topic('save').click();
+  }
+  const home=page.locator('.home-view.named');
+  await home.filter({hasText:'안녕, 이준아!'}).waitFor();
+  await page.waitForFunction(()=>window.greetings.length===2);
+  assert.deepEqual(await page.evaluate(()=>window.greetings),['안녕, 이준아!','Hi, Yijun!']);
+  assert.equal(await page.evaluate(()=>window.micStarts),0);
+  const state=async()=> (await page.request.post(origin+'/api/session',{headers,data:{}})).json();
+  const next=await state();
+  assert.equal(next.profiles.length,2);
+  assert.deepEqual(next.interests.topics,['train']);
+  assert.equal(next.profiles[0].surname,'전');
+  await capture('hello-first');
+  await press('profiles');
+  await press('profile-switch:'+next.profiles[1].id);
+  await home.filter({hasText:'안녕, 서아야!'}).waitFor();
+  assert.deepEqual((await state()).interests.topics,['dinosaur']);
+  await page.reload();
+  await page.waitForFunction(()=>window.greetings.length===2);
+  assert.deepEqual(await page.evaluate(()=>window.greetings),['안녕, 서아야!','Hi, Sophie!']);
+  assert.equal(await page.evaluate(()=>window.micStarts),0);
+  assert.equal(await form.count(),0);
+  assert.deepEqual(failures,[]);
+  await capture('hello-back');
+  console.log('Family setup, per-child interests, preferred child and local bilingual welcome verified');
+ }
  if(buildInfo){
   const version=await page.locator('meta[name=talkyday-release]').getAttribute('content');
   const stamp=await page.locator('meta[name=talkyday-built-at]').getAttribute('content');

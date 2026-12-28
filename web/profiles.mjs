@@ -17,21 +17,27 @@ export function profileStore(db,atomic){
   );
   CREATE INDEX IF NOT EXISTS profiles_by_account ON learner_profiles(account,seq);
  `);
- const insert=db.prepare('INSERT INTO learner_profiles(learner,account,id,name,avatar) VALUES(?,?,?,?,?)');
+ // Keep existing learner IDs and their progress. Names are private profile
+ // fields, separate from the spoken name used by lessons and exports.
+ const columns=db.prepare('PRAGMA table_info(learner_profiles)').all();
+ for(const key of ['surname','englishName']){
+  if(!columns.some(c=>c.name===key))db.exec("ALTER TABLE learner_profiles ADD COLUMN "+key+" TEXT NOT NULL DEFAULT ''");
+ }
+ const insert=db.prepare('INSERT INTO learner_profiles(learner,account,id,name,avatar,surname,englishName) VALUES(?,?,?,?,?,?,?)');
  const newLearner=db.prepare('INSERT INTO learners(id,lang,buddy,turns) VALUES(?,1,?,0)');
  // Old logins used the same key for the Google account and the learner.
  // Preserve it, including all foreign keys and any open device sessions.
  atomic(()=>{
   const legacy=db.prepare(`SELECT id FROM learners l WHERE NOT EXISTS
     (SELECT 1 FROM learner_profiles p WHERE p.learner=l.id)`).all();
-  for(const {id} of legacy)insert.run(id,id,randomUUID(),'첫째',0);
+  for(const {id} of legacy)insert.run(id,id,randomUUID(),'첫째',0,'','');
  });
  const preferred=db.prepare('SELECT learner FROM learner_profiles WHERE account=? ORDER BY preferred DESC,seq LIMIT 1');
  function login(account){
   const current=preferred.get(account);
   if(current)return {learner:current.learner,firstLogin:false};
   newLearner.run(account,TALKY);
-  insert.run(account,account,randomUUID(),'첫째',0);
+  insert.run(account,account,randomUUID(),'첫째',0,'','');
   return {learner:account,firstLogin:true};
  }
 
@@ -43,10 +49,12 @@ export function profileStore(db,atomic){
   if(!profile)fail(401,'SESSION');
   return profile.id;
  }
- const rows=db.prepare('SELECT id,name,avatar FROM learner_profiles WHERE account=? ORDER BY seq');
+ const rows=db.prepare('SELECT id,name,avatar,surname,englishName FROM learner_profiles WHERE account=? ORDER BY seq');
  function list(u){
   active(u);
-  return rows.all(u.account).map(row=>({...row}));
+  return rows.all(u.account).map(({surname,englishName,...row})=>({
+   ...row,...(surname?{surname}:{}),...(englishName?{englishName}:{})
+  }));
  }
  const another=db.prepare('SELECT 1 FROM learner_profiles WHERE account=? AND learner<>? LIMIT 1');
  function multiple(u){
@@ -71,23 +79,48 @@ export function profileStore(db,atomic){
   const {avatar}=data;
   if(!Number.isInteger(avatar)||avatar<0||avatar>7)fail(400,'PROFILE_AVATAR');
   if(duplicate.get(u.account,name,id))fail(400,'PROFILE_DUPLICATE');
-  return {name,avatar};
+  const field=(value,pattern,code)=>{
+   if(value===undefined)return null;
+   if(typeof value!=='string'||!pattern.test(value.normalize('NFKC').trim()))fail(400,code);
+   return value.normalize('NFKC').trim();
+  };
+  const surname=field(data.surname,/^[가-힣A-Za-z]{0,16}$/,'PROFILE_SURNAME');
+  const englishName=field(data.englishName,/^(?:[A-Za-z]+(?:[- ][A-Za-z]+)*)?$/,'PROFILE_ENGLISH');
+  if(englishName?.length>24)fail(400,'PROFILE_ENGLISH');
+  return {name,avatar,surname,englishName};
+ }
+ function createChild(u,data){
+  const {name,avatar,surname,englishName}=validate(u,data,'');
+  const learner='child:'+randomUUID(),id=randomUUID();
+  newLearner.run(learner,TALKY);
+  insert.run(learner,u.account,id,name,avatar,surname||'',englishName||'');
+  return id;
  }
  function add(u,data){
   return atomic(()=>{
    active(u);
-   const {name,avatar}=validate(u,data,'');
-   const learner='child:'+randomUUID(),id=randomUUID();
-   newLearner.run(learner,TALKY);
-   insert.run(learner,u.account,id,name,avatar);
-   return id;
+   return createChild(u,data);
   });
  }
+ const update=db.prepare('UPDATE learner_profiles SET name=?,avatar=?,surname=COALESCE(?,surname),englishName=COALESCE(?,englishName) WHERE learner=?');
+ function edit(u,data,id){
+  const learner=target(u,id);
+  const {name,avatar,surname,englishName}=validate(u,data,id);
+  update.run(name,avatar,surname,englishName,learner);
+ }
  function rename(u,data){
+  atomic(()=>edit(u,data,data?.id));
+ }
+ function setup(u,children){
   atomic(()=>{
-   const learner=target(u,data?.id);
-   const {name,avatar}=validate(u,data,data.id);
-   db.prepare('UPDATE learner_profiles SET name=?,avatar=? WHERE learner=?').run(name,avatar,learner);
+   const [first,...others]=list(u);
+   if(others.length||first.name!=='첫째'||first.surname||first.englishName)fail(409,'PROFILE_CHANGED');
+   if(!Array.isArray(children)||!children.length||children.length>8)fail(400,'PROFILE_COUNT');
+   children.forEach((item,i)=>{
+    const data={...item,avatar:i};
+    if(i===0)edit(u,data,first.id);
+    else createChild(u,data);
+   });
   });
  }
  function remove(u,id){
@@ -108,5 +141,5 @@ export function profileStore(db,atomic){
   active(u);
   db.prepare('DELETE FROM learners WHERE id IN (SELECT learner FROM learner_profiles WHERE account=?)').run(u.account);
  }
- return {login,select,erase,profiles:{list,active,owners,multiple,add,rename,remove}};
+ return {login,select,erase,profiles:{list,active,owners,multiple,add,rename,remove,setup}};
 }

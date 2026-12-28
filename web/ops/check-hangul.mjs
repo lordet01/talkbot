@@ -21,7 +21,7 @@ export async function checkHangul(page,screen,{alphabet=false}={}){
    const texts=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
    while(texts.nextNode()){
     const t=texts.currentNode,el=t.parentElement;
-    add(el,t.data,el.closest('.brand:not(.child-brand),.home-view .title,.home-view .subheading,.start-button,.voice-button'));
+    add(el,t.data,el.closest('.brand:not(.child-brand),.home-view:not(.named) .title,.home-view:not(.named) .subheading,.start-button,.voice-button'));
    }
    for(const el of document.querySelectorAll('input,textarea'))add(el,el.value||el.placeholder,false);
    if(alphabet)add(document.body,Array.from({length:11172},(_,i)=>String.fromCharCode(0xac00+i)).join('')+'ㅋㅋㅎㅠㅏ',false);

@@ -64,17 +64,93 @@ function chooser(profiles,active,btn,esc){
   '<ul class="profile-list">'+rows+'</ul>'+btn('profile-add',plus+'아이 프로필 추가','profile-add')+hint;
 }
 
+// A spelling suggestion, never a legal transliteration. Parent spelling wins.
+const initials='g kk n d tt r m b pp s ss _ j jj ch k t p h'.split(' ');
+const vowels='a ae ya yae eo e yeo ye o wa wae oe yo u wo we wi yu eu ui i'.split(' ');
+const finals='_ k k k n n n t l k m l l l p l m p p t t ng t t k t p t'.split(' ');
+export function englishSpelling(name){
+ if(!/^[가-힣]+$/.test(name))return name;
+ const latin=[...name].map(c=>{
+  const index=c.charCodeAt(0)-0xac00;
+  return initials[Math.floor(index/588)]+vowels[Math.floor(index/28)%21]+finals[index%28];
+ }).join('').replaceAll('_','').replace(/^i(?=[a-z])/,'yi');
+ return latin[0].toUpperCase()+latin.slice(1);
+}
+export function childGreeting(child){
+ const name=child?.name;
+ if(!name||/^(첫째|둘째|셋째|넷째|다섯째|여섯째|일곱째|여덟째)$/.test(name))return null;
+ const suffix=/[가-힣]$/.test(name)?((name.charCodeAt(name.length-1)-0xac00)%28?'아':'야'):'';
+ return {ko:'안녕, '+name+suffix+'!',en:'Hi, '+(child.englishName||englishSpelling(name))+'!'};
+}
+function nameFields(child,esc,editing=false){
+ const field=(key,label,value,placeholder,length,extra='')=>
+  '<label class="name-'+key+'">'+label+'<input '+(editing&&key==='name'?'id="profile-name" ':'')+
+  'name="'+key+'" type="text" value="'+esc(value||'')+'" placeholder="'+esc(placeholder)+'" maxlength="'+length+'" autocomplete="off" spellcheck="false" '+extra+'></label>';
+ return '<div class="child-names">'+
+  field('surname','성 <small>선택</small>',child?.surname,'전',16)+
+  field('name','이름 또는 별명',child?.name,'이준',10,'required')+
+  field('englishName','영어로 부를 이름 <small>선택</small>',child?.englishName,englishSpelling(child?.name||'')||'Yijun',24,'lang="en" autocapitalize="words"')+
+  '<p class="name-preview" aria-live="polite"></p></div>';
+}
+export function previewName(fields){
+ const name=fields.querySelector('[name=name]').value.trim();
+ const input=fields.querySelector('[name=englishName]');
+ const englishName=input.value.trim();
+ input.placeholder=englishSpelling(name)||'Yijun';
+ const greeting=childGreeting({name,englishName});
+ fields.querySelector('.name-preview').textContent=greeting?greeting.ko+'  '+greeting.en:'';
+}
+function childCard(index,btn,esc){
+ return '<div class="child-card"><div class="child-index">'+profileFace(index)+'<strong>아이 '+(index+1)+'</strong>'+
+  (index>0?btn('family-remove','삭제','child-remove','aria-label="아이 '+(index+1)+' 입력란 삭제"'):'')+
+  '</div>'+nameFields(null,esc)+'</div>';
+}
+function setupForm(btn,esc){
+ return '<form id="family-form"><p>함께 배울 아이가 몇 명인가요?</p>'+
+  '<div class="family-count">'+btn('family-one','한 명','','aria-pressed="true"')+
+  btn('family-many','두 명 이상','','aria-pressed="false"')+'</div>'+
+  '<div class="child-cards">'+childCard(0,btn,esc)+'</div>'+
+  btn('family-add',plus+'아이 추가','family-add','hidden')+
+  '<p class="family-tip">성은 빼고 이름만 불러요. 다음 화면에서 아이별로 유튜브 시청 기록을 캡처해 올리거나 관심사를 직접 고를 수 있어요.</p>'+
+  '<button type="submit" class="profile-primary">다음 · 아이별 관심사</button>'+
+  btn('family-skip','이름은 나중에 입력할게요','family-skip')+'</form>';
+}
+// Keep extra rows only for the lifetime of this form. Detached inputs do
+// not participate in validation or saving when "한 명" is selected.
+const siblingDrafts=new WeakMap();
+export function resizeFamily(form,action,btn,esc){
+ const cards=form.querySelector('.child-cards');
+ const many=action==='family-many';
+ if(many&&cards.children.length>1)return;
+ if(action==='family-one'&&cards.children.length>1){
+  const siblings=[...cards.children].slice(1);
+  siblingDrafts.set(form,siblings);
+  siblings.forEach(row=>row.remove());
+ }else if(action==='family-remove'){
+  if(cards.children.length>1)cards.lastElementChild.remove();
+ }else if(many&&siblingDrafts.has(form)){
+  cards.append(...siblingDrafts.get(form));
+  siblingDrafts.delete(form);
+ }else if(action!=='family-one'&&cards.children.length<8){
+  cards.insertAdjacentHTML('beforeend',childCard(cards.children.length,btn,esc));
+  cards.lastElementChild.scrollIntoView({block:'nearest'});
+ }
+ const n=cards.children.length;
+ form.querySelector('[data-do=family-one]').setAttribute('aria-pressed',String(n===1));
+ form.querySelector('[data-do=family-many]').setAttribute('aria-pressed',String(n>1));
+ form.querySelector('[data-do=family-add]').hidden=n===1||n===8;
+}
+
 function editor(profiles,target,active,btn,esc){
  const avatar=target?.avatar??Math.max(0,animals.findIndex((_,i)=>!profiles.some(p=>p.avatar===i)));
  const options=animals.map(([label],i)=>'<label><input type="radio" name="avatar" value="'+i+'"'+(i===avatar?' checked':'')+'>'+
   '<span>'+profileFace(i)+label+'<i>'+tick+'</i></span></label>').join('');
  return '<form id="profile-form">'+
-  '<label class="profile-label" for="profile-name">별명</label>'+
-  '<input id="profile-name" name="name" type="text" value="'+esc(target?.name||'')+'" placeholder="예) 하늘이" required maxlength="10" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="profile-name-tip">'+
-  '<p id="profile-name-tip">실명 대신 부르기 쉬운 별명을 지어 주세요. 한글이나 영어로 10자까지 쓸 수 있어요.</p>'+
+  nameFields(target,esc,true)+
+  '<p id="profile-name-tip">이름은 한글 또는 영문 10자까지 쓸 수 있어요. 성은 인사할 때 부르지 않아요.</p>'+
   '<fieldset><legend>내 그림</legend><div class="profile-avatars">'+options+'</div></fieldset>'+
   '<div class="profile-actions">'+btn('profiles','취소','profile-secondary')+
-  btn('profile-save',target?'저장하기':'만들고 시작하기','profile-primary')+'</div>'+
+  '<button type="submit" class="profile-primary" data-do="profile-save">'+(target?'저장하기':'만들고 시작하기')+'</button></div>'+
   (target&&target.id!==active?btn('profile-remove:'+esc(target.id),'이 프로필 삭제','profile-delete'):'')+'</form>';
 }
 
@@ -88,7 +164,9 @@ function confirmation(target,btn,esc){
 export function profileView({profiles=[],activeProfile,mode='list',id,error},btn,esc){
  const target=profiles.find(p=>p.id===id);
  let title='우리 집 프로필',body;
- if(mode==='add'||(mode==='edit'&&target)){
+ if(mode==='setup'){
+  title='어떻게 불러 줄까요?';body=setupForm(btn,esc);
+ }else if(mode==='add'||(mode==='edit'&&target)){
   title=mode==='add'?'아이 프로필 추가':'프로필 수정';
   body=editor(profiles,mode==='edit'?target:null,activeProfile,btn,esc);
  }else if(mode==='remove'&&target&&id!==activeProfile){
