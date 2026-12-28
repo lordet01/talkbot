@@ -48,6 +48,21 @@ export const Mic=(()=>{
   c.speaker?.close();
   if(c.id)c.api('realtime/close',{id:c.id}).catch(()=>{});
  }
+ // The board has no timeout. The pre-existing call still expires normally.
+ // Disable both the capture and WebRTC tracks. A late server event must
+ // not start a reply, get transcribed into the next turn or count as study.
+ function gamePause(on){
+  const c=current;
+  if(!c?.stream||c.dc?.readyState!=='open')return false;
+  if(on&&(c.page||c.speaking||c.pending||c.cancelling||c.queue||c.held||
+      c.turns.size||c.reading||c.clipText||c.meter?.waiting))return false;
+  if(!!c.game===on)return true;
+  clearTimeout(c.clarify);release(c);resetWord(c);
+  c.game=on;
+  muteForReading(on);
+  if(!on)idle(c); // No sound was played. Accept immediate speech.
+  return true;
+ }
  function idle(c){
   clearTimeout(c.idle);
   c.idle=setTimeout(()=>fail(c,'IDLE'),90000);
@@ -93,7 +108,7 @@ export const Mic=(()=>{
  }
  async function narrate(text,slow=false,onPlayout=null,onSpeech=null,guided=false){
   const c=current;
-  if(c?.dc?.readyState!=='open'||c.held||typeof text!=='string'||!text.trim()||foreignScript(text))return false;
+  if(c?.dc?.readyState!=='open'||c.game||c.held||typeof text!=='string'||!text.trim()||foreignScript(text))return false;
   c.queue=null;interrupt(c);
   if(!c.pending)c.responseCreated=false;
   if(c.speaking){c.speaking=false;c.ended=performance.now()}
@@ -290,6 +305,7 @@ export const Mic=(()=>{
   send(c,{type:'session.update',event_id,session:{type:'realtime',audio:{input}}});
  }
  function request(c,phrase,lang,guide,reactOnly=false,difficulty="",answerId,mode='',turn){
+  if(c.game)return;
   if(c!==current||c.dc?.readyState!=='open')return;
   c.expectNumber=false;
   idle(c);
@@ -469,6 +485,10 @@ export const Mic=(()=>{
  }
  function event(c,e){
   if(current!==c)return;
+  if(c.game&&e.type!=='error'){
+   if(e.type==='input_audio_buffer.committed'&&e.item_id)discard(c,e.item_id);
+   return;
+  }
   if(e.type.startsWith('output_audio_buffer.')){
    const playing=e.type==='output_audio_buffer.started';
    c.meter.playing?.(playing);
@@ -595,6 +615,7 @@ export const Mic=(()=>{
  function muteForReading(muted){
   const c=current;
   if(!c?.stream)return;
+  if(c.game&&!muted)return;
   c.reading=muted;
   if(muted)release(c);
   c.stream.getAudioTracks()[0].enabled=!muted&&(!c.manual||!!c.held);
@@ -609,6 +630,7 @@ export const Mic=(()=>{
  }
  function hold(on){
   const c=current;
+  if(c?.game)return;
   if(on&&c?.page&&!c.manual)cancelPage(c);
   if(!c?.manual||!c.stream||c.dc?.readyState!=='open')return;
   c.stream.getAudioTracks()[0].enabled=on;
@@ -672,5 +694,5 @@ export const Mic=(()=>{
    await pc.setRemoteDescription({type:'answer',sdp});
   }catch(e){fail(c,e.name==='NotAllowedError'?'DEVICE':e.message)}
  }
- return {start,stop,hold,subject,remember,get recent(){return current?.recent||[]},localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(...args){if(current)request(current,...args)},get receiving(){return !!(current?.turns.size||current?.word||current?.meter?.waiting)},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
+ return {start,stop,gamePause,hold,subject,remember,get recent(){return current?.recent||[]},localAnswer,muteForReading,narrate,clipEcho,get held(){return !!current?.held},reply(...args){if(current)request(current,...args)},get receiving(){return !!(current?.turns.size||current?.word||current?.meter?.waiting)},get pending(){return !!(current?.pending||current?.page||current?.cancelling)},get active(){return !!current},get listening(){return current?.dc?.readyState==='open'},get speaking(){return !!current?.speaking},get id(){return current?.id}};
 })();

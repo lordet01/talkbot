@@ -7,6 +7,7 @@ import {makeApp} from '../server.mjs';
 import {books} from '../public/readers.js';
 import {friends,TALKY,voiceDirection} from '../public/friends.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const touch=process.argv.includes('--touch');
 const published=process.argv.includes('--published');
 const upgrade=process.argv.includes('--upgrade');
 const interests=process.argv.includes('--interests');
@@ -21,7 +22,7 @@ const api=makeApp({env,verify:async()=> 'guardian-test',transport:async (url,opt
 await once(api,'listening');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--disable-audio-input']});
 const android=process.argv.includes('--android');
-const page=await browser.newPage({viewport:{width:390,height:844},userAgent:android?'Mozilla/5.0 (Linux; Android 14) Chrome/138.0.0.0 Mobile Safari/537.36':undefined});
+const page=await browser.newPage({serviceWorkers:published?'block':'allow',viewport:{width:390,height:844},userAgent:android?'Mozilla/5.0 (Linux; Android 14) Chrome/138.0.0.0 Mobile Safari/537.36':undefined});
 if(android)await page.addInitScript(()=>localStorage.setItem('talkbot.install.v1','added'));
 const failures=[];
 const rapport=process.argv.includes('--rapport');
@@ -79,7 +80,7 @@ try{
    async close(){}
   };
   window.micStarts=window.micStops=0;
-  const track={stop(){window.micStops++},enabled:true};
+  const track=window.capture={stop(){window.micStops++},enabled:true};
   window.captureOptions=[];
   navigator.mediaDevices.getUserMedia=async options=>{
    window.captureOptions.push(options.audio.echoCancellation);
@@ -112,11 +113,12 @@ try{
   };
   window.say=text=>window.finishSpeech(window.startSpeech(),text);
   window.RTCPeerConnection=class{
-   addTrack(){} close(){}
+   addTrack(track){window.rtcTrack=track} close(){}
    async createOffer(){return {sdp:'v=0\r\nm=audio 9 RTP/AVP 0\r\n'}}
    async setLocalDescription(){}
    async setRemoteDescription(){
     channel.readyState='open';
+    window.disconnectRTC=()=>channel.onclose();
     emit('session.created',{session:{instructions:'Talky from Sydney'}});
     channel.onopen();
    }
@@ -164,7 +166,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(rapport||voices||interests||compact);
+  assert.ok(touch||rapport||voices||interests||compact);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -217,12 +219,97 @@ try{
  assert.equal(clicks,beforeStart+1);
  assert.equal(await page.evaluate(()=>window.micStarts),1);
  assert.equal(await page.locator('#overlay').isVisible(),false);
- if(!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(interests){
+ if(touch){
+  const view=page.locator('.touch-play');
+  const step=async n=>page.locator('.touch-play[data-step="'+n+'"]').waitFor({timeout:10500});
+  const tiles=page.locator('.touch-tile');
+  const responses=()=>page.evaluate(()=>voiceLog.length);
+  const mic=()=>page.evaluate(()=>[capture.enabled,rtcTrack.enabled]);
+  const click=async sel=>{await page.waitForTimeout(290);await sel.first().click()};
+  const target=()=>page.locator('.touch-tile[aria-label$="강아지"]');
+  for(const phrase of ['안녕 토키야','나 부끄러워','그냥 듣고 싶어','토키야','나는 강아지가 좋아','멍멍','강아지는 영어로 뭐야','Dog']){
+   await say(phrase);
+   await page.waitForTimeout(100);
+   assert.equal(await view.count(),0);
+  }
+  const count=await responses();
+  await step(0);
+  assert.equal(await responses(),count);
+  assert.deepEqual(await mic(),[false,false]);
+  assert.equal(await view.locator('strong').innerText(),'Dog');
+  const total=(await growth()).total;
+  const screen=async (w,h,k)=>{
+   await page.setViewportSize({width:w,height:h});await page.waitForTimeout(330);
+   if(process.env.TOUCH_SHOTS)await page.screenshot({path:process.env.TOUCH_SHOTS+'/'+k+'.png'});
+   const geometry=await view.evaluate(el=>{
+    const a=el.getBoundingClientRect(),controls=[...el.querySelectorAll('button')].filter(x=>x.offsetWidth>0);
+    const blocks=[...el.children].filter(x=>x.offsetWidth>0).map(x=>x.getBoundingClientRect());
+    const overlap=blocks.some((r,i)=>blocks.slice(i+1).some(s=>
+     Math.min(r.right,s.right)-Math.max(r.left,s.left)>2&&Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)>2));
+    return {overlap,visible:a.top>=0&&a.bottom<=innerHeight+1&&a.left>=0&&a.right<=innerWidth+1,
+     clipped:el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2,
+     small:controls.filter(x=>x.offsetHeight<42||x.offsetWidth<42).map(x=>x.className)};
+   });
+   assert.deepEqual(geometry,{overlap:false,visible:true,clipped:false,small:[]},k+': '+JSON.stringify(geometry));
+  };
+  await screen(390,844,'phone');await screen(1024,695,'pad');
+  await screen(658,574,'fold');await screen(844,390,'wide');
+  await screen(320,568,'small');
+  await page.evaluate(()=>window.say('그림책 읽어 줘'));
+  await click(page.locator('.touch-hint'));
+  const wrong=page.locator('.touch-tile:not([aria-label="강아지"])');
+  await click(wrong);await step(0);
+  assert.equal(await view.locator('.missed').count(),1);
+  await click(target());await step(1);
+  await screen(768,1024,'shadow');
+  await click(target());await step(2);
+  await screen(844,390,'remember');
+  const dogIndex=await tiles.evaluateAll(els=>els.findIndex(el=>el.getAttribute('aria-label').endsWith('강아지')));
+  assert.ok(dogIndex>=0);
+  await click(view.locator('.touch-go'));await step(3);
+  assert.equal(await view.locator('.covered').count(),3);
+  await screen(390,844,'hidden');
+  await click(tiles.nth(dogIndex));await step(4);
+  await screen(390,844,'done');
+  assert.equal((await growth()).total,total+1);
+  await click(view.locator('.touch-again'));await step(0);
+  await click(target());await step(1);await click(target());await step(2);
+  const second=await tiles.evaluateAll(els=>els.findIndex(el=>el.getAttribute('aria-label').endsWith('강아지')));
+  await click(view.locator('.touch-go'));await step(3);
+  await click(tiles.nth(second));await step(4);
+  assert.equal(await responses(),count);
+  assert.equal((await growth()).total,total+1);
+  assert.deepEqual(await mic(),[false,false]);
+  await click(view.locator('.touch-go'));
+  assert.deepEqual(await mic(),[true,true]);
+  assert.equal(await responses(),count);
+  await page.evaluate(()=>window.say('기차가 좋아'));
+  await page.waitForFunction(()=>voiceLog.at(-1).includes('기차'));
+  assert.equal(sessions.length,1);
+  await say('터치 놀이 하자');
+  await step(0);
+  assert.equal(await view.locator('strong').innerText(),'Train');
+  assert.equal(await view.locator('.touch-question .touch-art').count(),1);
+  await page.evaluate(()=>window.disconnectRTC());
+  await page.waitForTimeout(330);
+  await step(0);
+  assert.equal(sessions.length,1);
+  await click(view.locator('.touch-return'));
+  await page.waitForFunction(()=>micStarts===2);
+  await wait('.voice-state #voice-status');
+  await page.waitForTimeout(550);
+  assert.equal(await responses(),count+1);
+  await press('settings');await press('soundSettings');await press('picture-break');
+  assert.equal(await page.locator('[data-do=picture-break]').getAttribute('aria-checked'),'false');
+  await press('close');await press('home');await wait('[data-do=start]');
+  assert.deepEqual(failures,[]);
+  console.log('Touch break: two sets, manual hint, a wrong tap, zero extra responses, one worksheet event, same-call return, disconnected return and settings checked.');
+ }else if(interests){
   const baseline=(await growth()).total;
   for(const [word,pattern] of [['안녕 토키',/안녕.*기차 소리/],['칙칙폭폭',/기차.*영어로/],['응',/기차.*train/i],['train',/기차 타고/]]){
    const n=await page.evaluate(()=>voiceLog.length);
@@ -500,15 +587,21 @@ try{
   await say('토키야, 소풍 바구니 놀이 하자!');
   const game=page.locator('.picnic-game[data-game=basket]');
   await game.waitFor();
+  await game.locator('[data-do=picnic-hint]').waitFor();
+  const before=await page.evaluate(()=>voiceLog.length);
+  await page.waitForTimeout(11000);
+  assert.equal(await page.evaluate(()=>voiceLog.length),before);
   await say('잠깐만');
   await game.locator('.picnic-tip').filter({hasText:'천천히'}).waitFor();
   await say('계속');
   await game.locator('.picnic-tip').filter({hasText:'말하거나'}).waitFor();
   await say('도와줘');
-  await page.waitForFunction(()=>window.voiceLog.some(s=>s.includes('사과면 apple')));
+  await page.waitForFunction(()=>window.voiceLog.some(s=>s.includes('사과가 먹고 싶으면 I want an apple')));
   let status=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
   assert.equal(status.attempts,0);
+  const helpCount=await page.evaluate(()=>voiceLog.length);
   await say('아무말');
+  assert.equal(await page.evaluate(()=>voiceLog.length),helpCount);
   assert.equal(await game.count(),1);
   await say('나는 바나나가 좋아');
   await game.locator('.picnic-stage-text span').filter({hasText:'2 /'}).waitFor();
@@ -526,8 +619,16 @@ try{
   await say('동물 소리');
   await page.locator('.picnic-game[data-game=animal]').waitFor();
   await say('cat');
+  await page.waitForFunction(()=>voiceLog.at(-1).includes('괜찮아'));
+  const retryCount=await page.evaluate(()=>voiceLog.length);
   await say('cat');
-  assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.attempts,1);
+  await page.locator('.picnic-option.picture-clue').filter({hasText:'강아지'}).waitFor();
+  assert.equal(await page.evaluate(()=>voiceLog.length),retryCount);
+  // The first choice records participation. Only a correct answer
+  // updates the review word. Retries use the same event.
+  status=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
+  assert.equal(status.attempts,2);
+  assert.equal(status.lastWord,'banana');
   await say("It's a dog!");
   await page.locator('.picnic-result').waitFor();
   assert.equal((await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic.attempts,2);

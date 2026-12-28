@@ -17,6 +17,7 @@ import {androidMedia} from './phone-audio.js';
 import {Mic} from './mic.js';
 import {asksToRepeat} from './speech-gate.js';
 import {spokenHelp,waitForAnswer,asksForTime,asksForModel} from './spoken-help.js';
+import {playOpportunity,playWord,playRequest,beginTouch,chooseTouch,touchView} from './touch-play.js';
 import { Workbook } from './worksheet.js';
 import { safetyRisk,supportive } from './safety.js';
 import { arithmetic, mathLine } from './arithmetic.js';
@@ -170,6 +171,8 @@ function options(content){
 }
 function soundSettings(){
  return options(
+  (profile?.loggedIn?'<div>'+btn('picture-break','대화 사이 그림 놀이 <span class="switch"></span>','auto',`role="switch" aria-checked="${pictureBreaks()}"`)+
+   '<small>낱말을 배운 뒤 그림 놀이가 열려요. 누를 때까지 마이크가 쉬어요. 소풍 놀이 힌트는 원할 때만 들어요.</small></div>':'')+
   btn('auto','대사 자동 재생 <span class="switch"></span>','auto',`role="switch" aria-checked="${s.auto}"`)+
   (androidMedia()?'<div>'+btn('mediaSound','미디어 음량으로 듣기 <span class="switch"></span>','auto',`role="switch" aria-checked="${s.mediaSound}"`)+
    '<small>토키가 자기 목소리에 대답하면 이 기능을 꺼 주세요.</small></div>':'')+
@@ -561,7 +564,7 @@ function practice(value,cmd){
 // a hint is never a submitted answer or a transcript.
 let support=initialSupport(),clips=[],prompt=null,lessonTrack=null,cancelWait=()=>{},saveQueue=Promise.resolve();
 function preparePrompt(){
- const owner=s.home||proposal||book.round||recap||picnicGame?null:unit||line;
+ const owner=s.home||puzzle||proposal||book.round||recap||picnicGame?null:unit||line;
  if(prompt?.owner===owner&&owner){if(lessonTrack)endSample();return}
  cancelWait();
  if(lessonTrack)endSample();
@@ -592,6 +595,7 @@ function redrawGuide(){
  el.outerHTML=renderGuide(prompt,esc,icon);
 }
 function readyToAnswer(){
+ if(puzzle)return;
  if(lessonTrack||playing||Mic.speaking)return;
  if(!prompt){
   // An invitation is not an English exercise. Give a non-reader one
@@ -656,6 +660,7 @@ function handOff(t){
 }
 async function playSample(index,slow=false,viaVoice=false,lead=''){
  if(!prompt||busy||lock||s.home||panel||document.hidden||Mic.held)return;
+ clearTimeout(boardTimer);
  if(lessonTrack?.index===index&&!viaVoice&&playing==='sample'){endSample();return}
  stopAudio();
  if(prompt?.locked){
@@ -782,7 +787,10 @@ function welcomeVoice(word,e,cmd){
  const answerId=result.credit?e.itemIds[0]:undefined;
  const spoken=line,call=Mic.id;
  sayTeacher(line.text,false,false,'guided').then(ok=>{
-  if(ok&&call===Mic.id&&line===spoken)progress(!!answerId,null,spoken.text,answerId,next);
+  if(ok&&call===Mic.id&&line===spoken){
+   progress(!!answerId,null,spoken.text,answerId,next);
+   if(!e.local)offerBoard(spoken,call);
+  }
  });
  return true;
 }
@@ -797,6 +805,7 @@ function learnerSpeech(word,e){
  // An acoustic guess is useful to keep chatting but isn't a verbatim
  // transcript or evidence for reports, interests, or pronunciation.
  if(e?.local)return;
+ if(!puzzle&&!unit&&!book.round&&!picnicGame&&!proposal)boardTurns++;
  if(!picnicGame)noteInterest(word);
  const elapsed=prompt&&e.speechAt-prompt.at;
  const measured=prompt&&!prompt.exam&&!prompt.used&&Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=120000;
@@ -824,14 +833,17 @@ function earlyResponse(word,e){
 function renderPicnicGame(){
  const view=gameView(picnicGame);
  if(!view)return '';
+ const quiet=pictureBreaks();
+ const reveal=quiet&&picnicGame.tries>=2&&!picnicPaused;
  const options=view.options.map((option,index)=>btn('picnic-pick:'+index,
   '<span class="picnic-number">'+(index+1)+'</span><span class="picnic-option-art" aria-hidden="true">'+esc(option.icon)+'</span><span class="picnic-option-label">'+esc(option.ko)+'</span>',
-  'picnic-option','aria-label="'+(index+1)+'번 '+esc(option.ko)+'"')).join('');
+  'picnic-option'+(reveal&&option.en===view.correct?' picture-clue':''),'aria-label="'+(index+1)+'번 '+esc(option.ko)+'"')).join('');
  return '<div class="talk-view live quiz picnic-game" data-game="'+esc(view.id)+'"><div class="speech">'+
   '<div class="scene-top"><span class="place">'+icon('bubble')+esc(view.title)+'</span>'+btn('picnic-leave','다음에 할래','captions')+'</div>'+
   '<div class="picnic-stage">'+picnicScene(profile?.picnic)+'<div class="picnic-stage-text"><span>토키와 함께 · '+(view.step+1)+' / '+view.total+'</span>'+
   '<h1 class="phrase">'+esc(view.prompt)+'</h1></div></div>'+
-  '<div class="picnic-options">'+options+'</div><p class="picnic-tip">'+(picnicPaused?'천천히 생각해도 돼. “계속”이라고 말해 줘.':'말하거나 그림을 눌러 줘.')+'</p>'+
+  '<div class="picnic-options">'+options+'</div><p class="picnic-tip">'+(picnicPaused?'천천히 생각해도 돼. “계속”이라고 말해 줘.':reveal?'반짝이는 그림을 눌러 볼까?':'말하거나 그림을 눌러 줘.')+'</p>'+
+  (!picnicPaused&&quiet?btn('picnic-hint',icon('bulb')+' 힌트 듣기','hint'):'')+
   '</div><div class="answers">'+(textLab?answerForm:voiceStatus())+'</div></div>';
 }
 function renderPicnicResult(){
@@ -848,7 +860,7 @@ async function askPicnic(prefix=''){
  // Both pictured alternatives, without the correct index or a learner's data.
  Mic.subject({activityOptions:view.options.map(o=>o.ko+' ('+o.en+')').join(', ')});
  await sayTeacher(prefix+gamePrompt(view,level),false,false,'worksheet');
- if(current!==picnicGame||call!==Mic.id||!Mic.listening||picnicPaused||panel||document.hidden)return;
+ if(pictureBreaks()||current!==picnicGame||call!==Mic.id||!Mic.listening||picnicPaused||panel||document.hidden)return;
  picnicTimer=setTimeout(()=>{
   if(current!==picnicGame||call!==Mic.id||!Mic.listening||picnicPaused||panel||document.hidden||Mic.receiving||Mic.pending||Mic.speaking||playing)return;
   if(activity?.assisted)return;
@@ -894,6 +906,10 @@ async function handlePicnic(result,e){
  if(result.kind==='resume'||result.kind==='repeat'){draw();return askPicnic()}
  if(result.kind==='hint'||result.kind==='unknown'){
   activity.assisted=true;
+  if(pictureBreaks()&&result.kind==='unknown'&&activity.helpStep===state.step){
+   face.react('gentle');return;
+  }
+  activity.helpStep=state.step;
   return sayTeacher(result.kind==='hint'?view.help:'잘 못 들었어. '+view.help,false,false,'worksheet');
  }
  if(e)learnerSpeech(e.transcript,e);
@@ -903,6 +919,7 @@ async function handlePicnic(result,e){
  const attempt=activity;
  if(!Number.isInteger(result.index)||attempt.choices.length>=5)return;
  if(attempt.choices.length>=3&&['show','retry'].includes(result.kind)){
+  if(pictureBreaks()){picnicGame=result.state;face.react('gentle');draw();return}
   return sayTeacher(result.say,false,false,'worksheet');
  }
  attempt.choices.push(result.index);
@@ -913,11 +930,17 @@ async function handlePicnic(result,e){
  busy=false;
  if(fresh?.earned)attempt.receipt=fresh;
  if(!fresh)toast('놀이 기록을 확인하지 못했어. 다시 연결하면 모은 조각을 확인해 줘.');
+ // Once the child has heard help, show a cue instead of speaking on
+ // every miss. A deliberate request for help always remains available.
+ if(pictureBreaks()&&(result.kind==='show'||result.kind==='retry'&&attempt.helpStep===state.step)){
+  picnicGame=result.state;face.react('gentle');draw();return;
+ }
  if(result.kind==='show'&&attempt.choices.length>=3){
   picnicGame=result.state;draw();
   return sayTeacher(result.say+' 다른 놀이를 해도 좋아.',false,false,'worksheet');
  }
  if(result.kind==='retry'||result.kind==='show'){
+  attempt.helpStep=state.step;
   picnicGame=result.state;face.react('gentle');draw();
   return sayTeacher(result.say,false,false,'worksheet');
  }
@@ -947,7 +970,82 @@ async function handlePicnic(result,e){
 }
 
 
+// Keep the board in the current lesson. A long pause can outlive the
+// transport, but cannot reopen it without an explicit return tap.
+let puzzle=null,boardSerial=0,boardTurns=0,previousPicture='',returningToLine=null;
+let boardTimer,pressedAt=-Infinity;
+function puzzleKey(){
+ return 'talky.picture-break.'+profile.activeProfile;
+}
+function pictureBreaks(){
+ if(!profile?.loggedIn)return false;
+ try{return localStorage.getItem(puzzleKey())!=='off'}catch{return true}
+}
+function forgetBoard(){
+ clearTimeout(boardTimer);puzzle=null;returningToLine=null;
+ boardTurns=0;previousPicture='';boardSerial++;
+}
+function canPlayHere(){
+ return profile?.loggedIn&&guided(s)&&!unit&&!book.round&&!picnicGame&&!proposal&&!recap&&
+  !s.home&&!document.hidden&&!panel&&!journal.open&&!paused&&!s.manual&&!textLab&&
+  !busy&&!lock&&!profileSaving&&!switching&&!thinking&&!playing&&!lessonTrack&&
+  Mic.listening&&!Mic.speaking&&!Mic.pending&&!Mic.receiving&&!Mic.held;
+}
+function openBoard(word,preview=false){
+ const game=beginTouch(word);
+ if(!game||puzzle||!canPlayHere()||!Mic.gamePause(true))return false;
+ clearTimeout(boardTimer);cancelWait();clearTimeout(picnicTimer);
+ puzzle={...game,preview};boardSerial++;previousPicture=game.target.word;boardTurns=0;
+ problem='';pressedAt=-Infinity;
+ face.attention(false);face.react('curious');draw();return true;
+}
+function offerBoard(spoken,call){
+ if(!pictureBreaks()||!s.auto||s.manual||!guided(s)||!call)return;
+ const offer=playOpportunity(spoken.landing,boardTurns,previousPicture);
+ if(!offer)return;
+ // This particular idle window replaces the automatic spoken hint.
+ // An early reply, navigation or any other lesson takes precedence.
+ clearTimeout(boardTimer);
+ cancelWait();
+ boardTimer=setTimeout(()=>{
+  if(line===spoken&&Mic.id===call&&puzzle===null)openBoard(spoken.landing.topic,spoken.landing.stage==='practised');
+ },offer.wait);
+}
+function tapBoard(value){
+ if(!puzzle||panel||document.hidden||busy)return;
+ const [seq,key]=value.split('-');
+ if(Number(seq)!==boardSerial||performance.now()-pressedAt<240)return;
+ const replay=puzzle.stage===4&&key==='again';
+ const next=replay?beginTouch(puzzle.label):chooseTouch(puzzle,key);
+ if(!next||next===puzzle)return;
+ pressedAt=performance.now();boardSerial++;
+ const advanced=next.stage>puzzle.stage;
+ if(replay||puzzle.replay)next.replay=true;
+ puzzle=next;
+ if(advanced)face.react('joy');
+ else if(!replay)face.react('gentle');
+ if(next.stage===4&&!next.replay){
+  // One worksheet event for the complete set. No microphone transcript,
+  // pronunciation credit, repeated reward on replay, or per-tap network.
+  void creditWorksheet(next.target.word);
+ }
+ draw();
+}
+function leaveBoard(resume){
+ if(!puzzle)return;
+ puzzle=null;boardSerial++;cancelWait();
+ if(resume&&Mic.listening)Mic.gamePause(false);
+ else if(!resume&&Mic.active)stopVoice();
+ problem='';draw();
+ if(resume&&!Mic.active){
+  returningToLine=line;
+  return startVoice();
+ }
+ if(prompt)prompt.at=performance.now();
+}
+
 function conversation(){
+ if(puzzle)return touchView(puzzle,{btn,sticker,icon,esc,serial:boardSerial});
  if(picnicGame)return renderPicnicGame();
  if(book.round)return worksheet();
  const showPicnic=line.phase==='picnic'||picnicResult||proposal?.action==='picnic';
@@ -1018,7 +1116,7 @@ function draw(){
  layoutScene();
  if(!window.ResizeObserver)frameFace();
  if(!s.home&&oldWords&&byId('words'))byId('words').value=oldWords;
- byId('announcement').textContent=s.home?current()[3]:proposal?proposal.text:unit?unit.en||'오늘의 영어':picnicGame?gameView(picnicGame)?.prompt:book.round?book.prompt(s.lang):line.text;
+ byId('announcement').textContent=puzzle?talk.querySelector('.touch-question').innerText:s.home?current()[3]:proposal?proposal.text:unit?unit.en||'오늘의 영어':picnicGame?gameView(picnicGame)?.prompt:book.round?book.prompt(s.lang):line.text;
  updatePlayer();paint();allowThinking();
 }
 function paint(){
@@ -1047,6 +1145,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, .sample, .sample-more, .sample-help, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
+ returningToLine=null;clearTimeout(boardTimer);
  clearTimeout(picnicTimer);picnicTimer=null;
  picnicAgain=false;
  priorTalkMs=playedMs();connectedAt=null;
@@ -1108,7 +1207,7 @@ function speakLocally(text,mode='study',lang='en-AU',continuous=false,slow=false
  try{synth.speak(utterance)}catch{finish(true)}
 }
 function stopAudio(){
- cancelWait();
+ clearTimeout(boardTimer);cancelWait();
  endSample();
  stopReading();
  if(narrator){narrator=null;Mic.localAnswer([],false)}
@@ -1141,7 +1240,7 @@ function afterLesson(u){
  return u?.review?'review':u?.kind==='scene'?'scene':u?.mode;
 }
 async function sayTeacher(text,continuous=false,slow=false,source=null){
- if(!text||!Mic.listening||panel||document.hidden)return;
+ if(puzzle||!text||!Mic.listening||panel||document.hidden)return;
  stopAudio();
  if(profileGreeting){text='프로필을 바꿨어. '+(profile.historyEnabled?'이 프로필은 대화를 저장해. ':'')+text;profileGreeting=false}
  const task=narrator={continuous,call:Mic.id,unit};
@@ -1258,6 +1357,8 @@ async function handleLessonVoice(word,e,cmd){
 }
 
 async function voiceEvent(e){
+ if(puzzle&&e.type!=='closed')return;
+ if(e.type==='conversation.item.input_audio_transcription.completed'||e.type==='attention'&&e.active)clearTimeout(boardTimer);
  if(profileSaving&&e.type==='conversation.item.input_audio_transcription.completed')return;
  if(e.type.startsWith('response.')&&(unit||book.round||picnicGame||e.worksheet))return;
  switch(e.type){
@@ -1278,12 +1379,16 @@ async function voiceEvent(e){
    const call=Mic.id;
    breakTimer=setInterval(()=>{
     if(call!==Mic.id||!Mic.listening||panel||s.home||document.hidden)return;
-    if(!breakDue(playedMs(),breakMinutes,breakShown)||picnicPaused||paused||Mic.speaking||thinking||playing||busy||Mic.pending||Mic.receiving)return;
+    if(puzzle||!breakDue(playedMs(),breakMinutes,breakShown)||picnicPaused||paused||Mic.speaking||thinking||playing||busy||Mic.pending||Mic.receiving)return;
     breakShown=true;cancelWait();clearTimeout(picnicTimer);
     if(picnicGame){picnicPaused=true;draw()}
     sayTeacher('여기서 잠깐 쉬어 갈까? 계속할지는 보호자와 정해 줘.'+(picnicGame?' 이어서 하려면 계속이라고 말해 줘.':''));
    },1000);
    beforeSpeech=null;problem='';s.hint=0;
+   if(returningToLine===line){
+    returningToLine=null;draw();if(prompt)prompt.at=performance.now();break;
+   }
+   returningToLine=null;
    if(picnicGame){draw();if(!picnicPaused)askPicnic()}
    else if(book.round)teach('start');
    else if(unit){
@@ -1348,6 +1453,17 @@ async function voiceEvent(e){
     problem='';
     const cmd=tutorCommand(word,DoraniVoice.command(word),s.immersion,line.landing?.stage);
     if(cmd?.action==='stop'){await action('home');return}
+    if(playRequest(word)&&canPlayHere()){
+     const topic=line.landing?.topic;
+     // A requested game can come before a spoken example. Show a
+     // matching picture for pre-readers without giving away its position.
+     const key=playWord(topic)?topic:previousPicture||'bunny';
+     if(openBoard(key,true)){
+      Mic.localAnswer(e.itemIds,false);
+      learnerSpeech(word,e);
+      return;
+     }
+    }
     hideVoiceProfiles();
     if(!picnicGame&&!book.round&&!unit&&/^(?:토[키끼]야[, ]*)?(?:모자|목도리)(?:\s*(?:줘|해줘|골라줘|씌워줘|입혀줘|할래))?[.!? ]*$/i.test(word)){
      Mic.localAnswer(e.itemIds,false);
@@ -1566,7 +1682,7 @@ async function voiceEvent(e){
  paint();
 }
 async function startVoice(){
- if(textLab||Mic.active||busy||s.home||panel||document.hidden)return;
+ if(puzzle||textLab||Mic.active||busy||s.home||panel||document.hidden)return;
  if(needsAccount()){refreshAccount();return}
  if(!profile.loggedIn||!profile.voice){problem='음성 서비스 연결을 확인해 주세요.';paint();return}
  stopAudio();problem='마이크 연결 중…';spokenLine='';
@@ -1613,6 +1729,7 @@ audio.addEventListener('ended',()=>{
 });
 
 function resetView(){
+ forgetBoard();
  connection++;hideVoiceProfiles();byId('toast').hidden=true;
  worksheetId=null;activity=null;priorTalkMs=0;breakShown=false;
  unit=null;study=null;rev=null;guide='';proposal=null;recap=null;paused=false;
@@ -1626,6 +1743,7 @@ function resetView(){
  draw();
 }
 function setLine(next){
+ clearTimeout(boardTimer);
  line=next;
  Mic.subject(next);
  if(typeof line.immersion==='boolean')s.immersion=line.immersion;
@@ -1692,6 +1810,7 @@ async function routeStudy({action,id},input,e){
 }
 async function studyAction(action,params={},continuous=false,silent=false){
  if(busy||lock||panel)return;
+ if(puzzle)leaveBoard(false);
  if(s.home)await start();
  if(s.home||busy||panel)return;
  if(action==='continuous'){
@@ -1991,6 +2110,16 @@ async function action(name,value){
    if(profile===owner){owner.picnic=data.picnic;if(panel==='settings')renderPanel();toast(data.picnic.personal?'대화에서 놀이 추천을 켰어요.':'대화에서 찾은 주제만 지웠어요.')}
    return;
   }
+  case 'picture-break':
+   if(profile?.loggedIn&&panel==='soundSettings'){
+    try{localStorage.setItem(puzzleKey(),pictureBreaks()?'off':'on')}
+    catch{toast('설정을 저장하지 못했어요.');return}
+    if(!pictureBreaks()&&puzzle)leaveBoard(false);
+    renderPanel();
+   }
+   return;
+  case 'puzzle':return tapBoard(value);
+  case 'puzzle-exit':if(puzzle)return leaveBoard(true);return;
   case 'picnic-pick':if(picnicGame)return handlePicnic(gameChoose(picnicGame,Number(value)),null);return;
   case 'picnic-hint':if(picnicGame)return handlePicnic({kind:'hint'},null);return;
   case 'picnic-leave':if(picnicGame)return handlePicnic({kind:'leave'},null);return;
@@ -2003,7 +2132,7 @@ async function action(name,value){
   case 'reader':return studyAction('read',{id:value});
   case 'reply':if(unit?.choices?.[+value])return studyAction('answer',{input:unit.choices[+value],mode:'choice'});break;
   case 'history':
-   if(!journal.open){cancelWait();endSample()}
+   if(!journal.open){clearTimeout(boardTimer);cancelWait();endSample()}
    journal.toggle();break;
 
   case 'workbook':if(!busy&&book.offer){journal.add('user',book.kind(book.offer)==='picture'?'그림 찾기':'낱말 맞히기','quiz');book.start();teach('start')}break;
