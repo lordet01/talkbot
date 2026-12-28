@@ -28,9 +28,13 @@ async function check(){
   const url='/'+name+(html.includes(name+'?v=')?'?v='+version:'');
   const r=await get(url);
   let data=Buffer.from(await r.arrayBuffer());
-  if(name==='style.css'||name==='live.css'){
+  const assets={
+   'style.css':['Things.png','Picnic.png','nunito.woff2','jua.ttf'],
+   'live.css':['picnic-scenes.jpg'],
+   'tablet.css':['google-login.png']
+  }[name];
+  if(assets){
    const text=data.toString('utf8');
-   const assets=name==='style.css'?['Things.png','Picnic.png','nunito.woff2','jua.ttf']:['picnic-scenes.jpg'];
    for(const asset of assets)assert.ok(text.includes(asset+'?v='+version),asset);
    data=Buffer.from(text.replaceAll('?v='+version,''));
   }
