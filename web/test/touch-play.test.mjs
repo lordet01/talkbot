@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pictureWords,followUp} from '../public/worksheet.js';
-import {beginTouch,chooseTouch,playOpportunity,playRequest,playWord,touchView} from '../public/touch-play.js';
+import {landingTurn,landingLine,vocabulary} from '../public/landing.js';
+import {beginTouch,replayTouch,reviewTouch,reviewCard,chooseTouch,playOpportunity,playRequest,playWord,touchView} from '../public/touch-play.js';
 
 test('only a supported word after a real conversational introduction can lead to a pause',()=>{
  const plan=(stage,topic='dog',turns=4,last='')=>playOpportunity({stage,topic},turns,last);
@@ -45,7 +46,8 @@ test('all workbook words have one target, reversible hints, a stable memory posi
    const wrong=(i+1)%3;
    game=chooseTouch(game,wrong,rng);
    assert.equal(game.stage,stage);
-   assert.ok(game.hint);
+   assert.equal(game.hint,false,'a first miss does not solve the game');
+   assert.deepEqual(game.misses,[wrong]);
    assert.equal(chooseTouch(game,wrong,rng),game);
    const next=chooseTouch(game,i,rng);
    assert.equal(next.stage,stage+1);
@@ -66,4 +68,73 @@ test('face-down memory cards do not leak the answer and hints do not issue speec
  const hidden=view({...game,stage:3});
  assert.equal(hidden.match(/touch-back/g).length,3);
  assert.doesNotMatch(hidden,/기차|data-do="(?:voice|sample|play|hint)"/);
+});
+
+test('all 28 workbook pictures can follow an explicit Korean question, with or without a particle',()=>{
+ const line={...landingLine(),lang:1};
+ for(const {ko,word} of pictureWords){
+  for(const particle of ['',(ko.charCodeAt(ko.length-1)-44032)%28?'은':'는']){
+   const text=ko+particle+' 영어로 뭐야?';
+   const response=landingTurn(line,text,null);
+   assert.equal(playOpportunity(response?.line?.landing,4,'')?.word,word,text);
+   assert.ok(!response.credit);
+  }
+  assert.deepEqual(playRequest(ko+' 그림 놀이 하자'),{word,route:'classic'});
+ }
+ assert.equal(vocabulary('우리 뭐 해?'),undefined);
+ assert.equal(playRequest('딸기 그림자 놀이 하자').route,'shadow');
+ assert.equal(playRequest('짝꿍 찾기').route,'pair');
+ assert.equal(playRequest('돋보기 놀이 하자').route,'zoom');
+ for(const decline of ['그림 놀이 안 해','안 할래','해 보지 말자','안녕','그림책 보자','딸기 놀이 싫어'])assert.equal(playRequest(decline),null);
+});
+
+test('pair requires two distinct taps, zoom retains the label, manual peek cannot submit a response',()=>{
+ const rng=()=>.42;
+ for(const {word} of pictureWords)for(const route of ['pair','zoom','shadow','classic']){
+  let game=beginTouch(word,rng,route);
+  for(let round=0;round<2;round++){
+   for(let stage=0;stage<2;stage++){
+    assert.equal(game.stage,stage);
+    assert.equal(game.label,word);
+    const ids=game.options.flatMap((c,i)=>c===game.target?[i]:[]);
+    assert.equal(ids.length,game.mode==='pair'?2:1);
+    if(game.mode==='pair'){
+     game=chooseTouch(game,ids[0],rng);
+     assert.equal(game.stage,stage);
+     assert.equal(chooseTouch(game,ids[0],rng),game);
+    }
+    game=chooseTouch(game,ids.at(-1),rng);
+    assert.equal(game.stage,stage+1);
+   }
+   const original=game.options;
+   const index=game.options.indexOf(game.target);
+   game=chooseTouch(game,'hide',rng);
+   game=chooseTouch(game,(index+2)%3,rng);
+   game=chooseTouch(game,'peek',rng);
+   assert.equal(chooseTouch(game,index,rng),game);
+   game=chooseTouch(game,'peek',rng);
+   assert.equal(game.options,original);
+   assert.equal(game.misses.length,1);
+   game=chooseTouch(game,index,rng);
+   assert.equal(game.stage,4);
+   assert.equal(!!game.replay,round===1);
+   game=replayTouch(game,rng);
+   assert.equal(game.label,word);
+   assert.ok(game.preview);
+  }
+ }
+});
+
+test('a past sticker can start a local uncredited review, only at the end of the set',()=>{
+ const start=beginTouch('bunny');
+ const done={...start,stage:4};
+ const album=['rabbit','sun','star'];
+ assert.equal(reviewTouch(start,album),start);
+ assert.equal(reviewCard(done,['rabbit']),null);
+ assert.equal(reviewCard(done,['other']),null);
+ const review=reviewTouch(done,album);
+ assert.equal(review.target.word,'sun');
+ assert.ok(review.replay&&review.preview);
+ assert.equal(reviewCard({...review,stage:4},album).word,'star');
+ assert.equal(reviewCard({...beginTouch('star'),stage:4},album).word,'rabbit');
 });

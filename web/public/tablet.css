@@ -316,10 +316,10 @@ html #app .right>.live.voice-scene.touch-play{
 }
 #app .touch-play button{font-weight:800;line-height:1.2}
 #app .touch-head{display:flex;align-items:center;gap:12px;font-size:.91rem}
-#app .touch-stars{display:flex;gap:2px}
-#app .touch-stars i{display:block;width:clamp(17px,4.9vw,25px);color:#e9e3d6}
-#app .touch-stars svg{display:block;width:100%}
-#app .touch-stars .lit{color:#ffb324;filter:drop-shadow(0 2px #d7870b)}
+#app .touch-trail{display:flex;gap:2px}
+#app .touch-trail i{display:block;width:clamp(17px,4.9vw,25px);color:#e1ded3}
+#app .touch-trail svg{display:block;width:100%}
+#app .touch-trail .lit{color:#f5a727;filter:drop-shadow(0 2px #da841f)}
 #app .touch-pause{color:#526761;font-size:.86rem;font-weight:700}
 #app .touch-play button.touch-return{margin-left:auto;color:#0c6859;background:#dff3e8;min-height:44px;padding:8px 13px;border-radius:22px;font-size:.96rem}
 #app .touch-return .ico{width:19px;height:19px}
@@ -338,11 +338,10 @@ html #app .right>.live.voice-scene.touch-play{
 #app .touch-tile:nth-child(3){--tint:#e7edff;--edge:#b8c7ec}
 #app .touch-tile:active{transform:translateY(3px);box-shadow:none}
 #app .touch-tile.lit{outline:3px solid #008465;outline-offset:-3px}
-#app .touch-play .touch-tile.missed{opacity:.4;box-shadow:none;transform:translateY(3px)}
+#app .touch-play .touch-tile.missed{opacity:.51;box-shadow:none;transform:translateY(3px)}
 #app .touch-art{font-size:var(--card-size);width:1em;height:1em;max-width:100%;line-height:1;filter:drop-shadow(0 3px 0 #493d2722)}
 #app .touch-art svg{width:100%;height:100%}
-#app .touch-art .sticker{font-size:1em}
-#app [data-step="1"] .touch-tile:not(.lit) .touch-art{filter:brightness(0) opacity(.76)}
+#app [data-mode="shadow"] .touch-tile:not(.lit,.missed) .touch-art{filter:brightness(0) opacity(.76)}
 #app .touch-back{font-size:calc(.64 * var(--card-size));line-height:var(--card-size);color:#446260}
 #app .touch-play .touch-done{display:flex;gap:10px}
 #app .touch-play :is(.touch-again,.touch-go){min-height:48px;padding:10px 16px;font-size:1.04rem;border-radius:26px}
@@ -383,7 +382,85 @@ html #app .right>.live.voice-scene.touch-play{
  #app.landscape-chat .touch-done button{padding:8px;font-size:.91rem}
  #app.landscape-chat .touch-play>.touch-go{padding:6px;margin-left:52px;font-size:.95rem}
 }
-@media(prefers-reduced-motion:no-preference){
- #app .touch-tile:not(.missed) .touch-art,#app .touch-question .touch-art{animation:card-pop .25s ease-out}
- @keyframes card-pop{0%{transform:scale(.86)}70%{transform:scale(1.04)}100%{transform:none}}
+#app .touch-play .ico{flex:none;width:22px;height:22px}
+#app .touch-play .touch-trail svg{display:block}
+#app .touch-trail i{height:clamp(17px,4.9vw,25px)}
+#app .touch-trail i:nth-child(odd){transform:rotate(-12deg) translateY(2px)}
+#app .touch-trail i:nth-child(even){transform:rotate(12deg) translateY(-2px)}
+#app .touch-pause{white-space:nowrap}
+#app .touch-question>div{min-width:0}
+#app .touch-question strong{overflow-wrap:anywhere}
+#app .touch-question .touch-art,#app .touch-play .touch-hint{flex-shrink:0}
+#app .touch-play .touch-tile{position:relative}
+#app .touch-play .touch-tile.covered{background:linear-gradient(165deg,#e3f8f8,#c3e7ef);border-color:#99d5dd;box-shadow:0 4px #95cbd2}
+#app .touch-play .touch-tile.covered:nth-child(2){background:linear-gradient(165deg,#fff4d6,#ffdfb6);border-color:#f3c685;box-shadow:0 4px #edbf79}
+#app .touch-play .touch-tile.covered:last-child{background:linear-gradient(165deg,#f2ecff,#e3dcff);border-color:#c8bcef;box-shadow:0 4px #c5b9ea}
+#app .touch-tile .touch-back{display:block;width:var(--card-size);height:var(--card-size);max-width:100%}
+#app .touch-play .touch-go,#app .touch-play .touch-hint{position:relative}
+#app .touch-play .touch-go .touch-back,#app .touch-play .touch-hint .touch-back{width:28px;height:26px}
+#app .touch-play .touch-go .ico{width:32px;height:32px}
+#app .touch-play .touch-done .touch-go{padding:7px 12px}
+#app .touch-play .tap-cue{position:absolute;width:25px;height:28px;right:0;bottom:-9px;pointer-events:none;opacity:0;filter:drop-shadow(0 2px 1px #36544730)}
+#app .touch-play>.touch-go .tap-cue{right:14%;bottom:-6px;opacity:1}
+#app .touch-play .touch-tile.zoomed .touch-art{
+ width:min(100%,var(--card-size));aspect-ratio:1;border-radius:50%;overflow:hidden;
+ background:#fffff8;border:4px solid #398681;position:relative
 }
+#app .touch-play .touch-tile.zoomed .touch-art svg{transform:scale(1.55) translateY(5%)}
+#app .touch-play .touch-tile.zoomed::after{content:'';position:absolute;left:calc(50% + var(--card-size) * .31);bottom:6%;width:9px;height:24%;border-radius:9px;transform:rotate(-42deg);background:#216a64}
+#app .touch-play .touch-tile.matched{box-shadow:none;border-color:#1d9f81;background:#d4f8e7;opacity:1}
+#app .touch-play .pair-check{position:absolute;bottom:3px;right:4px;background:#00886d;display:flex;align-items:center;justify-content:center;border-radius:50%;width:25px;height:25px;color:white}
+#app .pair-check .ico{width:18px;height:18px}
+#app .touch-play .touch-prize{background:#fff0b4;border-radius:50%;border:3px solid #ffce58;width:clamp(68px,10vh,88px);height:clamp(68px,10vh,88px);position:relative;flex:none;box-shadow:0 3px 0 #df9a2e;overflow:visible;padding:3px}
+#app .touch-play .touch-prize .touch-art{width:100%;height:100%;filter:drop-shadow(0 3px 0 #ffffff)}
+#app .sticker-sparks{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;overflow:hidden;z-index:2}
+#app .sticker-sparks i{position:absolute;top:50%;left:50%;height:7px;width:7px;transform:rotate(var(--a)) translateY(-32px);background:#f5ab05;border-radius:45% 0;opacity:0}
+#app .sticker-sparks i:nth-child(1){--a:0deg}
+#app .sticker-sparks i:nth-child(2){--a:45deg}
+#app .sticker-sparks i:nth-child(3){--a:90deg}
+#app .sticker-sparks i:nth-child(4){--a:135deg}
+#app .sticker-sparks i:nth-child(5){--a:180deg}
+#app .sticker-sparks i:nth-child(6){--a:225deg}
+#app .sticker-sparks i:nth-child(7){--a:270deg}
+#app .sticker-sparks i:nth-child(8){--a:315deg}
+#app .sticker-sparks i:nth-child(even){background:#00ac92;border-radius:100%}
+#app .sticker-sparks i:nth-child(3n){background:#f8856d}
+#app .touch-play .touch-done button{white-space:nowrap}
+@media(max-width:390px),(orientation:landscape) and (max-height:480px){
+ #app .touch-play .touch-done button{font-size:.91rem;padding:6px 8px;gap:4px}
+ #app .touch-play .touch-done button .ico{width:22px;height:22px}
+ #app .touch-play .touch-question{gap:7px}
+ #app .touch-play .touch-question strong{font-size:clamp(1.2rem,6.8vw,1.56rem)}
+ #app .touch-play .touch-prize{width:58px;height:58px}
+ #app .touch-play .touch-question>div>span{font-size:.85rem}
+}
+@media(orientation:landscape) and (max-width:750px){
+ #app.landscape-chat .touch-play .touch-question strong{font-size:1.02rem}
+ #app.landscape-chat .touch-play .touch-question .touch-art{font-size:37px}
+ #app.landscape-chat .touch-play .touch-question{gap:4px}
+ #app.landscape-chat .touch-play>.touch-go{font-size:.85rem;gap:2px}
+ #app.landscape-chat .touch-play>.touch-go .tap-cue{right:1%}
+}
+@media(prefers-reduced-motion:no-preference){
+ #app .touch-tile:not(.missed) .touch-art{animation:card-pop .24s ease-out}
+ #app .touch-tile.covered .touch-back{animation:wrap-up .35s ease-out both}
+ #app .touch-tile:nth-child(2) .touch-back{animation-delay:.055s}
+ #app .touch-tile:nth-child(3) .touch-back{animation-delay:.11s}
+ #app .touch-tile.try-again{animation:little-rock .42s ease-out}
+ #app .collected .touch-trail .lit{animation:card-pop .46s ease-out}
+ #app .touch-play .tap-cue{animation:show-touch 1.1s 4.5s 2 both}
+ #app .touch-play>.touch-go .tap-cue{animation-delay:.9s}
+ #app .touch-prize .touch-art{animation:prize-pop .59s ease-out}
+ #app .touch-prize.bounce{animation:prize-pop .59s ease-out}
+ #app .collected .sticker-sparks i{animation:scatter .74s ease-out both}
+ #app .touch-prize.bounce .sticker-sparks i{animation-name:scatter-again}
+ @keyframes card-pop{0%{scale:.85}70%{scale:1.1}100%{scale:1}}
+ @keyframes wrap-up{from{transform:rotateY(89deg) scale(.75)}70%{transform:rotateY(-12deg) scale(1.06)}}
+ @keyframes little-rock{25%{transform:rotate(-5deg)}65%{transform:rotate(4deg)}}
+ @keyframes show-touch{0%,100%{opacity:0;transform:translateY(7px)}25%,75%{opacity:1;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px) scale(.91)}}
+ @keyframes prize-pop{0%{transform:scale(.72) rotate(-8deg)}48%{transform:scale(1.11) rotate(8deg)}80%{transform:scale(.96) rotate(-4deg)}}
+ @keyframes scatter{0%{opacity:1;transform:rotate(var(--a)) translateY(-23px)}100%{opacity:0;transform:rotate(var(--a)) translateY(-46px)}}
+ @keyframes scatter-again{0%{opacity:1;transform:rotate(var(--a)) translateY(-26px)}100%{opacity:0;transform:rotate(var(--a)) translateY(-50px)}}
+}
+#app .touch-play button.touch-review{margin-left:auto;min-height:44px;padding:3px 13px 3px 7px;background:#e1f3ea;border-radius:25px;color:#0e6758;font-size:.92rem}
+#app .touch-review .touch-art{width:34px;height:34px}

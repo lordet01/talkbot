@@ -1,4 +1,5 @@
 import {pictureWords} from './worksheet.js';
+import {pictureArt} from './picture-art.js';
 
 const byWord=new Map(pictureWords.map(item=>[item.word,item]));
 const picture=key=>byWord.get(key==='bunny'?'rabbit':key);
@@ -12,7 +13,6 @@ const shuffle=(choices,random)=>{
 };
 
 // Wait for a complete exchange and give spontaneous speech priority.
-// This does not schedule an additional voice response.
 export function playOpportunity(landing,turns,previous){
  const card=picture(landing?.topic);
  if(!card||turns<4||previous===card.word)return null;
@@ -21,80 +21,154 @@ export function playOpportunity(landing,turns,previous){
  if(!practiced&&!modelled)return null;
  return {word:card.word,wait:practiced?3200:7600};
 }
-
 export function playWord(topic){return picture(topic)?.word}
 export function playRequest(text){
- return /^(?:토키야)?(?:같이)?(?:손으로놀자|터치놀이|그림짝맞추기|그림자놀이|그림카드놀이)(?:하자|할래|해줘)?$/.test(text.replace(/[ .!?,~]/g,''));
+ const t=text.normalize('NFKC').toLowerCase().replace(/[\s.!?,~。！？]/g,'');
+ const match=t.match(/^(?:토키야)?(?:우리)?(?:같이)?(.*?)(손으로놀자|손으로할래|터치놀이|그림짝맞추기|그림자놀이|그림카드놀이|그림놀이|짝꿍찾기|돋보기놀이)(?:하자|할래|해줘)?$/);
+ if(!match)return null;
+ const [,name,mode]=match;
+ const card=pictureWords.find(c=>c.ko===name||c.word.replace(/ /g,'')===name);
+ if(name&&!card)return null;
+ const route=mode==='그림자놀이'?'shadow':mode==='돋보기놀이'?'zoom':
+  mode==='그림짝맞추기'||mode==='짝꿍찾기'?'pair':'classic';
+ return {word:card?.word,route};
 }
 
-function deal(key,stage,random){
+// Every set has three challenges. A replay shows a pair and a magnified
+// detail, followed by the same self-paced memory game as the first set.
+const routes={classic:['find','shadow'],shadow:['shadow','find'],
+ pair:['pair','zoom'],zoom:['zoom','pair']};
+function deal(key,stage,random,route){
  const target=picture(key);
- if(!target)return null;
- // Objects from different families make more distinct silhouettes.
- const pool=pictureWords.filter(x=>x!==target&&(stage!==1||x.group!==target.group));
- const distractors=shuffle(pool,random).slice(0,2);
- return {target,label:key,stage,options:shuffle([target,...distractors],random),misses:[],hint:false};
+ if(!target||!Object.prototype.hasOwnProperty.call(routes,route))return null;
+ const mode=routes[route][stage]||'memory';
+ let pool=pictureWords.filter(x=>x!==target);
+ if(mode==='shadow'||mode==='zoom')pool=pool.filter(x=>x.group!==target.group);
+ const [a,b]=shuffle(pool,random);
+ const options=shuffle([target,a,mode==='pair'?target:b],random);
+ return {target,label:key,route,mode,stage,options,misses:[],found:[],hint:false,peek:false};
 }
-export const beginTouch=(word,random=Math.random)=>deal(word,0,random);
+export const beginTouch=(key,rng=Math.random,route='classic')=>deal(key,0,rng,route);
+export function replayTouch(game,rng=Math.random){
+ if(game?.stage!==4)return game;
+ const route=['pair','zoom'].includes(game.route)?'classic':'pair';
+ return {...beginTouch(game.label,rng,route),preview:true,replay:true};
+}
+// Offer just one older sticker. Walk backwards through the album instead
+// of bouncing forever between the two most recently collected words.
+export function reviewCard(game,stickers=[]){
+ if(game?.stage!==4)return null;
+ const n=stickers.indexOf(game.target.word);
+ for(let i=1;i<=stickers.length;i++){
+  const card=byWord.get(stickers[(n+i)%stickers.length]);
+  if(card&&card!==game.target)return card;
+ }
+ return null;
+}
+export function reviewTouch(game,stickers,random=Math.random){
+ const card=reviewCard(game,stickers);
+ return card?{...beginTouch(card.word,random),preview:true,replay:true}:game;
+}
 export function chooseTouch(game,value,random=Math.random){
  if(!game||game.stage===4)return game;
- if(value==='hint')return {...game,hint:true};
- if(game.stage===2)return (value==='hide'||/^[012]$/.test(String(value)))?{...game,stage:3,hint:false}:game;
- if(!/^[012]$/.test(String(value)))return game;
+ const {options,stage,misses,found,target}=game;
+ if(value==='hint'&&stage<2&&!game.hint)return {...game,hint:true};
+ if(value==='peek'&&stage===3)return {...game,peek:!game.peek};
+ const index=/^[012]$/.test(String(value));
+ if(stage===2)return (value==='hide'||index)?{...game,stage:3,hint:false}:game;
+ if(!index||game.peek)return game;
  const i=Number(value);
- if(game.misses.includes(i))return game;
- if(game.options[i]!==game.target)return {...game,misses:[...game.misses,i],hint:true};
- if(game.stage===3)return {...game,stage:4};
- const next=deal(game.label,game.stage+1,random);
- // A successful tap must not also solve the next board on a double tap.
- if(next.options[i]===game.target){
-  const j=(i+1+Math.floor(random()*2))%3;
+ if(misses.includes(i)||found.includes(i))return game;
+ if(options[i]!==target)return {...game,misses:[...misses,i]};
+ if(game.mode==='pair'&&!found.length)return {...game,found:[i]};
+ if(stage===3)return {...game,stage:4,misses:[],hint:false};
+ const next=deal(game.label,stage+1,random,game.route);
+ // Prevent a fast repeated tap from also solving the next challenge.
+ if(next.options[i]===target){
+  const other=next.options.map((x,n)=>x!==target?n:-1).filter(n=>n>=0);
+  const j=other[Math.floor(random()*other.length)];
   [next.options[i],next.options[j]]=[next.options[j],next.options[i]];
  }
- return next;
+ return {...next,replay:game.replay};
 }
 
-// Original, high-contrast picture cards. The same outline is used as
-// the silhouette in round two. Other words reuse the workbook stickers.
-const face='<g fill="#38291f"><ellipse cx="39" cy="53" rx="3.6" ry="4.7"/><ellipse cx="61" cy="53" rx="3.6" ry="4.7"/></g><path d="M46 62q4 6 8 0" fill="none" stroke="#4a3127" stroke-width="3" stroke-linecap="round"/><g fill="#ff9988"><ellipse cx="30" cy="61" rx="5.5" ry="3"/><ellipse cx="70" cy="61" rx="5.5" ry="3"/></g>';
-const wheels='<g fill="#253f52" stroke="#fff6df" stroke-width="3"><circle cx="27" cy="75" r="12"/><circle cx="71" cy="75" r="12"/></g><g fill="#ffc752"><circle cx="27" cy="75" r="5"/><circle cx="71" cy="75" r="5"/></g>';
-const art={
- dog:'<path fill="#b96835" d="M40 21Q23 10 12 31T7 64Q12 77 30 58L71 60Q97 82 96 52T77 19Q66 15 60 22Z"/><path fill="#ffce85" d="M23 38C25 13 75 13 77 38C83 53 93 82 50 85C9 85 15 58 23 38"/><path fill="#fff1d8" d="M48 22Q54 23 57 53C89 71 64 82 50 82C24 82 18 65 43 54Z"/>'+face+'<ellipse cx="50" cy="58" rx="5.5" ry="4" fill="#54301f"/><path d="M46 66v4a4 4 0 0 0 8 0v-4" fill="#ef7a76"/>',
- cat:'<path fill="#ffb553" d="M14 47L15 15Q17 9 37 28Q50 24 63 28Q83 9 85 15L86 47C103 94 -3 94 14 47"/><path fill="#ffe6bf" d="M20 51Q36 34 50 53Q64 34 80 51Q92 76 50 78Q8 76 20 51"/><path fill="#f3785d" d="M20 24L32 34L21 39ZM80 24L68 34L79 39Z"/><path stroke="#96572e" stroke-width="3" stroke-linecap="round" d="M42 30l1 6m7-7v9m8-8l-1 6M23 59L7 56m16 9L8 68m69-9l16-3m-16 9l15 3"/>'+face,
- rabbit:'<path stroke="#e7c2a4" stroke-width="2.5" fill="#fffaf2" d="M30 37C5 -5 38 -7 44 32H56C62 -7 95 -5 70 37C95 53 86 86 50 86C14 86 5 53 30 37Z"/><path fill="#ffb3a4" d="M34 34Q22 10 29 11Q34 11 39 32ZM66 34Q78 10 71 11Q66 11 61 32Z"/>'+face,
- dinosaur:'<path fill="#ffb941" d="M72 31L85 19L85 42L97 39L90 60L98 66L79 77L74 90L62 75Z"/><path fill="#66c98c" d="M76 86Q96 8 44 13Q20 14 21 31C-8 45 4 72 39 70L36 86Z"/><path fill="#daee98" d="M40 86L43 66Q62 59 66 86Z"/><circle cx="46" cy="32" r="5" fill="#283c34"/><circle cx="15" cy="46" r="2.5" fill="#283c34"/><path d="M11 56Q27 62 35 53" fill="none" stroke="#234833" stroke-width="3" stroke-linecap="round"/><ellipse cx="54" cy="46" rx="7" ry="4" fill="#f99c83"/>',
- train:'<rect x="11" y="44" width="51" height="28" rx="10" fill="#f16a53"/><path fill="#315c71" d="M21 45L18 27H36L33 45Z"/><rect x="14" y="24" width="26" height="8" rx="4" fill="#ffbb3f"/><path fill="#3db39c" d="M50 23H86V71H50Z"/><rect x="57" y="31" width="21" height="19" rx="4" fill="#def6ff"/><rect x="44" y="16" width="48" height="10" rx="4" fill="#f16a53"/><rect x="5" y="65" width="87" height="9" rx="4" fill="#ffc752"/>'+wheels,
- car:'<path fill="#fa7354" d="M9 55Q10 47 21 45L31 27Q34 21 41 21H62Q69 21 76 44Q91 44 94 56V73H7Z"/><path fill="#def6ff" d="M30 44L38 28H47V44ZM53 28H61Q66 28 70 44H53Z"/><rect fill="#fff2a3" x="9" y="54" width="12" height="8" rx="4"/>'+wheels,
- apple:'<path d="M52 33Q50 20 42 13" fill="none" stroke="#78502c" stroke-width="6" stroke-linecap="round"/><path d="M52 24Q52 5 78 10Q74 31 52 24" fill="#56b667"/><path fill="#f8584e" d="M50 32C4 8 5 82 38 88Q50 84 62 88C95 82 96 8 50 32"/><path d="M24 49Q26 40 33 40" stroke="white" stroke-width="5" opacity=".65" stroke-linecap="round" fill="none"/>'+face
-};
-const star='<svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" d="M14 3L17.6 10L25 11.3L19.8 16.8L20.8 24L14 20.8L7.2 24L8.2 16.8L3 11.3L10.4 10Z"/></svg>';
-
-export function touchView(game,{btn,sticker,esc,icon,serial}){
- const {target,options,stage,misses,hint}=game;
- const word=game.label[0].toUpperCase()+game.label.slice(1);
- const stars=[0,1,2].map(k=>'<i class="'+(k<Math.min(3,stage===3?2:stage)?'lit':'')+'">'+star+'</i>').join('');
- const image=card=>'<span class="touch-art" aria-hidden="true">'+(art[card.word]?
-  '<svg viewBox="0 0 100 100">'+art[card.word]+'</svg>':typeof card.image==='number'?sticker(card.image):card.image)+'</span>';
+const paw='<svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><ellipse cx="6" cy="13" rx="3.4" ry="4.6" transform="rotate(-26 6 13)"/><ellipse cx="13" cy="7.5" rx="3.4" ry="4.7"/><ellipse cx="21" cy="8" rx="3.3" ry="4.7"/><ellipse cx="27" cy="14" rx="3.1" ry="4.1" transform="rotate(25 27 14)"/><path d="M16 14C12 14 5 22 6 26S12 29 16 28C20 27 23 31 26 26S21 14 16 14Z"/></svg>';
+const gift='<svg class="touch-back" viewBox="0 0 90 84" aria-hidden="true"><path fill="none" stroke="#e15850" stroke-width="7" d="M45 28C8 22 26 -9 45 28C65 -9 82 22 45 28Z"/><rect fill="#d28632" x="12" y="31" width="66" height="48" rx="10"/><rect fill="#ffce57" x="12" y="29" width="66" height="46" rx="9"/><rect fill="#fb8453" x="38" y="25" width="14" height="50"/><rect fill="#f6a731" x="12" y="40" width="66" height="6"/><rect fill="#ffe79a" x="6" y="24" width="78" height="18" rx="6"/><rect fill="#ff6c57" x="36" y="24" width="18" height="18" rx="2"/><path fill="white" d="M23 48l2 6 5 2-5 2-2 5-2-5-5-2 5-2zM64 57l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>';
+const hand='<svg class="tap-cue" viewBox="0 0 36 42" aria-hidden="true"><path fill="#fff" stroke="#175f57" stroke-width="2.5" stroke-linejoin="round" d="M14 39C11 31 2 26 3 22Q5 17 12 24V7Q15 1 19 7V16Q22 12 25 17Q30 15 31 20Q35 19 34 26L31 39Z"/></svg>';
+const eye='<svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M2 14Q14 -4 26 14Q14 32 2 14Z"/><circle cx="14" cy="14" r="4"/></svg>';
+const sparkle='<span class="sticker-sparks" aria-hidden="true">'+Array.from({length:8},()=>'<i></i>').join('')+'</span>';
+const image=card=>'<span class="touch-art" aria-hidden="true">'+pictureArt(card.word)+'</span>';
+const titles={find:'같은 그림을 톡!',shadow:'그림자를 찾아 줘',pair:'짝꿍 둘을 찾아 줘',zoom:'크게 보면 뭘까?',memory:'어디에 있을까?'};
+const capital=word=>word[0].toUpperCase()+word.slice(1);
+export function touchView(game,{btn,esc,icon,serial,stickers}){
+ const {target,options,stage,mode,misses,found,hint,peek}=game;
+ const word=capital(game.label);
+ const steps=stage===3?2:Math.min(3,stage);
+ const trail=[0,1,2].map(k=>'<i class="'+(k<steps?'lit':'')+'">'+paw+'</i>').join('');
  const pick=(value,label,cl,props='')=>btn('puzzle:'+serial+'-'+value,label,cl,props);
- const title=['그림을 톡 눌러 봐','그림자를 찾아 줘','자리를 기억해 봐','어디에 숨었을까?','다 찾았어!'][stage];
- const show=stage>0||hint||game.preview;
- const tiles=options.map((card,i)=>{
-  const missed=misses.includes(i),back=stage===3&&!missed&&!hint;
-  const label=stage===2?'자리 기억하고 숨기기, '+card.ko:back?(i+1)+'번 카드':(stage===1?'그림자 ':'')+card.ko;
-  return pick(i,back?'<span aria-hidden="true" class="touch-back">?</span>':image(card),
-   'touch-tile'+(missed?' missed':'')+(back?' covered':'')+(hint&&card===target?' lit':''),
-   'aria-label="'+esc(label)+'" '+(missed?'disabled':''));
+ const review=reviewCard(game,stickers);
+ const tiles=stage===4?'':options.map((card,i)=>{
+  const missed=misses.includes(i),matched=found.includes(i);
+  const back=stage===3&&!peek&&!missed;
+  const reveal=hint||misses.length>=2;
+  const label=stage===2?'자리 기억하고 숨기기, '+card.ko:back?(i+1)+'번 선물':(mode==='shadow'?'그림자 ':'')+card.ko;
+  const cls=['touch-tile',missed&&'missed',matched&&'matched',back&&'covered',
+   reveal&&card===target&&!matched&&'lit',mode==='zoom'&&!reveal&&!missed&&'zoomed'].filter(Boolean).join(' ');
+  return pick(i,back?gift:image(card)+(matched?'<b class="pair-check">'+icon('tick')+'</b>':''),cls,
+   'aria-label="'+esc(label)+'" '+(missed||matched||peek?'disabled':''));
  }).join('');
- const clue=hint?target.ko+' · '+word:title;
- return '<section class="talk-view live voice-scene touch-play" aria-label="그림 놀이" data-step="'+stage+'">'+
-  '<div class="touch-head"><div class="touch-stars" aria-label="별 '+(stage===3?2:Math.min(3,stage))+'개">'+stars+'</div>'+
-  '<span class="touch-pause">마이크 쉬는 중</span>'+
+ const clue=stage===4?(game.replay?'또 해냈어!':target.ko+' 스티커!'):stage===2?'꼭꼭 숨겨 볼까?':
+  peek?'다시 숨겨 볼까?':misses.length?'한 번 더 해 볼까?':found.length?'짝꿍 하나 더!':
+  hint?target.ko:mode==='find'&&!game.preview?'그림을 톡 눌러 봐':titles[mode];
+ const show=mode!=='find'||hint||game.preview||misses.length||stage>=2;
+ const helper=stage<2&&!hint?pick('hint',icon('bulb')+hand,'touch-hint','aria-label="그림 힌트"'):
+  stage===3?pick('peek',(peek?gift:eye)+hand,'touch-hint','aria-label="'+(peek?'다시 숨기기':'살짝 보기')+'" aria-pressed="'+peek+'"'):'';
+ const prize=pick('prize',sparkle+image(target),'touch-prize','aria-label="'+esc(target.ko)+' 스티커와 놀기"');
+ return '<section class="talk-view live voice-scene touch-play" aria-label="그림 놀이" data-step="'+stage+'" data-mode="'+mode+'">'+
+  '<div class="touch-head"><div class="touch-trail" aria-label="세 놀이 중 '+steps+'개 완료">'+trail+'</div>'+
+  (review?pick('review',image(review)+'이것도 해 볼까?','touch-review','aria-label="'+esc(review.ko)+' 스티커로 다시 놀기"'):
+   '<span class="touch-pause">마이크 쉬는 중</span>')+
   btn('puzzle-exit',icon('bubble')+'이야기 계속','touch-return')+'</div>'+
-  '<div class="touch-question" role="status">'+(show?image(target):'')+
-   '<div><strong lang="en">'+esc(word)+'</strong><span>'+esc(misses.length?'괜찮아, 한 번 더!':clue)+'</span></div>'+
-   (stage<2&&!hint?pick('hint',icon('bulb'),'touch-hint','aria-label="그림 힌트"'):'')+'</div>'+
-  (stage===4?'<div class="touch-done">'+pick('again','한 번 더','touch-again')+btn('puzzle-exit','다시 이야기하자!','touch-go')+'</div>':
+  '<div class="touch-question" role="status">'+(stage===4?prize:show?image(target):'')+
+   '<div><strong lang="en">'+esc(word)+'</strong><span>'+esc(clue)+'</span></div>'+helper+'</div>'+
+  (stage===4?'<div class="touch-done">'+pick('again',icon('restart')+'한 번 더','touch-again')+
+   btn('puzzle-exit',icon('happy-mic')+'이야기 계속','touch-go')+'</div>':
    '<div class="touch-tiles">'+tiles+'</div>'+
-   (stage===2?pick('hide','자리 외웠어!','touch-go'):''))
+   (stage===2?pick('hide',gift+'다 숨겨 줘!'+hand,'touch-go'):''))
   +'</section>';
+}
+
+// Tiny, nonverbal UI sounds made entirely on the device. A child must
+// touch the board first. No recording, speech synthesis or audio downloads.
+export function makeTouchEffects(){
+ let ctx,timer;
+ function close(){
+  clearTimeout(timer);
+  const old=ctx;ctx=null;
+  try{old?.close().catch(()=>{})}catch{}
+ }
+ function play(kind){
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio||document.hidden)return;
+  try{
+   if(!ctx)ctx=new Audio();
+   clearTimeout(timer);timer=setTimeout(close,4000);
+   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+   const rate=ctx.sampleRate,flip=kind==='flip',soft=kind==='soft';
+   const length=flip ? .12 : soft ? .065 : .16;
+   const buffer=ctx.createBuffer(1,Math.ceil(rate*length),rate);
+   const data=buffer.getChannelData(0);
+   let phase=0,noise=0;
+   for(let i=0;i<data.length;i++){
+    const t=i/rate,u=t/length;
+    const env=Math.min(1,t*420)*(1-u)**3;
+    noise+=.18*(Math.random()*2-1-noise);
+    phase+=2*Math.PI*(soft?210-90*u:420+720*(1-Math.exp(-9*u)))/rate;
+    data[i]=env*(flip ? .14*noise:Math.sin(phase)*(soft ? .035 : .055));
+   }
+   const node=ctx.createBufferSource();node.buffer=buffer;node.connect(ctx.destination);node.start();
+   node.onended=()=>node.disconnect();
+  }catch{close()}
+ }
+ return {play,close};
 }

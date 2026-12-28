@@ -107,7 +107,7 @@ function serve(req,res,path,officialSite,release){
    return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'"></head>')
     .replace(/(src|href)="([^"]+\.(?:js|css)|\/media\/Things\.png)"/g,'$1="$2?v='+release+'"'));
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|touch-play\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|touch-play\.js|picture-art\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -398,6 +398,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    // The active transcript can be erased without resetting the worksheet.
    if(data.journal!==chat.worksheetId)throw failure(409,'RESTART');
    if(!Number.isSafeInteger(data.round)||data.round<1||data.round>999999||path==='/api/growth/worksheet'&&!followUp(data.word,1))throw failure(400,'WORKSHEET');
+   if(path==='/api/growth/worksheet'&&data.sticker!==undefined&&
+      (typeof data.sticker!=='boolean'||data.sticker&&data.game!==undefined))throw failure(400,'WORKSHEET');
    if(path==='/api/picnic/complete'&&typeof data.game!=='string')throw failure(400,'GAME');
    const event=chat.worksheetId+':'+data.round;
    let picnic=users.rewards.read(u.learner);
@@ -406,7 +408,9 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
      picnic=users.rewards.participate(u.learner,event,data.game,data.choices,data.assisted??false,
       ()=>users.growth.record(u.learner,'play'));
     }else if(data.round>chat.lastRound){
-     picnic=users.rewards.award(u.learner,event,Date.now(),()=>users.growth.record(u.learner,'word'));
+     const record=()=>users.growth.record(u.learner,'word');
+     picnic=data.sticker===true?users.rewards.awardPicture(u.learner,event,data.word,record):
+      users.rewards.award(u.learner,event,Date.now(),record);
     }else picnic={...picnic,earned:false,duplicate:true};
     chat.lastRound=data.round;
     chat.at=Date.now();

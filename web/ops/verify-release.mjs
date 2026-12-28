@@ -23,7 +23,7 @@ async function check(){
  assert.ok(html.includes('src="/live.js?v='+version+'"'));
  assert.ok(html.includes('href="/tablet.css?v='+version+'"'));
  assert.ok(html.includes('href="/media/Things.png?v='+version+'"'));
- const paths=['live.js','touch-play.js','worksheet.js','live.css','tablet.css','landing.js','interests.js','interest-card.js','settings.js','settings.css','mic.js','phone-audio.js','speech-gate.js','mic-front.js','speech-bands.js','speech-decoder.js','speech-lexicon.js','speech-repair.js','study.js','profiles.js','records.js','guide.js','picnic.js','spoken-help.js','history.js','records.css','friends.js','head.js','style.css'];
+ const paths=['live.js','touch-play.js','picture-art.js','growth.css','worksheet.js','live.css','tablet.css','landing.js','interests.js','interest-card.js','settings.js','settings.css','mic.js','phone-audio.js','speech-gate.js','mic-front.js','speech-bands.js','speech-decoder.js','speech-lexicon.js','speech-repair.js','study.js','profiles.js','records.js','guide.js','picnic.js','spoken-help.js','history.js','records.css','friends.js','head.js','style.css'];
  await Promise.all(paths.map(async name=>{
   const url='/'+name+(html.includes(name+'?v=')?'?v='+version:'');
   const r=await get(url);

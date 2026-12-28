@@ -17,7 +17,7 @@ import {androidMedia} from './phone-audio.js';
 import {Mic} from './mic.js';
 import {asksToRepeat} from './speech-gate.js';
 import {spokenHelp,waitForAnswer,asksForTime,asksForModel} from './spoken-help.js';
-import {playOpportunity,playWord,playRequest,beginTouch,chooseTouch,touchView} from './touch-play.js';
+import {playOpportunity,playWord,playRequest,beginTouch,chooseTouch,replayTouch,reviewTouch,touchView,makeTouchEffects} from './touch-play.js';
 import { Workbook } from './worksheet.js';
 import { safetyRisk,supportive } from './safety.js';
 import { arithmetic, mathLine } from './arithmetic.js';
@@ -173,6 +173,7 @@ function soundSettings(){
  return options(
   (profile?.loggedIn?'<div>'+btn('picture-break','대화 사이 그림 놀이 <span class="switch"></span>','auto',`role="switch" aria-checked="${pictureBreaks()}"`)+
    '<small>낱말을 배운 뒤 그림 놀이가 열려요. 누를 때까지 마이크가 쉬어요. 소풍 놀이 힌트는 원할 때만 들어요.</small></div>':'')+
+  (profile?.loggedIn?btn('picture-sound','그림 놀이 효과음 <span class="switch"></span>','auto',`role="switch" aria-checked="${pictureSounds()}"`):'')+
   btn('auto','대사 자동 재생 <span class="switch"></span>','auto',`role="switch" aria-checked="${s.auto}"`)+
   (androidMedia()?'<div>'+btn('mediaSound','미디어 음량으로 듣기 <span class="switch"></span>','auto',`role="switch" aria-checked="${s.mediaSound}"`)+
    '<small>토키가 자기 목소리에 대답하면 이 기능을 꺼 주세요.</small></div>':'')+
@@ -265,12 +266,12 @@ function updateBadge(data,celebrate=true){
   toast(data.count===1?'오늘도 출석! 첫 별을 모았어.':'오늘의 별을 다 모았어!');
  }
 }
-async function creditWorksheet(word,attempt=null){
+async function creditWorksheet(word,attempt=null,sticker=false){
  const owner=profile;
  if((s.lang!==1&&!attempt)||!owner?.loggedIn||!worksheetId)return;
  try{
   const endpoint=attempt?'picnic/complete':'growth/worksheet';
-  const payload={tag:owner.historyTag,journal:worksheetId,round:attempt?.round??++worksheetRound,word,
+  const payload={tag:owner.historyTag,journal:worksheetId,round:attempt?.round??++worksheetRound,word,...(sticker?{sticker:true}:{}),
    ...(attempt?{game:attempt.id,choices:attempt.choices.slice(),assisted:attempt.assisted}:{})};
   const data=await api(endpoint,payload).catch(err=>{
    // A lost receipt retries the same event. Never mint a new round.
@@ -974,6 +975,11 @@ async function handlePicnic(result,e){
 // transport, but cannot reopen it without an explicit return tap.
 let puzzle=null,boardSerial=0,boardTurns=0,previousPicture='',returningToLine=null;
 let boardTimer,pressedAt=-Infinity;
+const boardEffects=makeTouchEffects();
+function pictureSounds(){
+ if(!profile?.loggedIn)return false;
+ try{return localStorage.getItem(puzzleKey()+'.sounds')!=='off'}catch{return false}
+}
 function puzzleKey(){
  return 'talky.picture-break.'+profile.activeProfile;
 }
@@ -982,6 +988,7 @@ function pictureBreaks(){
  try{return localStorage.getItem(puzzleKey())!=='off'}catch{return true}
 }
 function forgetBoard(){
+ boardEffects.close();
  clearTimeout(boardTimer);puzzle=null;returningToLine=null;
  boardTurns=0;previousPicture='';boardSerial++;
 }
@@ -991,8 +998,8 @@ function canPlayHere(){
   !busy&&!lock&&!profileSaving&&!switching&&!thinking&&!playing&&!lessonTrack&&
   Mic.listening&&!Mic.speaking&&!Mic.pending&&!Mic.receiving&&!Mic.held;
 }
-function openBoard(word,preview=false){
- const game=beginTouch(word);
+function openBoard(word,preview=false,route='classic'){
+ const game=beginTouch(word,Math.random,route);
  if(!game||puzzle||!canPlayHere()||!Mic.gamePause(true))return false;
  clearTimeout(boardTimer);cancelWait();clearTimeout(picnicTimer);
  puzzle={...game,preview};boardSerial++;previousPicture=game.target.word;boardTurns=0;
@@ -1008,35 +1015,55 @@ function offerBoard(spoken,call){
  clearTimeout(boardTimer);
  cancelWait();
  boardTimer=setTimeout(()=>{
-  if(line===spoken&&Mic.id===call&&puzzle===null)openBoard(spoken.landing.topic,spoken.landing.stage==='practised');
+  if(line===spoken&&Mic.id===call&&puzzle===null)openBoard(spoken.landing.topic,spoken.landing.stage==='practised'||support.level===0);
  },offer.wait);
 }
 function tapBoard(value){
  if(!puzzle||panel||document.hidden||busy)return;
  const [seq,key]=value.split('-');
  if(Number(seq)!==boardSerial||performance.now()-pressedAt<240)return;
- const replay=puzzle.stage===4&&key==='again';
- const next=replay?beginTouch(puzzle.label):chooseTouch(puzzle,key);
+ if(puzzle.stage===4&&key==='prize'){
+  pressedAt=performance.now();
+  if(pictureSounds())boardEffects.play('pop');
+  face.react('joy');
+  const prize=talk.querySelector('.touch-prize');
+  if(prize){
+   prize.classList.remove('bounce');void prize.offsetWidth;prize.classList.add('bounce');
+  }
+  return;
+ }
+ const replay=puzzle.stage===4&&(key==='again'||key==='review');
+ const next=key==='review'?reviewTouch(puzzle,profile?.picnic?.stickers):
+  replay?replayTouch(puzzle):chooseTouch(puzzle,key);
  if(!next||next===puzzle)return;
  pressedAt=performance.now();boardSerial++;
- const advanced=next.stage>puzzle.stage;
- if(replay||puzzle.replay)next.replay=true;
+ const hiding=next.stage===3;
+ const correct=next.stage>puzzle.stage||next.found.length>puzzle.found.length;
+ const missed=next.misses.length>puzzle.misses.length;
  puzzle=next;
- if(advanced)face.react('joy');
- else if(!replay)face.react('gentle');
+ if(pictureSounds())boardEffects.play(hiding&&!missed?'flip':correct||replay?'pop':'soft');
+ face.react(missed?'gentle':hiding?'surprise':replay?'curious':correct?'joy':'nod');
  if(next.stage===4&&!next.replay){
   // One worksheet event for the complete set. No microphone transcript,
   // pronunciation credit, repeated reward on replay, or per-tap network.
-  void creditWorksheet(next.target.word);
+  void creditWorksheet(next.target.word,null,true).then(receipt=>{
+   if(puzzle!==next||receipt?.stickers?.includes(next.target.word))return;
+   toast('스티커를 저장하지 못했어요.');
+  });
  }
  draw();
+ const board=talk.querySelector('.touch-play');
+ if(correct&&!hiding)board?.classList.add('collected');
+ if(missed)board?.querySelectorAll('.touch-tile')[Number(key)]?.classList.add('try-again');
 }
 function leaveBoard(resume){
  if(!puzzle)return;
- puzzle=null;boardSerial++;cancelWait();
+ boardEffects.close();puzzle=null;boardSerial++;cancelWait();
  if(resume&&Mic.listening)Mic.gamePause(false);
  else if(!resume&&Mic.active)stopVoice();
  problem='';draw();
+ // A response after seeing the answer isn't an unaided fast recall.
+ if(prompt)prompt.assisted=true;
  if(resume&&!Mic.active){
   returningToLine=line;
   return startVoice();
@@ -1045,7 +1072,7 @@ function leaveBoard(resume){
 }
 
 function conversation(){
- if(puzzle)return touchView(puzzle,{btn,sticker,icon,esc,serial:boardSerial});
+ if(puzzle)return touchView(puzzle,{btn,icon,esc,serial:boardSerial,stickers:profile?.picnic?.stickers});
  if(picnicGame)return renderPicnicGame();
  if(book.round)return worksheet();
  const showPicnic=line.phase==='picnic'||picnicResult||proposal?.action==='picnic';
@@ -1145,6 +1172,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, .sample, .sample-more, .sample-help, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
+ boardEffects.close();
  returningToLine=null;clearTimeout(boardTimer);
  clearTimeout(picnicTimer);picnicTimer=null;
  picnicAgain=false;
@@ -1453,12 +1481,13 @@ async function voiceEvent(e){
     problem='';
     const cmd=tutorCommand(word,DoraniVoice.command(word),s.immersion,line.landing?.stage);
     if(cmd?.action==='stop'){await action('home');return}
-    if(playRequest(word)&&canPlayHere()){
+    const gameIntent=playRequest(word);
+    if(gameIntent&&canPlayHere()){
      const topic=line.landing?.topic;
      // A requested game can come before a spoken example. Show a
      // matching picture for pre-readers without giving away its position.
-     const key=playWord(topic)?topic:previousPicture||'bunny';
-     if(openBoard(key,true)){
+     const key=gameIntent.word||(playWord(topic)?topic:previousPicture||'bunny');
+     if(openBoard(key,true,gameIntent.route)){
       Mic.localAnswer(e.itemIds,false);
       learnerSpeech(word,e);
       return;
@@ -2110,6 +2139,13 @@ async function action(name,value){
    if(profile===owner){owner.picnic=data.picnic;if(panel==='settings')renderPanel();toast(data.picnic.personal?'대화에서 놀이 추천을 켰어요.':'대화에서 찾은 주제만 지웠어요.')}
    return;
   }
+  case 'picture-sound':
+   if(profile?.loggedIn&&panel==='soundSettings'){
+    try{localStorage.setItem(puzzleKey()+'.sounds',pictureSounds()?'off':'on')}
+    catch{toast('설정을 저장하지 못했어요.');return}
+    boardEffects.close();renderPanel();
+   }
+   return;
   case 'picture-break':
    if(profile?.loggedIn&&panel==='soundSettings'){
     try{localStorage.setItem(puzzleKey(),pictureBreaks()?'off':'on')}
@@ -2124,7 +2160,7 @@ async function action(name,value){
   case 'picnic-hint':if(picnicGame)return handlePicnic({kind:'hint'},null);return;
   case 'picnic-leave':if(picnicGame)return handlePicnic({kind:'leave'},null);return;
   case 'growth':openPanel('growth');return;
-  case 'growth-calendar':case 'growth-date':case 'growth-retry':
+  case 'growth-sticker':case 'growth-calendar':case 'growth-date':case 'growth-retry':
   case 'peer-metric':case 'peer-edit':case 'peer-cancel':case 'peer-save':case 'peer-off':
    return growth.action(name,value);
   case 'learn':if(panel)shut();return studyAction('hub');

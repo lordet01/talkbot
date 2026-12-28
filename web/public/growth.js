@@ -1,3 +1,5 @@
+import {pictureArt} from './picture-art.js';
+import {pictureWords} from './worksheet.js';
 // Growth is scoped to the current learner. Dates are server-supplied
 // Korean calendar days; rendering them in UTC avoids moving a stamp abroad.
 const bands=['4-5','6-7','8-9','10-12'];
@@ -153,7 +155,22 @@ function weeklyCard(w){
   '<p class="weekly-tip">집에서 함께 · '+(weeklyTips[w.interest]||'그림책에서 좋아하는 것을 가리키며 영어로 함께 말해 보세요.')+'</p>'+
   '<small>한국 시간 기준이에요. 횟수는 참여 기록이며 영어 실력 점수는 아니에요.</small></section>';
 }
-export function growthView({data:d,guest,failed,child,expanded=false,selected,edit=false,metric},btn,esc){
+// Draw only the learner's collected words. The family can look back at
+// an example without a new call, pronunciation grade or network request.
+function album(words,selected,btn,esc){
+ const cards=(words||[]).map(key=>pictureWords.find(x=>x.word===key)).filter(Boolean);
+ if(!cards.length)return '';
+ const focus=cards.find(c=>c.word===selected)||cards[0];
+ const all=cards.map(c=>btn('growth-sticker:'+c.word,pictureArt(c.word),'album-stamp',
+  'aria-pressed="'+(c===focus)+'" aria-label="'+esc(c.ko+' · '+c.word)+'"')).join('');
+ return '<section class="picture-album"><h3>내 그림 스티커 <small>'+cards.length+'개</small></h3>'+
+  '<div class="album-word" role="status">'+pictureArt(focus.word)+
+   '<div><b lang="en">'+esc(focus.word)+'</b> <strong>'+esc(focus.ko)+'</strong>'+
+   '<p lang="en">'+esc(focus.example)+'</p><span>'+esc(focus.meaning)+'</span></div></div>'+
+  (cards.length>1?'<div class="album-rail" aria-label="스티커 고르기">'+all+'</div>':'')+
+  '</section>';
+}
+export function growthView({data:d,stickers,chosen,guest,failed,child,expanded=false,selected,edit=false,metric},btn,esc){
  const head=`<header class="growth-head"><img src="/icon-180.png" width="38" height="38" alt=""><h2 id="dialog-title">${child?esc(child)+'의 성장':'나의 성장'}</h2>
   ${d?'<small>'+dateName(d.today)+' 기준</small>':''}
   ${btn('close',close,'growth-close','aria-label="닫기"')}</header>`;
@@ -165,6 +182,7 @@ export function growthView({data:d,guest,failed,child,expanded=false,selected,ed
  else body=`<div class="growth-body">
   ${attendance(d,btn,expanded,selected)}
   ${goalCard(d)}
+  ${album(stickers,chosen,btn,esc)}
   ${courseCard(d,esc)}
   ${weeklyCard(d.weekly)}
   ${peerCard(d,btn,edit,metric)}
@@ -183,7 +201,7 @@ export function makeGrowth({api,profile,dialog,btn,esc,expired,updateBadge}){
  let state=null;
  const selected=()=>dialog.querySelector('input[name="peer-band"]:checked')?.value;
  const consented=()=>dialog.querySelector('input[name="peer-consent"]')?.checked;
- const render=()=>growthView(state,btn,esc);
+ const render=()=>growthView({...state,stickers:profile()?.picnic?.stickers},btn,esc);
  function draw(){
   const previous=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null;
   const scroll=dialog.scrollTop,details=dialog.querySelector('details')?.open;
@@ -230,6 +248,18 @@ export function makeGrowth({api,profile,dialog,btn,esc,expired,updateBadge}){
   if(!state||state.saving)return;
   if(name==='growth-retry')return load();
   if(!state.data)return;
+  if(name==='growth-sticker'){
+   const words=profile()?.picnic?.stickers,host=dialog.querySelector('.picture-album');
+   if(!host||!words?.includes(value))return;
+   state.chosen=value;
+   const el=host.querySelector('.album-rail');
+   const top=el.scrollTop;
+   host.outerHTML=album(words,value,btn,esc);
+   const rail=dialog.querySelector('.album-rail');
+   rail.scrollTop=top;
+   rail.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+   return;
+  }
   if(name==='growth-calendar'||name==='growth-date'){
    if(name==='growth-calendar')state.expanded=!state.expanded;
    else state.selected=value;

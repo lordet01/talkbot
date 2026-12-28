@@ -142,6 +142,10 @@ const refuse=/싫|하기싫|안할래|안해|안놀|안좋아|하지마|말하�
 // Small checked vocabulary for direct word requests and for recovery when
 // a free-form reply drifts. Never interpolate an arbitrary transcript in a script.
 const everyday=[
+ ['포도','grapes','포도는 무슨 색이었어?'],['피자','pizza','피자 위에 뭘 올릴까?'],
+ ['빵','bread','빵에 뭘 발라 먹을까?'],['치즈','cheese','치즈가 쭉 늘어나네!'],
+ ['파도','wave','파도가 철썩! 우리도 손으로 파도를 만들어 볼까?'],
+ ['해','sun','햇살이 따뜻하네! 밖에서 뭐 하고 놀까?'],
  ['굴착기','excavator','굴착기로 뭘 만들까?'],['로켓','rocket','로켓 타고 어디로 떠날까?'],
  ['상어','shark','상어랑 같이 헤엄쳐 볼까?'],['블록','block','블록으로 뭘 만들고 싶어?'],
  ['공주','princess','공주가 사는 성은 어떤 색일까?'],['음악','music','어떤 소리를 더 넣어 볼까?'],
@@ -178,7 +182,7 @@ const wordPatterns=everyday.map(([ko,en])=>[
 ]);
 export function vocabulary(text){
  const t=text.toLowerCase().replace(/사과(?:했|해|드리|하|할)/g,'');
- return everyday.find(([ko],i)=>wordPatterns[i][0].test(t)||(wordPatterns[i][1]?.test(t)??t.includes(ko)));
+ return everyday.find(([ko],i)=>wordPatterns[i][0].test(t)||(ko!=='해'&&(wordPatterns[i][1]?.test(t)??t.includes(ko))));
 }
 // Free replies only. Words spoken deliberately during pronunciation drills
 // and picture-book narration may legitimately repeat.
@@ -193,7 +197,9 @@ export function offTrack(line){
 }
 function lookupWord(t){
  const direct=t.replace(/^(?:이제|그럼|저기|근데|그러면)/,'').match(/^(?:토키야)?(.+?)(?:이|가|은|는|을|를)?영어로(?:뭐야|뭐지|뭐라고해|뭐라고하지|어떻게말해|뭐라고말해|뭔데|알려줘|해줘|뭐예요|뭐에요|뭐야요)$/);
- return direct&&everyday.find(([ko])=>normal(ko)===direct[1]);
+ if(!direct)return null;
+ const noun=(direct[1]==='바닷가'||direct[1]==='바닷'&&t.includes('바닷가영어로'))?'해변':direct[1];
+ return everyday.find(([ko])=>normal(ko)===noun);
 }
 // Only closed vocabulary may become a narrated story fact. Real names,
 // unrecognised answers and complex situations stay in ordinary conversation.

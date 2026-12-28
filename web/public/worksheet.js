@@ -186,4 +186,4 @@ export class Workbook {
 
 // Give the on-device games the same word keys and illustrations as the
 // workbook, without exposing mutable cards or their answer aliases.
-export const pictureWords=cards.map(({group,image,labels})=>({group,image,ko:labels[0],word:labels[1]}));
+export const pictureWords=cards.map(({group,image,labels,examples})=>({group,image,ko:labels[0],word:labels[1],example:examples[1],meaning:examples[0]}));

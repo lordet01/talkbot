@@ -1,5 +1,8 @@
 import {beginGame,gameChoose} from './public/picnic-games.js';
 import {todayKey} from './growth.mjs';
+import {pictureWords} from './public/worksheet.js';
+
+const stickerWords=new Set(pictureWords.map(c=>c.word));
 
 const scenes=[
  {name:'소풍 준비',item:'사과',art:'🍎'},
@@ -30,6 +33,13 @@ export function rewardsStore(db,atomic){
    review TEXT,assisted INTEGER NOT NULL,finished INTEGER NOT NULL,
    PRIMARY KEY(owner,event), FOREIGN KEY(owner,event)
     REFERENCES picnic_rewards(owner,event) ON DELETE CASCADE);`);
+ // Keep only the first acquisition of each picture. It is a collectible,
+ // independent of the daily piece cap and the spoken review vocabulary.
+ db.exec(`CREATE TABLE IF NOT EXISTS picture_stickers(
+   owner TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+   word TEXT NOT NULL,PRIMARY KEY(owner,word));`);
+ const collect=db.prepare('INSERT INTO picture_stickers(owner,word) VALUES(?,?) ON CONFLICT(owner,word) DO NOTHING');
+ const album=db.prepare('SELECT word FROM picture_stickers WHERE owner=? ORDER BY rowid DESC');
  const allowed=new Set(['food','vehicles','animals','outside','colors','feelings']);
  const learning={
   basket:['apple','banana'],toy:['train','teddy'],animal:['dog'],clothes:['umbrella','hat','shoes'],color:['red'],
@@ -55,7 +65,8 @@ export function rewardsStore(db,atomic){
   const personal=enabled.get(owner)?.personal===1;
   const since=todayKey(now-29*86400000),through=todayKey(now);
   const selected=personal?interest.get(owner,since,through)?.topic??null:null;
-  return {total,attempts,today,limit:3,complete,personal,interest:selected,lastWord:lastWord.get(owner)?.learning_word??null,wear:outfit.get(owner)?.wear??(complete?'scarf':null),within:complete===scenes.length?0:total%3,scene:next.name,art:next.art,finished:complete===scenes.length};
+  const stickers=album.all(owner).map(row=>row.word);
+  return {total,attempts,today,limit:3,complete,personal,stickers,interest:selected,lastWord:lastWord.get(owner)?.learning_word??null,wear:outfit.get(owner)?.wear??(complete?'scarf':null),within:complete===scenes.length?0:total%3,scene:next.name,art:next.art,finished:complete===scenes.length};
  }
  function award(owner,event,now=Date.now(),record=()=>{},game=null,learned=null){
   if(game!==null&&!gameIds.has(game))throw Object.assign(Error('GAME'),{status:400});
@@ -69,6 +80,11 @@ export function rewardsStore(db,atomic){
    const after=read(owner,now);
    return {...after,earned,duplicate:false,completedScene:after.complete>before.complete?scenes[before.complete].name:null};
   });
+ }
+ function awardPicture(owner,event,word,record,now=Date.now()){
+  if(!stickerWords.has(word))throw Object.assign(Error('WORKSHEET'),{status:400});
+  // The callback runs once inside the same transaction as the worksheet.
+  return award(owner,event,now,()=>{collect.run(owner,word);record()});
  }
  // Reconstruct the steps from public option indices. Never trust a
  // client-supplied score, answer word, date, award amount or owner.
@@ -147,5 +163,5 @@ export function rewardsStore(db,atomic){
    FROM picnic_attempts a JOIN picnic_rewards r USING(owner,event) WHERE r.owner=? AND day BETWEEN ? AND ?`).get(owner,start,end);
   return {start,end,...days,activities,pieces,games,words,...progress,interest:read(owner,now).interest};
  }
- return {read,award,participate,choose,setPersonal,noteInterest,weekly,prune};
+ return {read,award,awardPicture,participate,choose,setPersonal,noteInterest,weekly,prune};
 }
