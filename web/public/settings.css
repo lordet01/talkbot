@@ -41,7 +41,11 @@
 .pref-row[aria-pressed=true] .switch:after{transform:translateX(18px)}
 .pref-row:focus-visible{outline-offset:-3px}
 .pref-row:active:not(:disabled){transform:none;background:#edf8f1}
-.parent-menu .publisher{font-size:.78em;color:#76827d;text-align:left;margin-left:3px}
+.pref-footer{margin:0 3px;text-align:left;color:#566b64;font-size:.83em;line-height:1.5}
+.pref-footer .publisher{display:block;text-align:left;color:inherit;font-size:1em;font-weight:800}
+.pref-footer dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 16px;margin:6px 0 0}
+.pref-footer dt{font-weight:600}
+.pref-footer dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .pref-options{display:grid;gap:20px;margin-top:6px}
 .pref-options .auto{text-align:left;font-size:1rem}
 .pref-options .switch{flex:none}

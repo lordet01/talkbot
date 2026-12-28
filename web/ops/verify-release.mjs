@@ -20,6 +20,8 @@ async function check(){
  assert.equal(res.headers.get('x-talkyday-release'),version);
  const html=await res.text();
  assert.ok(html.includes('name="talkyday-release" content="'+version+'"'));
+ const builtAt=html.match(/<meta name="talkyday-built-at" content="([^"]+)">/)?.[1];
+ assert.ok(builtAt&&new Date(builtAt).toISOString()===builtAt,'Missing or invalid build timestamp');
  assert.ok(html.includes('src="/live.js?v='+version+'"'));
  assert.ok(html.includes('href="/tablet.css?v='+version+'"'));
  assert.ok(html.includes('href="/media/Things.png?v='+version+'"'));
@@ -52,7 +54,7 @@ async function check(){
   assert.equal(r.status,200);
   assert.ok(Buffer.from(await r.arrayBuffer()).equals(readFileSync(new URL('../../sites/talkbot-mini/dist/'+path,import.meta.url))),path);
  }
- console.log(origin,version,'entry, '+paths.length+' public assets and media cache policy verified');
+ console.log(origin,version,builtAt,'entry, '+paths.length+' public assets and media cache policy verified');
 }
 for(let i=0;i<4;i++){
  try{await check();break}

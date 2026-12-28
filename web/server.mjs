@@ -92,7 +92,7 @@ function response(res,status,data){
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});
  res.end(JSON.stringify(data));
 }
-function serve(req,res,path,officialSite,release){
+function serve(req,res,path,officialSite,release,builtAt){
  if(officialSite&&path==='/robots.txt'){
    res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});return res.end(robots);
  }
@@ -105,7 +105,8 @@ function serve(req,res,path,officialSite,release){
    res.setHeader('X-TalkyDay-Release',release);
    res.setHeader('CDN-Cache-Control','no-store');
    if(req.method==='HEAD')return res.end();
-   return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'"></head>')
+   const buildMeta=builtAt?'<meta name="talkyday-built-at" content="'+builtAt+'">':'';
+   return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'">'+buildMeta+'</head>')
     .replace(/(src|href)="([^"]+\.(?:js|css|woff2)|\/media\/Things\.png)"/g,'$1="$2?v='+release+'"'));
  }
  const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|touch-play\.js|picture-art\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
@@ -162,6 +163,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
  const publicHost=new URL(origin).host;
  const officialSite=origin===officialOrigin;
  const release=env.APP_RELEASE||'';
+ const builtAt=env.APP_BUILT_AT?new Date(env.APP_BUILT_AT).toISOString():'';
  if(release&&!/^[a-zA-Z0-9_-]{1,64}$/.test(release))throw Error('Invalid APP_RELEASE');
  const legacyOrigin=env.LEGACY_PUBLIC_ORIGIN;
  const legacyHost=legacyOrigin?.match(/^https:\/\/([a-z0-9-]+\.trycloudflare\.com)$/)?.[1];
@@ -265,7 +267,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
    }catch{/* No OAuth tokens, codes or provider error text in responses or logs. */}
    res.writeHead(303,{Location:target,'Referrer-Policy':'no-referrer'});return res.end();
   }
-  if(req.method==='GET'||req.method==='HEAD')return serve(req,res,path,officialSite,release);
+  if(req.method==='GET'||req.method==='HEAD')return serve(req,res,path,officialSite,release,builtAt);
   if(req.method!=='POST'||!path.startsWith('/api/'))throw failure(405,'METHOD');
   if(req.headers.origin!==origin||req.headers['x-dorani']!=='web')throw failure(403,'ORIGIN');
   limit('total',360);

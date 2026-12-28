@@ -164,6 +164,7 @@ function applyLook(){
 }
 function settings(){
  return parentSettings({profile,child:activeChild(),friend:current()[1],buddy:s.buddy,
+  release:loadedRelease,builtAt:document.querySelector('meta[name="talkyday-built-at"]')?.content,
   install:install.mobile&&!install.standalone(),chatting:!s.home,btn,esc});
 }
 function options(content){

@@ -8,6 +8,17 @@ const btn=(action,body,cls='',attrs='')=>`<button data-do="${action}" class="${c
 const base={friend:'토키',buddy:5,btn,esc};
 const tools=/CSV|JSONL|분석|개발자|records-file|records-days|iPad|미리보기/;
 
+test('Settings end with the loaded release and fixed KST build time for every profile',()=>{
+ for(const loggedIn of [true,false]){
+  const view=parentSettings({...base,profile:{loggedIn},install:true,release:'vExample1',builtAt:'2026-12-31T15:03:21.000Z'});
+  assert.match(view,/홈 화면에 추가[\s\S]*myme\.corp\.ou[\s\S]*현재 버전<\/dt><dd>vExample1<\/dd>/);
+  assert.ok(view.endsWith('<dt>마지막 빌드</dt><dd><time datetime="2026-12-31T15:03:21.000Z">2027.01.01 00:03</time></dd></dl></footer></div>'));
+ }
+ const local=parentSettings(base);
+ assert.match(local,/개발용/);
+ assert.doesNotMatch(local,/undefined|Invalid Date|<time /);
+});
+
 test('Parent settings show one history entry with this child’s saving status and no analysis tools',()=>{
  for(const enabled of [true,false]){
   const profile={loggedIn:true,auth:{},turns:53,historyEnabled:enabled,picnic:{personal:enabled}};

@@ -17,7 +17,16 @@ const paths={
 };
 const glyph=id=>'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+paths[id]+'</svg>';
 export const settingsArrow='<span class="pref-arrow">'+glyph('arrow')+'</span>';
-export function parentSettings({profile,child,friend,buddy,install,chatting,btn,esc}){
+function buildInfo(release,builtAt,esc){
+ // Show the loaded page's build in Korean time, even on devices abroad.
+ const stamp=Date.parse(builtAt);
+ const local=Number.isFinite(stamp)?new Date(stamp+9*3600000).toISOString().slice(0,16).replaceAll('-','.').replace('T',' '):'';
+ const time=local?'<time datetime="'+esc(builtAt)+'">'+local+'</time>':'—';
+ return '<footer class="pref-footer"><small class="publisher">myme.corp.ou</small>'+
+  '<dl><dt>현재 버전</dt><dd>'+esc(release||'개발용')+'</dd>'+
+  '<dt>마지막 빌드</dt><dd>'+time+'</dd></dl></footer>';
+}
+export function parentSettings({profile,child,friend,buddy,install,chatting,btn,esc,release,builtAt}){
  const signed=profile?.loggedIn;
  const group=(title,items)=>'<section class="pref-group"><h3>'+title+'</h3><div class="pref-list">'+items+'</div></section>';
  const row=(action,id,title,detail='',subtitle='',toggle=null)=>{
@@ -46,5 +55,5 @@ export function parentSettings({profile,child,friend,buddy,install,chatting,btn,
    row('displaySettings','screen','화면 꾸미기'))+
   group('이용 안내',account+row('help','help','말로 바꾸는 방법')+
    (install?row('install','install','홈 화면에 추가'):''))
-  +'<small class="publisher">myme.corp.ou</small></div>';
+  +buildInfo(release,builtAt,esc)+'</div>';
 }

@@ -7,5 +7,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY sites/talkbot-mini/dist/ /srv/sites/talkbot-mini/dist/
 COPY web/*.mjs ./
 COPY web/public ./public
+ARG APP_BUILT_AT
+ENV APP_BUILT_AT=${APP_BUILT_AT}
 USER 1000:1000
 CMD ["node","server.mjs"]

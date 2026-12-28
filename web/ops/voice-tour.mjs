@@ -10,12 +10,14 @@ import {friends,TALKY,voiceDirection} from '../public/friends.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const touch=process.argv.includes('--touch');
 const published=process.argv.includes('--published');
+const buildInfo=process.argv.includes('--build-info');
 const upgrade=process.argv.includes('--upgrade');
 const interests=process.argv.includes('--interests');
 const voices=process.argv.includes('--voices');
 const sessions=[];
 const origin='http://127.0.0.1:34926';
 const env={PUBLIC_ORIGIN:origin,APP_RELEASE:upgrade?'vTest1':'',GOOGLE_CLIENT_ID:'123-test.apps.googleusercontent.com',OPENAI_API_KEY:'fixture'};
+if(buildInfo)Object.assign(env,{APP_RELEASE:'vExample1',APP_BUILT_AT:'2026-12-31T15:03:21Z'});
 const api=makeApp({env,verify:async()=> 'guardian-test',transport:async (url,options)=>{
  if(options.body)sessions.push(JSON.parse(options.body.get('session')));
  return new Response('v=0\r\n',{headers:{location:url+'/fixture'}});
@@ -167,7 +169,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(touch||rapport||voices||interests||compact);
+  assert.ok(touch||rapport||voices||interests||compact||buildInfo);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -209,6 +211,30 @@ try{
  }
  await wait('[data-do=start]');
  assert.equal(await page.evaluate(()=>window.micStarts),0);
+ if(buildInfo){
+  const version=await page.locator('meta[name=talkyday-release]').getAttribute('content');
+  const stamp=await page.locator('meta[name=talkyday-built-at]').getAttribute('content');
+  const expected=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(stamp)).replaceAll('-','.');
+  await press('settings');
+  const footer=page.locator('.parent-menu > .pref-footer:last-child');
+  await footer.waitFor();
+  assert.deepEqual(await footer.locator('dd').allTextContents(),[version,expected]);
+  assert.equal(await footer.locator('time').getAttribute('datetime'),stamp);
+  for(const [width,height] of [[320,568],[390,844],[844,390],[1024,650]]){
+   await page.setViewportSize({width,height});
+   await checkHangul(page,'build-info');
+   await footer.scrollIntoViewIfNeeded();
+   assert.ok(await footer.evaluate(el=>{
+    const box=el.getBoundingClientRect(),dialog=el.closest('#dialog');
+    return box.top>=dialog.querySelector('.dialog-head').getBoundingClientRect().bottom-1&&
+     box.bottom<=innerHeight+1&&dialog.scrollWidth<=dialog.clientWidth+1;
+   }),width+'px settings footer');
+   if(process.env.BUILD_OUT)await page.screenshot({path:process.env.BUILD_OUT+'/settings-'+width+'.png',animations:'disabled'});
+  }
+  assert.equal(await page.evaluate(()=>window.micStarts),0);
+  assert.deepEqual(failures,[]);
+  console.log('Settings footer verified',version,expected,'KST');
+ }else{
  const beforeStart=await page.evaluate(()=>window.clicks);
  await press('start');
  await page.waitForFunction(text=>window.voiceLog.at(-1)?.includes(text),interests?'기차 놀이':'우리말로 편하게');
@@ -1061,6 +1087,7 @@ try{
  assert.equal(await page.evaluate(()=>window.clicks),clicks);
  assert.deepEqual(failures,[]);
  console.log('vocabulary, hint, follow-up, review, decline, stop. No clicks after start.');
+ }
  }
 } catch(e){
  console.log(failures,await page.locator('#talk').innerText(),await page.evaluate(()=>window.voiceLog.slice(-8)));

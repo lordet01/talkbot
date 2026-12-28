@@ -317,7 +317,7 @@ test('educational exports label speakers and escape spreadsheet formulas',async(
 });
 
 test('production entry and the cookie-free version check agree on the deployed assets',async t=>{
- const env={PUBLIC_ORIGIN:'http://127.0.0.1:3400',APP_RELEASE:'vExample1'};
+ const env={PUBLIC_ORIGIN:'http://127.0.0.1:3400',APP_RELEASE:'vExample1',APP_BUILT_AT:'2026-12-28T15:03:21Z'};
  const server=makeApp({env}).listen(0,'127.0.0.1');
  await once(server,'listening');t.after(()=>server.close());
  const read=(method,path='/',headers={})=>new Promise((resolve,reject)=>{
@@ -346,6 +346,7 @@ test('production entry and the cookie-free version check agree on the deployed a
   if(method==='HEAD')assert.equal(body,'');
   else {
    assert.ok(body.includes('name="talkyday-release" content="vExample1"'));
+   assert.ok(body.includes('name="talkyday-built-at" content="2026-12-28T15:03:21.000Z"'));
    assert.ok(body.includes('href="/media/Things.png?v=vExample1"'));
    assert.ok(body.includes('href="fonts/PretendardVariable.woff2?v=vExample1"'));
    for(const f of ['live.js','tablet.css','live.css','speech.js','style.css']){

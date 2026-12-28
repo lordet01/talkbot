@@ -18,7 +18,9 @@ if test -n "$previous" && test "$origin" = https://talkyday.xyz &&
   printf "%s %s\n" "$previous" "$origin"
   exit 0
 fi
-(cd "$target" && docker build -f web/Dockerfile -t "dorani-web:$release" .) > "$release.log" 2>&1 || { tail -12 "$release.log" >&2; exit 1; }
+# Stamp the image only when building. A restart or rollback retains its own timestamp.
+built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+(cd "$target" && docker build --build-arg "APP_BUILT_AT=$built_at" -f web/Dockerfile -t "dorani-web:$release" .) > "$release.log" 2>&1 || { tail -12 "$release.log" >&2; exit 1; }
 # The fixed domain is committed only after the named tunnel passes its HTTPS check.
 current=$(sed -n "s/^PUBLIC_ORIGIN=//p" .env 2>/dev/null || true)
 case "$current" in
