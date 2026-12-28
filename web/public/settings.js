@@ -25,12 +25,12 @@ export function parentSettings({profile,child,friend,buddy,install,chatting,btn,
   return btn(action,'<span class="pref-icon '+id+'">'+glyph(id)+'</span><span class="pref-label">'+title+
    (subtitle?'<small>'+subtitle+'</small>':'')+'</span>'+control,'pref-row',toggle===null?'':'aria-pressed="'+toggle+'"');
  };
- const account=signed?row('account','user','보호자 계정',profile.auth?'Google 연결됨':''):'';
+ const account=signed?row('account','user','보호자 계정',profile.auth?'로그인됨':''):'';
  const intro=child?btn('profiles',profileFace(child.avatar)+
   '<span class="pref-name"><strong>'+esc(child.name)+'</strong><small>'+
    (profile.turns?'지금까지 '+profile.turns+'번 대화했어요':'첫 대화를 기다리고 있어요')+'</small></span>'+
   '<span class="pref-manage">프로필 관리</span>'+settingsArrow,'pref-profile'):
-  profile?row('account','user',profile.auth?'Google 로그인':'보호자 계정','',profile.auth?'아이별로 진도와 출석을 관리해요.':'로그인 없이 체험 중이에요.'):'연결 확인 중…';
+  profile?row('account','user',profile.auth?'보호자 로그인':'보호자 계정','',profile.auth?'아이별로 진도와 출석을 관리해요.':'로그인 없이 체험 중이에요.'):'연결 확인 중…';
  const personal=!!profile?.picnic?.personal;
  return '<div class="settings-view parent-menu">'+intro+
   group('학습과 기록',

@@ -195,7 +195,7 @@ function developer(){
  const preview=btn('tablet','<span class="pad-icon" aria-hidden="true"></span>'+(tablet?'미리보기 종료':'iPad mini 가로 미리보기'),'tertiary');
  return '<div class="screen-buttons">'+preview+btn('text-lab','글 대화 테스트','tertiary')+'</div>'+(profile?.loggedIn?
   recordsCard(activeChild()?.name,btn,esc):'<p>이 브라우저에서 보호자 계정에 로그인하면 해당 프로필의 분석 도구가 열립니다.</p>'+
-  (profile?.auth?btn('account','Google 로그인','pill'):''));
+  (profile?.auth?btn('account','보호자 로그인','pill'):''));
 }
 let tablet=false;
 // Rotate the scene without recreating the microphone, animated face or lesson.
@@ -289,17 +289,22 @@ function refreshAccount(){
 }
 function notifyTabs(){try{localStorage.setItem('dorani-account-change',String(Date.now()))}catch{}}
 window.addEventListener('storage',e=>{if(e.key==='dorani-account-change')refreshAccount()});
-window.addEventListener('pageshow',e=>{if(e.persisted)refreshAccount()});
+window.addEventListener('pageshow',e=>{if(e.persisted){loginPending=false;refreshAccount()}});
 let loginReady=null,loginPending=false,connectionError=false,textLab=false;
 const needsAccount=()=>!profile||(!profile.loggedIn&&(profile.loginRequired||!!profile.auth));
 function welcomeAccount(){
  const loading=!profile&&!connectionError;
  const unavailable=!profile?.auth;
+ const enabled=profile?.auth?.providers||[];
+ const google=profile?.auth?.type!=='social'?'<div id="login" role="status">Google 로그인 연결 중…</div>':'';
+ const social=(id,title,icon)=>enabled.includes(id)?btn('social:'+id,icon+title,'provider '+id):'';
+ const choices=google+social('kakao','카카오 로그인','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C6 2 1 5.8 1 10.5c0 3 2 5.7 5.4 7.2l-1.1 4.1q-.2.8.6.4l4.9-3.3L12 19c6 0 11-3.8 11-8.5S18 2 12 2Z"/></svg>')+
+  social('naver','네이버 로그인','<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="white" d="M2 2h7l6 9V2h7v20h-7L9 13v9H2Z"/></svg>');
  return '<div class="home-view sign-in"><div class="greeting">'+
   '<h1 class="title">'+(loading?'토키데이':'보호자 로그인')+'</h1>'+
-  (loading?'':unavailable?'<p>연결을 확인하고 다시 시도해 주세요.</p>':'<p>로그인하면 AI 음성 대화에 동의해요.</p>')+'</div>'+
+  (!loading&&unavailable?'<p>연결을 확인하고 다시 시도해 주세요.</p>':'')+'</div>'+
   (loading?'<span role="status">로그인 확인 중…</span>':unavailable?btn('retry-login','다시 시도','google'):
-   '<div id="login" role="status">Google 로그인 연결 중…</div><small>음성과 대화 맥락을 OpenAI에 보내요.<br>공용 기기에서는 사용 후 로그아웃해 주세요.</small>')+'</div>';
+   '<div class="login-choices">'+choices+'</div><small>공용 기기에서는 사용 후 로그아웃해 주세요.</small>')+'</div>';
 }
 let breakMinutes=0,breakTimer=null,connectedAt=null,priorTalkMs=0,breakShown=false;
 function playedMs(){return priorTalkMs+(connectedAt===null?0:performance.now()-connectedAt)}
@@ -417,14 +422,14 @@ async function loginError(){
 function help(){
  return `<div class="information"><p>“같이 놀자!”를 누르고 “안녕” 하고 말을 걸어 봐. 그만하려면 “그만”이라고 말해 줘.</p>
  <ul><li>“토키야, 두 번째 프로필로 바꿔 줘.” “하늘 프로필로 바꿔 줘.”</li><li>“오늘 별 몇 개 모았어?”, “내 성장 기록 보여 줘”</li><li>“레벨 테스트”, “영어책 읽어 줘”, “파닉스 하자”, “단어 복습”, “역할놀이”</li><li>“토키 불러 줘.” “루루랑 일본어로 이야기하자.”</li><li>“영어로 해 줘.” “한국어로 돌아가자.”</li><li>“중국어로 바꿔 줘.”</li><li>“딸기 먹고 싶어.” “힌트.” “계속.”</li><li>“기차 그림 퀴즈 내 줘.” “단어 맞히기 하자.”</li><li>낱말이나 번호로 답해 봐. “그냥 얘기하자”도 좋아!</li></ul>
- <p>보호자가 Google로 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
+ <p>보호자가 로그인하면 네 언어로 실시간 음성 대화를 체험할 수 있어요. AI가 말을 잘못 알아듣거나 틀린 답을 할 수 있어요.</p>`+btn('settings','설정으로','pill')+'</div>';
 }
 let recordAction,letterAction;
 const interestSheet=['우리 아이 관심사',()=>'<div class="interest-card"></div>'];
 const sheets={interests:interestSheet,firstInterests:interestSheet,letters:['토키의 하루 편지',()=>letterCard(activeChild()?.name,btn,esc)],developer:['개발자 도구',developer],settings:['설정',settings],
  friends:['이야기 친구',()=>options(friends())],soundSettings:['소리와 쉬는 시간',soundSettings],displaySettings:['화면 꾸미기',displaySettings],help:['이렇게 말해 봐',help],account:['보호자 계정',account],
  install:['토키데이를 홈 화면에',()=>installContent(install,btn)],
- eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 Google 계정에 연결된 모든 아이의 프로필, 관심사, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
+ eraseConfirm:['모든 프로필을 지울까요?',()=>'<div class="information"><p>이 계정에 연결된 모든 아이의 프로필, 관심사, 출석과 성장 기록, 또래 비교 설정, 진단·복습·독서 기록, 대화 원문과 횟수, 친구, 언어를 지우고 모든 기기에서 로그아웃해요. 되돌릴 수 없어요.</p>'+btn('erase','모든 프로필 삭제','pill')+btn('close','취소','tertiary')+'</div>']};
 function renderPanel(){
  if(panel==='profiles'){
   dialog.innerHTML=profileView({profiles:profile.profiles,activeProfile:profile.activeProfile,mode:profileMode,id:profileTarget},btn,esc);
@@ -2231,7 +2236,19 @@ async function action(name,value){
   case 'install':case 'settings':case 'help':case 'account':case 'eraseConfirm':
    openPanel(name);break;
   case 'retry-login':ready=connect();await ready;openEntry();break;
+  case 'social':{
+   if(loginPending||!profile?.auth?.providers?.includes(value)||profile.loggedIn)return;
+   const owner=profile;
+   loginPending=true;
+   try{
+    const {url}=await api('social/start',{provider:value,entry:location.hash,tag:owner.historyTag});
+    if(owner!==profile){loginPending=false;return}
+    location.assign(url);
+   }catch{loginPending=false;await loginError()}
+   break;
+  }
   case 'google':{
+   if(loginPending)return;
    const login=loginReady;
    if(!login)return;
    loginReady=null;
@@ -2404,5 +2421,18 @@ if(loadedRelease){
  window.addEventListener('pageshow',e=>{if(e.persisted)checkRelease()});
  document.addEventListener('visibilitychange',checkRelease);
 }
-ready=connect().then(openEntry);
+ready=connect().then(()=>{
+ const dest=location.hash;
+ if(['#login-failed','#welcome','#signed-in'].includes(dest)){
+  history.replaceState(null,'','/');
+  if(dest==='#login-failed'&&!profile?.loggedIn){
+   toast('로그인을 마치지 못했어요. 다시 시도해 주세요.');return;
+  }
+  if(profile?.loggedIn){
+   notifyTabs();
+   if(dest==='#welcome'){openPanel('firstInterests');return}
+  }
+ }
+ openEntry();
+});
 })();

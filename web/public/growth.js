@@ -175,7 +175,7 @@ export function growthView({data:d,stickers,chosen,guest,failed,child,expanded=f
   ${d?'<small>'+dateName(d.today)+' 기준</small>':''}
   ${btn('close',close,'growth-close','aria-label="닫기"')}</header>`;
  let body;
- if(guest)body=`<div class="growth-guest">${flame}<h3>하루 한마디, 별을 모아 봐!</h3><p>보호자가 Google로 로그인하면<br>학습 진도와 연속 출석을 이어갈 수 있어요.</p>
+ if(guest)body=`<div class="growth-guest">${flame}<h3>하루 한마디, 별을 모아 봐!</h3><p>보호자가 로그인하면<br>학습 진도와 연속 출석을 이어갈 수 있어요.</p>
   ${btn('account','보호자 계정으로 로그인','growth-primary')}</div>`;
  else if(failed)body='<div class="growth-guest"><p>성장 기록을 불러오지 못했어요.</p>'+btn('growth-retry','다시 불러오기','growth-primary')+'</div>';
  else if(!d)body='<p role="status" class="growth-loading">성장 기록을 불러오고 있어요…</p>';

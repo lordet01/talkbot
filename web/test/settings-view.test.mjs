@@ -28,7 +28,7 @@ test('Guests see only the active conversation and the developer window keeps exp
  for(const view of [home,chat]){
   assert.doesNotMatch(view,tools);
   assert.doesNotMatch(view,/data-do="(?:profiles|records|letters|personal)"/);
-  assert.match(view,/Google 로그인/);
+  assert.match(view,/보호자 로그인/);
  }
  assert.doesNotMatch(home,/이번 대화 보기/);
  assert.match(chat,/이번 대화 보기/);

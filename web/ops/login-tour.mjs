@@ -13,10 +13,17 @@ const out=process.env.LOGIN_OUT||mkdtempSync(join(tmpdir(),'talkyday-login-scree
 mkdirSync(out,{recursive:true});
 const origin='http://127.0.0.1:34953';
 const env={PUBLIC_ORIGIN:origin,DB_FILE:join(dir,'parent.sqlite'),FIREBASE_PROJECT:'talky-login-fixture',FIREBASE_API_KEY:'fixture',FIREBASE_APP_ID:'fixture'};
+if(process.argv.includes('--social'))Object.assign(env,{NAVER_CLIENT_ID:'test-n',NAVER_CLIENT_SECRET:'test-n-secret',
+ KAKAO_CLIENT_ID:'test-k',KAKAO_CLIENT_SECRET:'test-k-secret'});
 let verifications=0,sdk=0,server,ctx,page,failNetwork=true,cancelPopup=true;
 const errors=[],requests=[];
 async function launch(){
- server=makeApp({env,verify:async(config,token,nonce)=>{
+ server=makeApp({env,identityFetch:async url=>{
+  if(url.endsWith('/token'))return Response.json({access_token:'simulated'});
+  if(url.startsWith('https://kapi.kakao.com/'))return Response.json({id:721});
+  if(url.startsWith('https://openapi.naver.com/'))return Response.json({resultcode:'00',response:{id:'721'}});
+  throw Error('unexpected URL');
+ },verify:async(config,token,nonce)=>{
   assert.equal(config.type,'firebase');assert.equal(token,'test-credential');assert.ok(nonce);
   verifications++;return 'test-parent';
  }}).listen(34953,'127.0.0.1');
@@ -31,6 +38,13 @@ async function launch(){
    if(url.pathname.startsWith('/api/'))requests.push(url.pathname);
    if(url.pathname==='/api/session'&&failNetwork){failNetwork=false;return route.abort()}
    return route.continue();
+  }
+  if(env.NAVER_CLIENT_ID&&['kauth.kakao.com','nid.naver.com'].includes(url.hostname)){
+   const callback=new URL(url.searchParams.get('redirect_uri'));
+   assert.equal(callback.origin,origin);
+   callback.searchParams.set('state',url.searchParams.get('state'));
+   callback.searchParams.set('code','offline');
+   return route.fulfill({status:302,headers:{location:callback.href}});
   }
   if(url.origin!=='https://www.gstatic.com')return route.abort();
   sdk++;
@@ -109,8 +123,9 @@ const click=name=>control(name).click();
 async function gated(){
  await wait('google');
  const notice=await page.locator('.sign-in').innerText();
- assert.match(notice,/AI 음성 대화/);
- assert.match(notice,/OpenAI/);
+ assert.doesNotMatch(notice,/OpenAI|대화 맥락|외부|보내요/);
+ assert.match(notice,/공용 기기에서는 사용 후 로그아웃해 주세요/);
+ assert.equal(await page.locator('.provider').count(),env.NAVER_CLIENT_ID?2:0);
  for(const name of ['start','voice','settings','learn'])assert.equal(await control(name).count(),0);
  await page.keyboard.press('Escape');
  await wait('google');
@@ -121,7 +136,7 @@ try{
  await page.goto(origin);
  await wait('retry-login');await click('retry-login');
  await gated();
- for(const [width,height] of [[1024,650],[744,1024],[390,844],[320,568]]){
+ for(const [width,height] of [[1024,650],[744,1024],[390,844],[320,568],[667,320]]){
   await page.setViewportSize({width,height});
   await page.waitForTimeout(250);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight+1));
@@ -175,6 +190,24 @@ try{
  await page.goto(origin);await gated();
  await click('google');await page.locator('#overlay[data-panel="install"]').waitFor();
  assert.equal(verifications,4);
+ if(env.NAVER_CLIENT_ID){
+  await click('close');
+  const seen=new Map();
+  for(const provider of ['kakao','naver','kakao']){
+   await click('settings');await click('account');await click('logout');await gated();
+   await click('social:'+provider);
+   await wait('start');
+   if(!seen.has(provider))await page.locator('[data-interest=leave]').click();
+   const acct=await post('session');
+   assert.ok(acct.loggedIn);
+   if(seen.has(provider))assert.equal(acct.activeProfile,seen.get(provider));
+   seen.set(provider,acct.activeProfile);
+   if(await page.locator('#overlay[data-panel=install]:visible').count())await click('close');
+   assert.equal(new URL(page.url()).hash,'');
+  }
+  assert.notEqual(seen.get('kakao'),seen.get('naver'));
+  console.log('Social redirect, first entry, repeat sign-in and provider isolation passed');
+ }
  assert.ok(!requests.includes('/api/realtime'));
  assert.deepEqual(errors,[]);
  console.log('Entry, retry, cancellation, reload, browser + server restart, last child, logout, cleared cookies and deep links passed.',out);

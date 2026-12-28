@@ -6,6 +6,7 @@ import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extname } from 'node:path';
+import {socialLogin,firebaseHelper} from './social.mjs';
 import { loginConfig, accounts, verifyGoogle, digest } from './auth.mjs';
 import {raster,recognize,suggest} from './interests.mjs';
 import {entryLine,landingLine} from './public/landing.js';
@@ -154,7 +155,7 @@ async function body(req,maxBytes){
  }catch{}
  throw failure(400,'JSON');
 }
-export function makeApp({env=process.env,model=generate,verify=verifyGoogle,transport=fetch,ocr=recognize}={}){
+export function makeApp({env=process.env,model=generate,verify=verifyGoogle,identityFetch=fetch,transport=fetch,ocr=recognize}={}){
  const origin=env.PUBLIC_ORIGIN||'http://127.0.0.1:3400';
  const isLocal=/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
  if(!isLocal&&(!origin.startsWith('https://')||new URL(origin).origin!==origin))throw Error('Invalid PUBLIC_ORIGIN');
@@ -165,7 +166,10 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
  const legacyOrigin=env.LEGACY_PUBLIC_ORIGIN;
  const legacyHost=legacyOrigin?.match(/^https:\/\/([a-z0-9-]+\.trycloudflare\.com)$/)?.[1];
  if(legacyOrigin&&(!legacyHost||isLocal||legacyHost===publicHost))throw Error('Invalid LEGACY_PUBLIC_ORIGIN');
- const auth=loginConfig(env);
+ const social=socialLogin(env,origin,identityFetch);
+ const google=loginConfig(env);
+ if(google?.firebase&&env.FIREBASE_AUTH_DOMAIN===publicHost&&!isLocal)google.firebase.authDomain=publicHost;
+ const auth=social.enabled.length?{...(google||{type:'social'}),providers:social.enabled}:google;
  const loginRequired=!!auth||officialSite;
  const rtc=calls(env,transport);
  const users=accounts(env.DB_FILE||':memory:',!isLocal);
@@ -175,7 +179,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    const now=Date.now();
    for(const [k,v] of conversations)if(now-v.at>900000)conversations.delete(k);
    for(const [k,v] of limits)if(v.until<now)limits.delete(k);
-   users.rewards.prune(now);
+   users.rewards.prune(now);social.prune();
  },60000).unref();
  function limit(key,max){
    const now=Date.now();
@@ -241,6 +245,25 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
   }
   if(path==='/healthz')return response(res,200,{ok:true});
   if(req.headers.host!==publicHost)throw failure(421,'HOST');
+  if(path.startsWith('/__/auth/')){
+   limit('firebase',300);
+   return firebaseHelper(req,res,google?.firebase?.projectId,identityFetch);
+  }
+  const callback=path.match(/^\/auth\/(naver|kakao)\/callback$/);
+  if(callback&&req.method==='GET'){
+   limit('login',35);
+   const guest=users.read(req);
+   let target='/#login-failed';
+   try{
+    const verified=await social.finish(guest,callback[1],new URL(req.url,origin).searchParams);
+    if(verified&&users.read(req)?.id===guest.id){
+     forget(guest,false);users.revoke(res,guest);
+     const next=users.create(res,verified.account);
+     target='/'+(next.firstLogin?'#welcome':verified.destination||'#signed-in');
+    }
+   }catch{/* No OAuth tokens, codes or provider error text in responses or logs. */}
+   res.writeHead(303,{Location:target,'Referrer-Policy':'no-referrer'});return res.end();
+  }
   if(req.method==='GET'||req.method==='HEAD')return serve(req,res,path,officialSite,release);
   if(req.method!=='POST'||!path.startsWith('/api/'))throw failure(405,'METHOD');
   if(req.headers.origin!==origin||req.headers['x-dorani']!=='web')throw failure(403,'ORIGIN');
@@ -262,6 +285,13 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    return send(profile(u));
   }
   if(!u)throw failure(401,'SESSION');
+  if(path==='/api/social/start'){
+   limit('start-login',35);
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   const url=social.start(u,data.provider,data.entry);
+   if(!url)throw failure(403,'PROVIDER');
+   return send({url});
+  }
   if(loginRequired&&!u.learner&&path!=='/api/google'&&path!=='/api/logout')throw failure(403,'LOGIN');
   if(path==='/api/history/export'&&u.learner)limit('exports:'+u.account,240);
   else if(path==='/api/history/append'&&u.learner)limit('writes:'+u.account,180);
@@ -335,10 +365,10 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,tran
    return send(users.history.handle(u.learner,conversations.get(u.id),op,data));
   }
   if(path==='/api/google'){
-   if(!auth)throw failure(503,'UNCONFIGURED');
+   if(!google)throw failure(503,'UNCONFIGURED');
    limit('login',35);
    let uid;
-   try{uid=await verify(auth,data.credential,users.consume(u.id))}catch{throw failure(401,'GOOGLE')}
+   try{uid=await verify(google,data.credential,users.consume(u.id))}catch{throw failure(401,'GOOGLE')}
    if(!uid)throw failure(401,'GOOGLE');
    forget(u,false);users.revoke(res,u);
    const next=users.create(res,uid);
