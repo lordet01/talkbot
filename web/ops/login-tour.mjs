@@ -126,7 +126,10 @@ async function gated(){
  assert.doesNotMatch(notice,/OpenAI|대화 맥락|외부|보내요/);
  assert.match(notice,/공용 기기에서는 사용 후 로그아웃해 주세요/);
  assert.equal(await page.locator('.provider').count(),env.NAVER_CLIENT_ID?2:0);
- if(env.NAVER_CLIENT_ID)assert.match(notice,/네이버 로그인 · 멤버 전용/);
+ const labels=env.NAVER_CLIENT_ID?['구글 로그인','카카오 로그인','네이버 로그인']:['구글 로그인'];
+ assert.deepEqual(await page.locator('.login-choices button').allTextContents(),labels);
+ await page.locator('.google-mark').waitFor();
+ if(env.NAVER_CLIENT_ID)assert.match(await control('social:naver').getAttribute('title'),/등록된 멤버/);
  for(const name of ['start','voice','settings','learn'])assert.equal(await control(name).count(),0);
  await page.keyboard.press('Escape');
  await wait('google');
@@ -153,6 +156,28 @@ try{
  await click('google');await wait('start');
  assert.equal(verifications,1);
  await checkTopics();
+ await page.locator('.home-view .title').filter({hasText:'선생님'}).waitFor();
+ await page.evaluate(()=>document.fonts.ready);
+ // A CSS family check alone misses a fallback affecting just one syllable.
+ const fonts=await ctx.newCDPSession(page);
+ await fonts.send('DOM.enable');
+ await fonts.send('CSS.enable');
+ const {root}=await fonts.send('DOM.getDocument');
+ for(const selector of ['.home-view .title','.home-view .subheading']){
+  const {nodeId}=await fonts.send('DOM.querySelector',{nodeId:root.nodeId,selector});
+  const result=await fonts.send('CSS.getPlatformFontsForNode',{nodeId});
+  assert.deepEqual(result.fonts.map(f=>f.familyName),['Jua'],selector+' must render entirely in Jua');
+ }
+ await fonts.detach();
+ for(const [width,height] of [[390,844],[1024,650]]){
+  await page.setViewportSize({width,height});
+  await page.waitForFunction(()=>{
+   const box=document.querySelector('.home-view').getBoundingClientRect();
+   return box.top>=-1&&box.bottom<=innerHeight+1&&box.left>=-1&&box.right<=innerWidth+1;
+  });
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await page.screenshot({path:join(out,'home-'+width+'.png'),animations:'disabled'});
+ }
  const cookie=(await ctx.cookies(origin)).find(c=>c.name==='local_dorani');
  assert.ok(cookie.httpOnly&&cookie.expires>Date.now()/1000+390*86400);
  assert.equal(await page.evaluate(()=>document.cookie.includes('local_dorani')),false);

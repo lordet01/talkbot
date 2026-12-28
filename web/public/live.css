@@ -379,7 +379,6 @@
  .friends .friend{width:100%}
 }
 
-@font-face{font-family:Jua;src:url('/talky.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0047,U+D0A4,U+B370}
 @media(max-height:740px) and (orientation:portrait){
  html:not(.tablet) #app .live{max-height:calc(100 * var(--vh) - 217px - var(--floor));overflow:auto;gap:6px}
  html:not(.tablet) #app .live>*{flex-shrink:0}

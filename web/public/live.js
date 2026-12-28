@@ -296,10 +296,11 @@ function welcomeAccount(){
  const loading=!profile&&!connectionError;
  const unavailable=!profile?.auth;
  const enabled=profile?.auth?.providers||[];
- const google=profile?.auth?.type!=='social'?'<div id="login" role="status">Google 로그인 연결 중…</div>':'';
- const social=(id,title,icon)=>enabled.includes(id)?btn('social:'+id,icon+title,'provider '+id):'';
+ const google=profile?.auth?.type!=='social'?'<div id="login" role="status">구글 로그인 연결 중…</div>':'';
+ const social=(id,title,icon)=>enabled.includes(id)?btn('social:'+id,icon+title,'provider '+id,
+  id==='naver'&&profile.auth.naverMembersOnly?'title="현재 네이버에 등록된 멤버만 로그인할 수 있어요."':''):'';
  const choices=google+social('kakao','카카오 로그인','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C6 2 1 5.8 1 10.5c0 3 2 5.7 5.4 7.2l-1.1 4.1q-.2.8.6.4l4.9-3.3L12 19c6 0 11-3.8 11-8.5S18 2 12 2Z"/></svg>')+
-  social('naver',profile?.auth?.naverMembersOnly?'네이버 로그인 · 멤버 전용':'네이버 로그인','<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="white" d="M2 2h7l6 9V2h7v20h-7L9 13v9H2Z"/></svg>');
+  social('naver','네이버 로그인','<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="white" d="M2 2h7l6 9V2h7v20h-7L9 13v9H2Z"/></svg>');
  return '<div class="home-view sign-in"><div class="greeting">'+
   '<h1 class="title">'+(loading?'토키데이':'보호자 로그인')+'</h1>'+
   (!loading&&unavailable?'<p>연결을 확인하고 다시 시도해 주세요.</p>':'')+'</div>'+
@@ -392,7 +393,7 @@ async function showLogin(){
      const cred=await auth.signInWithPopup(client,provider);
      try{const token=await cred.user.getIdToken();if(owner===profile)await signIn(token)}finally{await auth.signOut(client)}
    };
-   target.innerHTML=btn('google','Google 계정으로 로그인','google');
+   target.innerHTML=btn('google','<span class="google-mark" aria-hidden="true"></span>구글 로그인','google');
   }else{
    if(!window.google?.accounts?.id)await new Promise((resolve,reject)=>{
     const js=document.createElement('script');js.src='https://accounts.google.com/gsi/client';js.onload=resolve;js.onerror=reject;document.head.append(js);
@@ -402,7 +403,7 @@ async function showLogin(){
    google.accounts.id.initialize({client_id:profile.auth.clientId,nonce:profile.nonce,auto_select:false,callback:r=>{if(current())signIn(r.credential).catch(loginError)}});
    google.accounts.id.renderButton(target,{type:'standard',theme:'outline',size:'large',locale:'ko'});
   }
- }catch{if(current())target.innerHTML='<p>Google에 연결하지 못했어요.</p>'+btn('retry-login','다시 시도','google')}
+ }catch{if(current())target.innerHTML='<p>구글에 연결하지 못했어요.</p>'+btn('retry-login','다시 시도','google')}
 }
 async function signIn(credential){
  if(profile?.loggedIn||!profile?.auth)return;

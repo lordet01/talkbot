@@ -37,10 +37,15 @@ async function check(){
   const dir=name==='style.css'?'../../sites/talkbot-mini/dist/':'../public/';
   assert.ok(data.equals(readFileSync(new URL(dir+name,import.meta.url))),url+' differs from the checked source');
  }));
- for(const path of ['/picnic-scenes.jpg','/media/Things.png','/fonts/nunito.woff2','/media/dino-0.m4a']){
+ for(const path of ['/picnic-scenes.jpg','/media/google-login.png','/media/Things.png','/fonts/nunito.woff2','/media/dino-0.m4a']){
   const r=await fetch(origin+path+'?v='+version,{method:'HEAD',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
   assert.equal(r.status,200,path);
   assert.match(r.headers.get('cache-control')||'',/no-cache|no-store/,path);
+ }
+ for(const path of ['fonts/jua.ttf','media/google-login.png']){
+  const r=await fetch(origin+'/'+path+'?v='+version,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+  assert.equal(r.status,200);
+  assert.ok(Buffer.from(await r.arrayBuffer()).equals(readFileSync(new URL('../../sites/talkbot-mini/dist/'+path,import.meta.url))),path);
  }
  console.log(origin,version,'entry, '+paths.length+' public assets and media cache policy verified');
 }
