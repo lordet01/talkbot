@@ -73,9 +73,11 @@ export function sceneGame(p={}){
 export function gamePrompt(view,level=0){
  if(!view)return '';
  const labels=view.options.length===1||level>=2?'':view.options.map((o,i)=>(i?'두 번째 ':'첫 번째 ')+o.ko+'.').join(' ');
+ // Carry the train sound into the first choice, without a second introduction.
+ if(labels&&view.id==='toy'&&!view.step)return '칙칙폭폭! 기차를 찾아 줘. Find the train. '+labels;
  // For a beginner, the labelled pictures already say both alternatives.
  // Do not ask twice or give away the answer in a second question.
- const short=labels&&({basket:'어떤 과일이 좋아?',shop:'어떤 과일을 줄까?',toy:view.step?'기차를 타고 어디로 갈까?':'기차를 찾아볼까? Find the train.',clothes:view.step?'비가 그쳤네. 머리에 뭘 쓸까?':'비가 와! Rain! 뭘 챙길까?',color:'빨간 동그라미를 찾아볼까? Find red!',hide:'어디에 숨었을까?',story:'A cat has a ball. 누가 공을 가졌지?',sound:'쓰으, sss. 어느 그림일까?',feelings:'토키가 활짝 웃고 있어. 어떤 표정일까?'})[view.id];
+ const short=labels&&({basket:'어떤 과일이 좋아?',shop:'어떤 과일을 줄까?',toy:'기차를 타고 어디로 갈까?',clothes:view.step?'비가 그쳤네. 머리에 뭘 쓸까?':'비가 와! Rain! 뭘 챙길까?',color:'빨간 동그라미를 찾아볼까? Find red!',hide:'어디에 숨었을까?',story:'A cat has a ball. 누가 공을 가졌지?',sound:'쓰으, sss. 어느 그림일까?',feelings:'토키가 활짝 웃고 있어. 어떤 표정일까?'})[view.id];
  return [view.intro,short||view.prompt,labels].filter(Boolean).join(' ');
 }
 export function chooseGame(attempts=0,interest=null){
@@ -131,6 +133,16 @@ export function gameInput(state,text){
   });
  };
  const nums=[/^(?:1|일|첫번째|첫째|하나|일번|1번|first|one|numberone)$/,/^(?:2|이|두번째|둘째|둘|이번|2번|second|two|numbertwo)$/];
+ // Children echo the spoken label with its position. Require the entire
+ // picture name and agreement with any recognized number, never a substring.
+ const label=value.match(/^(첫번째|두번째|1번|2번|(?:어|처)?번째)(.+)$/);
+ if(label&&view.options.length===2){
+  const positions=view.options.flatMap((o,i)=>[norm(o.ko),norm(o.en)].includes(label[2])?[i]:[]);
+  const number=nums.findIndex(re=>re.test(label[1]));
+  if(positions.length!==1||number>=0&&number!==positions[0])return {kind:'unknown'};
+  const selected=gameChoose(state,positions[0]);
+  return number<0?{...selected,assisted:true}:selected;
+ }
  let index=nums.findIndex(re=>re.test(value));
  if(index<0){
   const matchesFound=view.options.map((option,i)=>matches(option,value)?i:-1).filter(i=>i>=0);

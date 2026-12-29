@@ -831,6 +831,12 @@ function handleSample(value,e){
 function warmConversation(){
  return s.lang===1&&!study?.active&&!study?.result&&!study?.review?.due&&support.seen<3;
 }
+function demonstratePlayCue(demo){
+ cancelWait();heard='';problem='';
+ setLine({...demo,invited:true,buddy:s.buddy,lang:s.lang,clip:null,phase:'chat'});
+ clarified=line.landing;
+ draw();sayTeacher(line.text,false,false,'prompt');
+}
 function welcomeVoice(word,e,cmd){
  if(unit||book.round||busy||arithmetic(word,s.lang,line.math)||studyCommand(word,null)||
     /퀴즈|그림\s*찾|문제\s*내|quiz/i.test(word))return false;
@@ -856,9 +862,7 @@ function welcomeVoice(word,e,cmd){
    // The raw item must never enter model context, history, progress
    // or the play counter. Do not offer an extra automatic hint.
    Mic.localAnswer(e.itemIds,false);
-   heard='';
-   setLine({...demo,invited:true,buddy:s.buddy,lang:s.lang,clip:null,phase:'chat'});
-   draw();sayTeacher(line.text,false,false,'prompt');return true;
+   demonstratePlayCue(demo);return true;
   }
  }
  if(result.replay){
@@ -1015,7 +1019,7 @@ async function handlePicnic(result,e){
   return sayTeacher(result.say,false,false,'worksheet');
  }
  attempt.choices.push(result.index);
- if(result.kind==='retry'||result.kind==='show')attempt.assisted=true;
+ if(result.assisted||result.kind==='retry'||result.kind==='show')attempt.assisted=true;
  busy=true;stopAudio();paint();
  const fresh=await creditWorksheet(view.word,attempt);
  if(owner!==profile||call!==Mic.id||s.home||attempt!==activity){busy=false;return}
@@ -1545,6 +1549,12 @@ async function voiceEvent(e){
     const question=proposal||unit||(welcoming(s)&&!book.round&&line?.landing);
     if(e.near&&question&&question!==clarified&&!paused&&!busy){
      clarified=question;
+     // If a nearby child hesitates, demonstrate the action once. A
+     // rejected transcript cannot choose a game, add a turn or earn credit.
+     if(question===line?.landing&&!picnicGame&&!puzzle&&!panel&&!s.home&&!document.hidden){
+      const demo=modelCurrentPlay(line);
+      if(demo){demonstratePlayCue(demo);return}
+     }
      // An unclear sound earns no credit. Model the current word once,
      // without advancing the activity or inventing the child's answer.
      const sample=['meaning','wordAgain','word','listen','phrase'].includes(question.stage)&&line.samples?.[0];

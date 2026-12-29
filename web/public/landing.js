@@ -459,6 +459,18 @@ export function repairQuestion(child,prior){
  return word?landingLine('practised',word[1]):landingLine('easy');
 }
 
+// At the door, "how do I do this?" asks for a demonstration. In a
+// lesson the same words may ask for a hint. Never match a longer story.
+function openingCue(input){
+ const cue=input.replace(/^(?:토끼야|토키야|토키쌤|토키선생님|선생님(?!이)|저기요?|음+|어+음+|그냥|오늘은?|우리도?)+/,'');
+ if(/^(?:안녕|안뇽|안녕하세요)$/.test(cue)&&input.startsWith('저기'))return 'greeting';
+ if(/^(?:어뭐지|뭐야이거|이게뭐지|뭐하는거야)(?:요)?$/.test(cue))return 'who';
+ if(/^(?:뭐(?:부터)?해야(?:돼|해)|뭐말해|뭐라고(?:말|얘기)해야(?:돼|해)|무슨말을?할까|어떻게놀아|(?:나)?(?:게임|놀이)?할줄몰라|(?:나도?)?(?:잘)?(?:몰라여?|모르겠어)|먼저해주세요)(?:요)?$/.test(cue))return 'gesture';
+ if(/^(?:(?:선생님이|토키가|네가|너가)?(?:먼저)?말해(?:줘|주세요|봐)|아무말이나해(?:줘|봐)|(?:무슨|어떤)(?:얘기|이야기)부터해볼까)(?:요)?$/.test(cue))return 'story';
+ if(/^(?:(?:나|난|나는)?(?:할게없어|아무거나(?:좋아|해줘|해주세요))|뭐가있어|뭔가(?:재미있는|재밌는)거해줘|재밌게해줘|(?:나랑)?놀(?:자|아|아주세요)|(?:뭐|머|모)(?:하까|할깡|로놀까|하[고구](?:노까|놀아|놀까|노는거야)))(?:요)?$/.test(cue))return 'play';
+ return null;
+}
+
 // Return null to leave ordinary English chat, commands, and exercises alone.
 // Only authored lines cross the narration boundary. Never interpolate input.
 export function landingTurn(line,text,cmd,recent=[]){
@@ -488,9 +500,21 @@ export function landingTurn(line,text,cmd,recent=[]){
   const input=t.replace(/^(?:토키야|선생님|토키선생님)/,'');
   const show=(s,key=active.topic)=>({line:landingLine(s,key,line.buddy),credit:false});
   const choose=handsOver(text),help=asksForHelp(input);
+  if(/^(?:나|난|나는)?(?:오늘은?|지금은|지금|아직)?(?:잠깐(?:만)?기다려(?:줘|주세요)?|안하고싶어|하고싶은게없어|졸려|좀쉬고싶어)(?:요)?$/.test(input))
+   return show('quiet','hello');
+  if(social&&!request){
+   const cue=openingCue(t);
+   const friend=line.buddy===TALKY?'bunny':'hello';
+   if(cue==='greeting')return show('meet',friend);
+   if(cue==='who'||cue==='gesture')return show(cue,friend);
+   if(cue==='story'||cue==='play'){
+    const key=pickIdea(line,recent,cue==='story'?'story':'lead',arrival?'':active.topic);
+    return {line:ideaLine('idea',key,cue==='story'),credit:false};
+   }
+  }
   // A fragment at the door can mean “you start”. Never guess the
   // subject of a longer utterance or act on words from a declined game.
-  if(social&&!request&&/^(?:(?:어+|음+)?(?:그냥|저기|저기요|그냥몰라|모르게써|모르께써|몰라요|뭐|글쎄|그냥그래)|이제뭐)$/.test(input))
+  if(social&&!request&&/^(?:(?:어+|음+)?(?:그냥|저기|저기요|모르게써|모르께써|뭐|글쎄|그냥그래)|이제뭐)$/.test(input))
    return show('idea',pickIdea(line,recent,'lead',arrival?'':active.topic));
   if(arrival&&/^(?:너|이게|이건)?(?:뭐야|모야)$/.test(input))return show('who','hello');
   if(arrival&&/^(?:나|난|좀|조금|나좀)?(?:부끄러워|쑥스러워)(?:요)?$/.test(input))

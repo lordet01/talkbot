@@ -33,6 +33,33 @@ test('preschool openings can be led with small acknowledgements and no invented 
  }
 });
 
+test('uncertain children get one example while requests to wait stay quiet',async()=>{
+ const groups=[
+  [['어..음 몰라','그냥 모르겠어','뭐부터 해야 돼요','먼저 해 주세요','토키가 해줘','몰라여','음 잘 모르겠어','뭐 말해','나 게임할 줄 몰라','어떻게 놀아','무슨 말을 할까','뭐라고 얘기해야 돼','할 줄 몰라','나는 잘 모르겠는데'],/토끼 귀.*쫑긋/],
+  [['선생님이 먼저 말해 주세요','말해 봐','어떤 이야기부터 해볼까','아무 말이나 해 봐'],/기차 이야기.*폭폭/],
+  [['어 뭐지','뭐야 이거','뭐 하는 거야'],/선생님.*먼저/],
+  [['나 할 게 없어','난 아무거나 좋아','뭘 하면 좋을까','뭐할깡','뭐가 있어','우리 뭐로 놀까','뭐 할 건데요','뭐 하고 노는 거야','뭔가 재밌는 거 해 줘','토끼야 머 하까','나 심시매','뭐 하고 놀아','뭐할래','재밌게 해줘','토키 선생님 놀아주세요','우리도 놀자','모 하구 노까','나랑 놀아','재미있는 거 하자','아무거나 해 줘'],/기차.*칙칙.*폭폭/],
+  [['저기요 안녕하세요'],/안녕.*선생님/],
+  [['선생님은 뭘 좋아해?'],/그림책/],
+  [['그냥 듣고 싶어'],/편하게 들어/],
+  [['하고 싶은 게 없어','지금은 안 하고 싶어','잠깐 기다려','오늘은 졸려'],/말하고 싶을 때/]
+ ];
+ for(const [inputs,pattern] of groups)for(const text of inputs){
+  const s=begin({welcome:true});
+  let model=false;
+  const result=await turn(s,text,async()=>{model=true;return {text:'뭐 할까?'}});
+  assert.ok(!model&&!result.count,text);
+  assert.match(view(s).text,pattern,text);
+  assert.doesNotMatch(view(s).text,/[?？]/,text);
+ }
+ for(const text of ['지금은 안 하고 싶어','잠깐 기다려','졸려']){
+  const s=begin({welcome:true});
+  for(const child of ['뭐 하까','응',text])await turn(s,child);
+  assert.equal(view(s).landing.stage,'quiet');
+  assert.equal(playOpportunity(view(s).landing,3,'',5),null);
+ }
+});
+
 test('the gesture matches the tutor and the single initial cue has no test or choice',()=>{
  for(let buddy=0;buddy<6;buddy++)for(const stage of ['start','returning']){
   const line={...landingLine(stage,'hello',buddy),buddy,lang:1};

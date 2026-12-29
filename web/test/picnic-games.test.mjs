@@ -21,6 +21,20 @@ test('twelve different games have clear, unique and answerable steps',()=>{
   assert.equal(count,g.steps.length,g.id);
  }
 });
+test('repeating a picture label respects its position and a lost ordinal needs an exact name',()=>{
+ const s=beginGame('toy');
+ assert.deepEqual(gameInput(s,'첫 번째 기차'),gameChoose(s,0));
+ assert.deepEqual(gameInput(s,'두 번째 곰 인형이요'),gameChoose(s,1));
+ assert.deepEqual(gameInput(s,'1번 train'),gameChoose(s,0));
+ for(const text of ['어 번째 기차.','처 번째 기차','번째 기차요']){
+  assert.deepEqual(gameInput(s,text),{...gameChoose(s,0),assisted:true},text);
+ }
+ assert.equal(gameInput(s,'어 번째 곰 인형').kind,'retry');
+ for(const text of ['두 번째 기차','1번 곰 인형','어 번째','어 번째 곰','기차 말고 곰 인형','첫 번째 기차 아니야','첫 번째 기차 두 번째 곰 인형']){
+  assert.equal(gameInput(s,text).kind,'unknown',text);
+ }
+ assert.equal(gameInput(beginGame('animal'),'어 번째 강아지').assisted,true);
+});
 test('unclear input never auto-answers and instructions remain reversible',()=>{
  const s=beginGame('animal');
  assert.equal(gameInput(s,'무슨 말?').kind,'unknown');

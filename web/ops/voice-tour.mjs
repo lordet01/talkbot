@@ -13,6 +13,7 @@ const ideas=process.argv.includes('--ideas');
 const teacher=process.argv.includes('--teacher');
 const transitions=process.argv.includes('--transitions');
 const firstPlay=process.argv.includes('--first-play');
+const cafeReplay=process.argv.includes('--cafe-replay');
 const published=process.argv.includes('--published');
 const familySetup=process.argv.includes('--family');
 const buildInfo=familySetup||process.argv.includes('--build-info');
@@ -181,7 +182,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic||firstPlay);
+  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic||firstPlay||cafeReplay);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -334,12 +335,42 @@ try{
  assert.equal(clicks,beforeStart+1);
  assert.equal(await page.evaluate(()=>window.micStarts),1);
  assert.equal(await page.locator('#overlay').isVisible(),false);
- if(!firstPlay&&!transitions&&!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!cafeReplay&&!firstPlay&&!transitions&&!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(firstPlay){
+ if(cafeReplay){
+  assert.ok(preschool);
+  const score=(await growth()).total;
+  // Only the synthetic child's recognition events are replayed here.
+  // The regression never sends audio or initiates a paid call.
+  const replay=async(text,values,pattern)=>{
+   await page.waitForTimeout(630);
+   const before=await page.evaluate(()=>voiceLog.length);
+   await page.evaluate(([text,values])=>window.finishSpeech(window.startSpeech(),text,values.map(logprob=>({logprob}))),[text,values]);
+   await page.waitForFunction(n=>voiceLog.length>n,before);
+   const reply=await page.evaluate(()=>voiceLog.at(-1));
+   console.log(text,'→',reply);
+   assert.match(reply,pattern);
+   assert.doesNotMatch(reply,/다시 말해|더 말해|잘 못 들|뭐 할까|뭐 하고 싶어|콩대줘/);
+   assert.equal(await page.evaluate(()=>directions.length),0);
+  };
+  await replay('오늘은 뭐 하고 놀까?',[0,0,0,-.475,0,0,-.004],/기차.*칙칙.*폭폭/);
+  await replay('콩대줘.',[-1.771,-2.113,-1.086,-.042],/기차.*칙칙/);
+  assert.equal((await growth()).total,score);
+  assert.equal(await page.locator('.picnic-game,.touch-play').count(),0);
+  await replay('기차 놀이 하자.',[-.001,0,-.011,0,-1.912,0,-.037],/칙칙폭폭.*기차.*곰 인형/);
+  await wait('.picnic-game[data-game="toy"]');
+  await replay('어 번째 기차.',[-.261,-1.799,-.089,-.019,0],/기차를 찾았네.*공원/);
+  await page.locator('.picnic-game .picnic-stage-text span').filter({hasText:'2 /'}).waitFor();
+  // Extra simulated choice after the four captured ASR events.
+  await say('공원');
+  await wait('.picnic-result');
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+  console.log('Cafe replay verified. One demonstration, correct train selection and a voice-only finish.');
+ }else if(firstPlay){
   assert.ok(preschool);
   const spoken=()=>page.evaluate(()=>voiceLog.at(-1));
   const count=()=>page.evaluate(()=>voiceLog.length);
