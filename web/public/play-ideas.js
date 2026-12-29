@@ -42,6 +42,15 @@ export function ideaLine(stage,topic,story=false){
  const scene=story&&stage==='idea'&&Object.prototype.hasOwnProperty.call(stories,topic)&&stories[topic];
  return {text:scene||plays[topic][stage==='idea'?0:1],ko:'',examples:[],landing:{stage,topic}};
 }
+export function nextWelcome(landing,age,stickers){
+ if(!['start','returning'].includes(landing?.stage)||!Number.isInteger(age)||age<0||age>6||
+    !Array.isArray(stickers)||!stickers.length)return null;
+ const scenes=['train','dinosaur','cat','car','dog','bunny'];
+ const collected=key=>stickers.includes(key==='bunny'?'rabbit':key);
+ const oldest=stickers.slice().reverse().map(k=>k==='rabbit'?'bunny':k).find(k=>scenes.includes(k));
+ const key=scenes.find(k=>!collected(k))||oldest;
+ return ideaLine('idea',key,true);
+}
 const clean=text=>text.normalize('NFKC').toLowerCase().replace(/[^\p{L}0-9]/gu,'');
 // Match complete utterances, not fragments in "뭐 먹을까", "뭐 할까를 영어로"
 // or "놀이 말고 그냥 얘기하자". "뭐 해?" asks what the teacher is doing.
@@ -53,7 +62,12 @@ export function ideaRequest(text){
   .replace(/^(?:토키선생님|토키쌤|토키야|토끼야|토키(?!가)|선생님(?!이)|우리|이제|지금|그럼|그러면|오늘은?|이번엔?|다음엔|다음에?는?|같이|함께|음|근데|저기|그냥|talky)+/,'')
   .replace(/^(?:나)?심심(?:해|한데)(?=뭐|우리)/,'').replace(/^우리/,'')
   .replace(/^(뭐할까|뭐하지|뭐하고놀까)\1$/,'$1');
- if(topicPrompt.test(t))return 'story';
+ // Begin a scene only on a whole request. A named subject, a translation
+ // or something the child is already telling us gets its own answer.
+ if(/^(?:나)?심심한데(?:우리)?뭐해(?:요)?$/.test(raw))return 'lead';
+ if(topicPrompt.test(t)||
+    /^(?:(?:무슨|어떤)?(?:얘기|이야기)(?:를|하나만?|좀)?(?:해|해줘|해주세요|해줄래|해줄거야|해주실래|할거야)|주제(?:는|가)?(?:뭐야|뭐예요|뭘까|뭐지)|(?:무슨|어떤)?주제(?:를)?(?:하나|좀)?(?:정해줘|골라줘|추천해줘)|(?:네가|너가|니가|토키가|선생님이)?먼저(?:얘기|이야기)해)(?:요)?$/.test(t))return 'story';
+ if(/^(?:(?:나는|나|난|나도)?(?:지금)?(?:심심|할말(?:이)?없는데|아무거나(?:하자|괜찮아|할래))|(?:머|모|뭐)(?:하지|하징|하까|하고놀아|하구놀까|해야될지몰라|해야할지모르겠어)|(?:재밌는|재미있는)(?:거해줘|게뭐가있어)|뭐(?:재밌는|재미있는)거없어|(?:나랑)?놀아주라)(?:요)?$/.test(t))return 'lead';
  if(/^(?:(?:나|난|나는)?(?:아무생각(?:이)?없어|할말(?:이)?없어|뭐할지몰라|뭐하고놀지(?:몰라|모르겠어)|심시매)|뭐가(?:재미있|재밌)(?:어|을까|어요|니)|(?:재미있는|재밌는)(?:거|놀이)(?:없어|없나|있어)|(?:내가|나는)?(?:무슨|어떤)?(?:말|얘기|이야기)(?:을|를)?해야될지모르겠어)(?:요)?$/.test(t)||
     /^(?:토키야|선생님)?(?:우리)?오늘은?(?:우리)?(?:뭐|모)해(?:요)?$/.test(raw))return 'lead';
  if(/^(?:그거말고|그건말고|말고|아니)?(?:다른(?:거|걸로|놀이|게임|거뭐있어)|딴거|또뭐있어|또뭐할까|somethingelse|whatelse)(?:하자|할래|해줘|할까|없어|없니|추천해줘)?(?:요)?$/.test(t))return 'another';
@@ -89,7 +103,7 @@ export function pickIdea(line,recent,request,subject){
  const used=new Set();
  if(playingIdea(line.landing?.stage))used.add(line.landing.topic);
  for(const sentence of [line.text,...recent.map(t=>t.teacher).reverse()]){
-  const id=owners.get(sentence);
+  const id=owners.get(sentence)||(typeof sentence==='string'&&owners.get(sentence.replace(/^안녕! /,'')));
   if(id)used.add(id);
   if(used.size>=7)break;
  }

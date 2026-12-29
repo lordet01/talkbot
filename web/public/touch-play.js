@@ -13,17 +13,21 @@ const shuffle=(choices,random)=>{
 };
 
 // Wait for a complete exchange and give spontaneous speech priority.
-export function playOpportunity(landing,turns,previous,age){
+export function playOpportunity(landing,turns,previous,age,demonstrated=''){
  const card=picture(landing?.topic);
  // For younger children a greeting, an interest and one modelled word
  // are enough. Never interrupt rapport, a refusal or an active speaker.
  const young=Number.isInteger(age)&&age>=0&&age<=6;
- if(!card||turns<(young?3:4)||previous===card.word)return null;
+ if(!card||previous===card.word)return null;
+ // After a local demonstration, two subsequent accepted replies on the
+ // same subject suffice. Silence or a rejected sound alone is never enough.
+ const supported=young&&demonstrated===card.word&&['word','played'].includes(landing.stage);
+ if(turns<(supported?2:young?3:4))return null;
  const practiced=['phrase','practised'].includes(landing.stage);
  const modelled=['meaning','word'].includes(landing.stage);
  // A preschooler who joined a demonstration with short replies can
  // continue with pictures during a pause, without an English quiz.
- const joined=young&&landing.stage==='played';
+ const joined=young&&['played','motion','clue'].includes(landing.stage);
  if(!practiced&&!modelled&&!joined)return null;
  return {word:card.word,wait:practiced?3200:young?4500:7600};
 }
@@ -106,7 +110,7 @@ const sparkle='<span class="sticker-sparks" aria-hidden="true">'+Array.from({len
 const image=card=>'<span class="touch-art" aria-hidden="true">'+pictureArt(card.word)+'</span>';
 const titles={find:'같은 그림을 톡!',shadow:'그림자를 찾아 줘',pair:'짝꿍 둘을 찾아 줘',zoom:'크게 보면 뭘까?',memory:'어디에 있을까?'};
 const capital=word=>word[0].toUpperCase()+word.slice(1);
-export function touchView(game,{btn,esc,icon,serial,stickers}){
+export function touchView(game,{btn,esc,icon,serial,stickers,returning=false}){
  const {target,options,stage,mode,misses,found,hint,peek}=game;
  const word=capital(game.label);
  const steps=stage===3?2:Math.min(3,stage);
@@ -132,7 +136,8 @@ export function touchView(game,{btn,esc,icon,serial,stickers}){
  const prize=pick('prize',sparkle+image(target),'touch-prize','aria-label="'+esc(target.ko)+' 스티커와 놀기"');
  return '<section class="talk-view live voice-scene touch-play" aria-label="그림 놀이" data-step="'+stage+'" data-mode="'+mode+'">'+
   '<div class="touch-head"><div class="touch-trail" aria-label="세 놀이 중 '+steps+'개 완료">'+trail+'</div>'+
-  (review?pick('review',image(review)+'이것도 해 볼까?','touch-review','aria-label="'+esc(review.ko)+' 스티커로 다시 놀기"'):
+  (returning&&stage===4?pick('wait','<span data-resume-count>5</span>초 뒤 마이크 켜짐 · 잠깐만','touch-wait','aria-label="자동 대화 복귀 멈추기"'):
+   review?pick('review',image(review)+'이것도 해 볼까?','touch-review','aria-label="'+esc(review.ko)+' 스티커로 다시 놀기"'):
    '<span class="touch-pause">마이크 쉬는 중</span>')+
   btn('puzzle-exit',icon('bubble')+'이야기 계속','touch-return')+'</div>'+
   '<div class="touch-question" role="status">'+(stage===4?prize:show?image(target):'')+
