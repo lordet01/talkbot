@@ -1,5 +1,6 @@
 // A conversation-local invitation. The lesson stays English, but listening to
 // a model, speaking Korean or declining an invitation is never an English turn.
+import {bounces,ideaLine,ideaRequest,leadDirection,pickIdea,playingIdea,undecided} from './play-ideas.js';
 import {themes,isTheme} from './interests.js';
 import {friends,TALKY} from './friends.js';
 import {safetyRisk,supportive} from './safety.js';
@@ -48,7 +49,7 @@ export function entryLine(lang,buddy=TALKY,returning=false){
 // Carry a live play topic through an explicit language change. A stale
 // topic from an earlier game must not override a new free-form conversation.
 export function englishConversation(prior,buddy=TALKY){
- const active=['notice','invite','offerWord','word','phrase','listen','play','snack'].includes(prior?.stage);
+ const active=['idea','demo','notice','invite','offerWord','word','phrase','listen','play','snack'].includes(prior?.stage);
  const key=active&&Object.prototype.hasOwnProperty.call(topics,prior.topic)?prior.topic:'hello';
  return landingLine('englishChat',key,buddy);
 }
@@ -60,7 +61,7 @@ export function tutorCommand(text,command,immersion=false,stage){
  // "말고" as "말로". Do not turn vocabulary questions into a switch.
  if(/^(?:영어(?:는|로)?(?:말고|말로|아니고|대신)?)?(?:우리말|한국말|한국어)로(?:만)?(?:놀자|놀래|놀아요|얘기하자|이야기하자|말해줘|대화하자)$/.test(t))return {action:'switch',lang:0};
  if(/^(?:영어로?소풍(?:놀이|대화|연습)|소풍영어(?:놀이|대화|연습))(?:해줘|할래|하자|시작)?$/.test(t))return {action:'switch',lang:1,picnic:true};
- if(!immersion&&['interest','interestHello','interestPlay','discover','offerWord','offerTerm','notice','invite','shareTerm'].includes(stage)&&hearWord.test(t))return null;
+ if(!immersion&&['idea','demo','played','interest','interestHello','interestPlay','discover','offerWord','offerTerm','notice','invite','shareTerm'].includes(stage)&&hearWord.test(t))return null;
  if(immersion&&/영어/.test(t)&&!command&&(refuse.test(t)||stuck.test(t)))
   return {action:'switch',lang:1,guided:true,stage:refuse.test(t)?'rest':'easy'};
  if(/^(?:영어로만(?:(?:얘기|이야기|대화|말)?(?:해줘|하자|해주세요|해줄래|해))?|(?:speak)?englishonly(?:please)?)$/.test(t))
@@ -70,6 +71,7 @@ export function tutorCommand(text,command,immersion=false,stage){
  return command;
 }
 export const tutorDirection=[
+ leadDirection,
  'You are a Korean-speaking English teacher for a young Korean child. Respond in Korean first, even to an English answer. Use warm, informal Korean like a caring preschool teacher.',
  'Listen to the child and respond to the meaning of their latest idea in Korean. Keep questions in Korean. Accept Korean, mixed speech or one English word without grading.',
  'A greeting, even in English, is a social hello. Greet back in Korean. Joining a game does not mean agreeing to a lesson. The app handles invitations and examples. In free chat stay in Korean unless the child specifically asks for an English expression.',
@@ -291,6 +293,11 @@ function storyCue(t,active,recent){
 }
 const row=(en,ko)=>({en,ko});
 export function landingLine(stage='start',topic='hello',buddy=TALKY){
+ if(playingIdea(stage))return ideaLine(stage,topic);
+ if(stage==='played'){
+  const text=Object.prototype.hasOwnProperty.call(playAlong,topic)?playAlong[topic][1]:isTheme(topic)?themes[topic][3]:null;
+  return text?{text,ko:'',examples:[],landing:{stage,topic}}:null;
+ }
  if(stage==='pet'||stage==='petRecall'){
   if(!petNames.includes(topic))return null;
   const call=topic+(topicParticle(topic)==='은'?'이':'');
@@ -383,7 +390,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'whyPlay':return line(['dog','cat','bunny','dinosaur'].includes(topic)?ko+'랑 인사해 보려고 그랬어. '+sound:'너랑 같이 놀고 싶어서 그랬어!');
   case 'justPlay':return line(sound+' 같이 놀자!');
   case 'justSound':return line(playAlong[topic][1]);
-  case 'role':return line('좋아! 네가 '+ko+' 역할이구나. 나는 뭘 할까?');
+  case 'role':return line('좋아! 네가 '+ko+' 역할이구나. 난 네 친구 할게!');
   case 'babyRole':return line('내가 아기 '+ko+' 할게. '+sound);
   case 'rest':return line('알겠어. 우리말로 편하게 얘기하자. 네 얘기를 들을게.');
   case 'quiet':return line('알겠어. 말하고 싶을 때 불러 줘.');
@@ -419,13 +426,25 @@ export function landingTurn(line,text,cmd,recent=[]){
   .replace(/영어로모야$/,'영어로뭐야').replace(/시퍼$/,'싶어')
   .replace(/^영어(?:는|를|가|란|랜|린)?시러(?:요)?$/,'영어싫어').replace(/^해써$/,'했어');
  const {stage}=active||{};
+
+ // A request for a suggestion is not assent to a pending lesson. The last
+ // child turn can refresh a free-chat subject, never a disowned one.
+ const request=ideaRequest(text);
+ const deciding=(undecided(text)||yes.test(t)||englishYes.test(t))&&bounces(line.text||'');
+ if((request||deciding)&&(!cmd||cmd.action==='hint'||cmd.action==='switch'&&cmd.buddy===line.buddy&&cmd.lang==null)){
+  const last=recent.at(-1)?.child||'';
+  const subject=stage==='chat'?vocabulary(last)?.[1]:active?.topic;
+  const avoid=['dislike','rest','quiet','played','practised','phrase','play'].includes(stage)||refuse.test(normal(last));
+  const key=pickIdea(line,recent,avoid?'another':request||'lead',subject);
+  return {line:landingLine('idea',key,line.buddy),credit:false};
+ }
  const topic=Object.prototype.hasOwnProperty.call(topics,active?.topic)?active.topic:'hello';
  // Resolve a demonstrative only from a currently active word, never from
  // a past topic after a switch. Keep an explicit noun ahead of a pronoun.
- const referent=['justPlay','justSound','bookAnimal','shareTerm','offerTerm','favouriteColour','notice','invite','word','meaning','practised'].includes(stage)&&
+ const referent=['idea','demo','played','justPlay','justSound','bookAnimal','shareTerm','offerTerm','favouriteColour','notice','invite','word','meaning','practised'].includes(stage)&&
   /^(?:그거|그건|그걸|이거|이건|이걸|이것|그것|그색|그색깔|그말|그단어|이단어)(?:은|는|을)?영어로(?:뭐야|뭐지|뭐라고해|어떻게말해|알려줘)$/.test(t)&&
   everyday.find(([ko,en])=>(active.topic===en||active.topic==='bunny'&&ko==='토끼')&&(!t.includes('색')||ko.endsWith('색')));
- const followup=['justSound','invite','offerWord','offerTerm'].includes(stage)&&
+ const followup=['idea','demo','played','justSound','invite','offerWord','offerTerm'].includes(stage)&&
   /^(?:영어로|영어론)(?:뭐야|뭐지|뭐라고해|뭔데|뭐라고하지|어떻게말해)$/.test(t)&&
   everyday.find(([ko,en])=>active.topic===en||active.topic==='bunny'&&ko==='토끼');
  const explicit=lookupWord(t);
@@ -503,6 +522,23 @@ export function landingTurn(line,text,cmd,recent=[]){
  const joining=opening(stage)||stage==='again'||stage==='gesture';
  const agreed=yes.test(idea)||englishYes.test(idea);
  const animal=line.buddy===TALKY?'bunny':'hello';
+ if(stage==='played'&&hearWord.test(idea))return next(Object.prototype.hasOwnProperty.call(playAlong,active.topic)?'word':'meaning',active.topic);
+ if(playingIdea(stage)){
+  const key=active.topic,core=Object.prototype.hasOwnProperty.call(playAlong,key);
+  if(!core&&!isTheme(key))return null;
+  const played=core?playAlong[key][2].test(idea):themes[key][4].test(idea);
+  const done=played||/^(?:다|나도)?(?:했어|했어요|됐다|됐어|해봤어|따라했어|이렇게)$/.test(idea);
+  if(hearWord.test(idea))return next(core?'word':'meaning',key);
+  if(done){
+   // Enact the play before asking permission to introduce one word.
+   if(line.lang===0)return next('played',key);
+   return next(core?'invite':'discover',key);
+  }
+  if(agreed||undecided(idea)||/^(?:너부터|네가먼저|어떻게|어떻게해|해봐|보여줘|해줘|같이하자|나도할래|나도|뭐라고해야돼)$/.test(idea)){
+   if(stage==='idea')return next('demo',key);
+   return next('played',key);
+  }
+ }
  // A parent's suggestion is an invitation. Follow the child's own ideas.
  if(['interest','interestHello','interestPlay','discover'].includes(stage)&&isTheme(active.topic)){
   const key=active.topic,[ko,,,,imitate]=themes[key];
@@ -628,7 +664,7 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(stage==='english'&&(yes.test(t)||englishYes.test(t)))return {replay:true};
  const wantsEnglish=hearWord.test(t);
  if(resting(stage)&&!wantsEnglish)return {free:true};
- if(['chat','back','friend','favourite','storySound','busy','near','compliment','snack','fast','slow','tree','flowers','together','hungry','ears','practised','dislike','colour','clarify'].includes(stage)&&!named&&!wantsEnglish)return /[가-힣]/.test(t)?{free:true}:null;
+ if(['played','chat','back','friend','favourite','storySound','busy','near','compliment','snack','fast','slow','tree','flowers','together','hungry','ears','practised','dislike','colour','clarify'].includes(stage)&&!named&&!wantsEnglish)return /[가-힣]/.test(t)?{free:true}:null;
  if(agreed||wantsEnglish){
   if((stage==='start'||stage==='returning')&&!wantsEnglish)return next('meet',animal);
   if(stage==='word'||stage==='listen'||stage==='phrase')return next(stage==='listen'?'easy':'listen');

@@ -1,3 +1,4 @@
+import {ideaRequest} from './play-ideas.js';
 import {studyCommand} from './study.js';
 import {asksToRepeat} from './speech-gate.js';
 
@@ -90,5 +91,7 @@ export function lessonIntent(text,u,offer,paused=false){
   if(/^(?:건너뛰자|다음문제|넘어가|패스|다음|넘길래|잘모르겠어|모르겠어요|idontknow|skipplease|pleaseskip|next|pass)$/.test(t))return {action:'skip'};
   if(/^(?:힌트좀줘|도와줄래|helpme|help|힌트주세요|글로보기)$/.test(t))return {action:'hint'};
  }
+ // A request for direction is not a scored attempt.
+ if(u&&!u.final&&['test','scene','check','vocab','phonics'].includes(u.kind)&&!/^letsplay$/.test(t)&&ideaRequest(text))return {action:'hint'};
  return studyCommand(text,u);
 }

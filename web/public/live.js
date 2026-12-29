@@ -1,4 +1,5 @@
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
+import {ideaRequest,playingIdea} from './play-ideas.js';
 import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,resting,spokenPrompt,tutorCommand} from './landing.js';
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
 import {TALKY,picnicVoice,friendMedia,deviceVoice,friends as roster} from './friends.js';
@@ -833,10 +834,11 @@ function warmConversation(){
 function welcomeVoice(word,e,cmd){
  if(unit||book.round||busy||arithmetic(word,s.lang,line.math)||studyCommand(word,null)||
     /퀴즈|그림\s*찾|문제\s*내|quiz/i.test(word))return false;
- if(proposal&&lessonIntent(word,null,proposal))return false;
+ if(proposal&&lessonIntent(word,null,proposal)&&ideaRequest(word)!=='lead')return false;
  if(!line.math&&(cmd?.action==='restart'||cmd?.action==='switch'&&cmd.lang!=null&&cmd.buddy==null)){
   Mic.localAnswer(e.itemIds,false);
   stopAudio();proposal=null;paused=false;heard='';guide='';
+  if(cmd.action==='switch'&&playingIdea(line.landing?.stage))Mic.remember(word,line.text);
   const lang=cmd.lang??s.lang;
   const stage=cmd.picnic?'picnic':cmd.guided?(cmd.stage||'together'):cmd.lang===1?'englishChat':cmd.lang===0?'korean':null;
   const next=stage==='englishChat'?englishConversation(line.landing,s.buddy):stage?landingLine(stage,undefined,s.buddy):entryLine(lang,s.buddy);
@@ -965,15 +967,14 @@ async function handlePicnic(result,e){
  if(e)Mic.localAnswer(e.itemIds,false);
  if(result.kind==='leave'||result.kind==='alternative'){
   stopAudio();activity=null;picnicGame=null;picnicPaused=false;picnicAgain=false;
-  const text='좋아, 무슨 이야기를 할까?';
+  const text='놀이는 여기까지! 네 얘기를 듣고 있을게.';
   setLine({buddy:s.buddy,lang:s.lang,clip:null,phase:'chat',text,ko:'',examples:[],landing:{stage:'chat',topic:'hello'}});
-  draw();
   if(result.kind==='alternative'){
    const id=gameIds[(gameIds.indexOf(state.id)+1)%gameIds.length];
    proposal={action:'picnic',id,text:gameView(beginGame(id)).title+' 놀이 해 볼까?'};
-   return sayTeacher(proposal.text,false,false,'prompt');
+   draw();return sayTeacher(proposal.text,false,false,'prompt');
   }
-  return sayTeacher(text,false,false,'worksheet');
+  draw();return sayTeacher(text,false,false,'worksheet');
  }
  if(result.kind==='pause'){
   picnicPaused=true;stopAudio();draw();
@@ -1438,9 +1439,9 @@ async function handleLessonVoice(word,e,cmd){
   stopAudio();proposal=null;paused=false;
   if(unit&&!(await studyAction('leave',{},false,true)))return true;
   if(!Mic.listening)return true;
-  line={lang:s.lang,buddy:s.buddy,phase:'chat',clip:null,examples:[],...(s.immersion?
-   {text:'What shall we talk about?',ko:'무슨 얘기 할까?'}:{text:'좋아. 무슨 얘기 할까?',ko:'',landing:{stage:'chat',topic:'hello'}})};
-  guide='The learner prefers free conversation. You asked what to talk about. Follow their lead.';
+  setLine({lang:s.lang,buddy:s.buddy,phase:'chat',clip:null,examples:[],...(s.immersion?
+   {text:'Okay, I’m listening.',ko:'응, 듣고 있어.'}:landingLine('rest'))});
+  guide='Respect the decline. Listen without proposing another lesson or asking for a topic.';
   draw();sayTeacher(line.text,false,false,'prompt');return true;
  }
  if(act==='nextOffer'){
@@ -1550,7 +1551,7 @@ async function voiceEvent(e){
       }
       return;
      }
-     if(step?.line&&!step.credit){
+     if(step?.line&&!step.credit&&!playingIdea(step.line.landing?.stage)){
       cancelWait();voiceCue=null;problem='';
       if(welcomeVoice(word,e,null))return;
      }
@@ -1588,7 +1589,7 @@ async function voiceEvent(e){
     // the English choice game before the child has even met the teacher.
     const compact=word.replace(/[ .!?~]/g,'');
     if(!picnicGame&&!unit&&!book.round&&profile?.loggedIn&&guided(s)&&
-      /^(?:우리|토키야)?(?:같이)?(?:다른놀이하자|뭐하고놀까|뭐할까|놀이추천해줘|지난놀이이어서|이어서놀자|그림놀이하자)$/.test(compact)){
+      /^(?:우리|토키야)?(?:같이)?(?:지난놀이이어서|이어서놀자|그림놀이하자)$/.test(compact)){
      Mic.localAnswer(e.itemIds,false);
      const id=sceneGame(profile.picnic),game=gameView(beginGame(id));
      const lead=profile.picnic.within?profile.picnic.scene+' 그림을 이어서 만들어 보자. ':'';
@@ -1657,7 +1658,8 @@ async function voiceEvent(e){
       Mic.localAnswer(e.itemIds,false);await routeStudy({action:'picnic'},word,e);return;
      }
      if(/^(?:아니|아니야|싫어|안할래|다음에|no|no thanks)[.!? ]*$/i.test(word)){
-      Mic.localAnswer(e.itemIds,false);sayTeacher('좋아, 다른 이야기를 하자!');return;
+      Mic.localAnswer(e.itemIds,false);setLine({...landingLine('rest'),lang:s.lang,buddy:s.buddy,phase:'chat',clip:null});
+      draw();sayTeacher(line.text,false,false,'prompt');return;
      }
     }
     if(prompt&&!prompt.exam&&asksForTime(word)){
@@ -1884,7 +1886,7 @@ async function start(silent=false){
    // The local bilingual welcome already greeted this child. Keep a
    // topic-specific opening, but don't immediately say hello a second time.
    if(greetedChild&&greetedChild===profile.activeProfile&&['start','returning'].includes(data.line.landing?.stage)){
-    data.line={...data.line,text:'우리말로 편하게 얘기하자. 무슨 놀이가 좋아?'};
+    data.line={...data.line,text:'우리말로 편하게 얘기하자. 귀 쫑긋, 듣고 있어!'};
    }
    setLine(data.line);s.home=false;s.hint=0;journal.begin(data);draw();
    face.react('joy');

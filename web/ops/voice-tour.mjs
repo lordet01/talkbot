@@ -9,6 +9,7 @@ import {books} from '../public/readers.js';
 import {friends,TALKY,voiceDirection} from '../public/friends.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const touch=process.argv.includes('--touch');
+const ideas=process.argv.includes('--ideas');
 const published=process.argv.includes('--published');
 const familySetup=process.argv.includes('--family');
 const buildInfo=familySetup||process.argv.includes('--build-info');
@@ -177,7 +178,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(touch||rapport||voices||interests||compact||buildInfo);
+  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -330,12 +331,54 @@ try{
  assert.equal(clicks,beforeStart+1);
  assert.equal(await page.evaluate(()=>window.micStarts),1);
  assert.equal(await page.locator('#overlay').isVisible(),false);
- if(!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(touch){
+ if(ideas){
+  const speak=async(input,expected)=>{
+   const n=await page.evaluate(()=>voiceLog.length);
+   await say(input);
+   await page.waitForFunction(n=>voiceLog.length>n,n);
+   const answer=await page.evaluate(()=>voiceLog.at(-1));
+   assert.match(answer,expected,input);
+   await page.waitForFunction(t=>document.querySelector('.phrase')?.innerText===t,answer);
+   assert.equal(await page.locator('.voice-proposal').count(),0);
+   console.log(input,'→',answer);
+   return answer;
+  };
+  const first=await speak('뭐 할까?',/기차.*폭폭/);
+  assert.equal(await speak('다시',/기차/),first);
+  await speak('뭐 할까?',/공룡.*크앙/);
+  await speak('아니',/듣|들을/);
+  await speak('강아지가 좋아',/강아지/);
+  await speak('토키야, 우리 이제 뭐 하고 놀까?',/강아지.*멍멍/);
+  await speak('응',/강아지.*멍/);
+  await speak('멍멍',/강아지.*영어로/);
+  await speak('다른 거',/고양이/);
+  await speak('몰라',/야옹/);
+  await speak('네가 골라 줘',/삐빅/);
+  await speak('우리말로 얘기하자',/우리말/);
+  const play=await speak('심심해',/놀이|손|변신/);
+  assert.doesNotMatch(play,/[?？]|소풍|로봇/);
+  await speak('했어',/^[^a-z?？]+$/i);
+  assert.equal(await page.evaluate(()=>directions.length),0);
+  // Inject one deliberately unhelpful free reply. The next uncertain
+  // answer must be rescued locally rather than bounced back to the model.
+  await page.evaluate(()=>practiceQuestions.push('넌 뭐 하고 싶어?'));
+  await speak('나 오늘 일찍 일어났어',/넌 뭐 하고 싶어/);
+  await speak('잘 모르겠어',/놀이|손|변신/);
+  const prompts=await page.evaluate(()=>directions);
+  assert.equal(prompts.length,1);
+  assert.match(prompts[0],/질문을 돌려주거나/);
+  assert.equal((await growth()).total,0);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  await say('그만');
+  await wait('[data-do=start]');
+  assert.deepEqual(failures,[]);
+  console.log('Voice suggestions, alternatives, decline, imitation and recovery verified with simulated RTC.');
+ }else if(touch){
   const view=page.locator('.touch-play');
   const step=async n=>page.locator('.touch-play[data-step="'+n+'"]').waitFor({timeout:10500});
   const tiles=page.locator('.touch-tile');

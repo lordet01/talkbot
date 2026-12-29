@@ -3,7 +3,7 @@
 const ladder=[
  'Use 2–5 words. Offer two concrete alternatives. Accept pointing or one word.',
  'Use 3–6 words. Model a short phrase. Accept one key word.',
- 'Use 4–8 words. Recast a short sentence, then ask about one detail.',
+ 'Use 4–8 words. Recast a short sentence or respond to one detail.',
  'Use 5–10 words. Build on what happened or ask why, not both.',
  'Use 6–12 words. Invite a prediction, a reason or a different ending.'
 ];

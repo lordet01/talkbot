@@ -1,3 +1,4 @@
+import {ideaRequest} from './play-ideas.js';
 import {safetyRisk} from './safety.js';
 import {asksToRepeat} from './speech-gate.js';
 // Curated, original activities. Commands and correctness are deterministic.
@@ -114,7 +115,7 @@ export function gameInput(state,text){
  const raw=norm(text).replace(/^토키야/,'');
  const value=raw.replace(/(?:이요|이에요|이야|요)$/,'');
  if(/^(?:그만|그만해|그만할래|안할래|안할거야|나중에|다음에|다음에할래|안해|싫어|그냥얘기하자|그냥이야기하자|퀴즈그만|stop|skip|nothanks)$/.test(value))return {kind:'leave'};
- if(/^(?:다른거|다른놀이|바꿔줘|다른거하자|다른놀이하자|다른거할래|뭐하고놀까|뭐할까|somethingelse)$/.test(value))return {kind:'alternative'};
+ if(value==='바꿔줘'||ideaRequest(text))return {kind:'alternative'};
  if(/^(?:잠깐|잠깐만|기다려|기다려줘|잠시만|wait|pause)$/.test(value))return {kind:'pause'};
  if(/^(?:계속|이어서|다시시작|continue|resume)$/.test(value))return {kind:'resume'};
  if(/^(?:힌트|힌트줘|도와줘|모르겠어|몰라|help|helpme|idontknow)$/.test(value))return {kind:'hint'};

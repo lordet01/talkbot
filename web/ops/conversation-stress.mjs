@@ -32,6 +32,26 @@ async function group(name,run){
  }
  results.push(row);
 }
+// Ten interests x twelve ways of handing the decision to the teacher.
+// No free reply may be necessary, even with an unhelpful generator.
+await group('teacherLeads',async(s,ko,en,i,n)=>{
+ const request=['뭐 할까?','뭘 하지?','뭐 하고 놀까','우리 이제 뭐 할까','놀이 추천해 줘','너가 골라',
+  '토키야, 심심해','나랑 놀아줘','선생님이 정해 줘','토키가 골라 줘','What should we do?','You pick!'][n];
+ let calls=0;
+ const speak=text=>tell(s,text,async()=>{calls++;return {text:'넌 뭐 하고 싶어?'}});
+ await speak(ko+' 좋아');
+ const lead=await speak(request);
+ const demo=await speak(i%2?'응':'잘 모르겠어');
+ const next=await speak(i%3?'다른 거 하자':request);
+ const third=await speak('다른 놀이 없어?');
+ const end=await speak('싫어');
+ const lines=[lead,demo,next,third,end];
+ const valid=lead.landing?.topic===en&&demo.landing?.topic===en&&demo.landing?.stage==='demo'&&
+  [lead,next,third].every(l=>l.landing?.stage==='idea')&&
+  new Set([lead,next,third].map(l=>l.landing?.topic)).size===3&&
+  end.landing?.stage==='rest'&&!calls&&lines.every(l=>!l.count&&!/[?？]|소풍|영어로/.test(l.text));
+ return [[ko,request],lines.map(l=>l.text),valid];
+});
 // Synthetic preschool profile. Exercise the first voice exchange, a
 // self-paced picture break, and the next subject without a paid model.
 await group('preschoolReturn',async(s,ko,en,i,n)=>{

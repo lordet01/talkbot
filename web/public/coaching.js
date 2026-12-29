@@ -99,9 +99,9 @@ export function evidence({question,examples,value,assisted,elapsed,spoken,hidden
 }
 export function difficulty(level){
  return [
-  'Use two to five easy words and give a concrete either-or question. A one-word reply is enough.',
-  'Use one short, familiar question about a thing or action. Accept a phrase.',
-  'Ask one everyday what, who or where question, connected to the last reply. Encourage a short sentence.',
+  'Use two to five easy words. If offering a choice, name two concrete options. A one-word reply is enough.',
+  'Describe one familiar thing or action in a short phrase. Accept a phrase.',
+  'Build on the last reply with one everyday detail. Encourage a short sentence.',
   'Have a natural conversation. Follow one detail with a why, how or what-next question when it fits. Up to eight words.'
  ][level];
 }
