@@ -13,7 +13,8 @@ export function studyCommand(text,u){
   ['vocab',/^(영어)?(단어퀴즈|낱말퀴즈|단어놀이|단어맞히기|낱말놀이|단어공부|단어연습|어휘연습)(내줘|해줘|하자|할래)?$|^wordquiz$/],
   ['phonics',/^(파닉스|소리놀이|phonics)(해줘|하자|연습)?$/],
   ['scene',/^(영어)?(역할놀이|역할극|roleplay)(해줘|하자)?$/],
-  ['read',/^(영어)?책(읽어줘|읽자|읽기|보자)$|^readmeabook$/]
+  ['shelf',/^(?:다른|딴)(?:그림|영어)?책(?:으로|읽어줘|읽자|보자|추천해줘|골라줘)?$/],
+  ['read',/^(?:영어)?(?:그림책|책|동화책|동화)(?:을|를)?(?:읽어줘|읽어주세요|읽자|읽기|보자)$|^readmeabook$/]
  ])if(pattern.test(t))return {action};
  if(/^(?:readmeastory|readabook|readmeabookplease|책읽어주세요|영어책읽어주세요)$/.test(t))return {action:'read'};
  if(/^(영어)?블랙뷰티(읽어줘|읽자|읽기)$/.test(t))return {action:'read',id:'black-beauty'};

@@ -3,6 +3,7 @@ import {books} from './public/readers.js';
 import {placementItem,placementResult,placementProgress,startPlacement,advancePlacement} from './public/placement.js';
 import {nextPractice,nextReview,scorePractice,recordPractice,dueWords,reviewSummary,dueMode,spokenPosition} from './public/practice.js';
 import {safetyRisk} from './public/safety.js';
+import {declinesActivity} from './public/play-ideas.js';
 import {foreignScript} from './public/speech-gate.js';
 import {sceneCard,sceneTurn,supportive,stages} from './tutor.mjs';
 
@@ -79,10 +80,11 @@ function pick(choices,text){
  const n=clean(text);
  const index=spokenPosition(text);
  if(index>=0)return choices[index];
- const raw=text.trim().toLowerCase();
- if(/\b(?:no|not|never|isnt|dont|or|isn.t|doesn.t)\b|말고|않|아니/u.test(raw))return;
+ // A whole answer can itself be negative, e.g. “no chairs”.
  const exact=choices.find(c=>c===text||clean(c)===n&&n);
  if(exact)return exact;
+ const raw=text.trim().toLowerCase();
+ if(/\b(?:no|not|never|isnt|dont|or|isn.t|doesn.t)\b|말고|않|아니/u.test(raw))return;
  const phrases=choices.map(c=>clean(c).replace(/^(?:in|on|by|under|behind|beside) (?:a |the |my )?/,'').replace(/^(?:our|we|i) /,''));
  const matches=phrases.map((phrase,i)=>(' '+n+' ').includes(' '+phrase+' ')?i:-1).filter(i=>i>=0);
  if(matches.length===1){
@@ -215,6 +217,7 @@ function transition(p,t,a,now){
   if(mode!=='skip'&&(!value.trim()||foreignScript(value)))return {...t,notice:'잘 못 들었어. 다시 말해 줘.'};
   if(mode==='voice'&&a.uncertain)return {...t,notice:'잘 못 들었어. 다시 말해 줘.'};
   if(mode!=='skip'&&mode!=='choice'){
+   if(declinesActivity(value))return null;
    const help=safeAnswer(value);
    const label=clean(value);
    const emotionWord=(t.item?.word==='tired'&&/^(?:(?:i feel|i am|im) )?tired$/.test(label))||t.item?.choices.includes(label)||

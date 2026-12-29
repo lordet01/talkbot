@@ -11,6 +11,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const touch=process.argv.includes('--touch');
 const ideas=process.argv.includes('--ideas');
 const teacher=process.argv.includes('--teacher');
+const transitions=process.argv.includes('--transitions');
 const published=process.argv.includes('--published');
 const familySetup=process.argv.includes('--family');
 const buildInfo=familySetup||process.argv.includes('--build-info');
@@ -179,7 +180,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas||teacher);
+  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -332,12 +333,56 @@ try{
  assert.equal(clicks,beforeStart+1);
  assert.equal(await page.evaluate(()=>window.micStarts),1);
  assert.equal(await page.locator('#overlay').isVisible(),false);
- if(!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!transitions&&!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(teacher){
+ if(transitions){
+  // These are control utterances, never practice evidence. Check the
+  // outgoing requests as well as the panel, score and stored book state.
+  const actions=[];
+  page.on('request',req=>{
+   if(new URL(req.url()).pathname==='/api/english'&&req.method()==='POST')actions.push(req.postDataJSON().action);
+  });
+  const leave=async word=>{
+   await say(word);
+   await page.locator('.studio,.voice-proposal,.picnic-game').first().waitFor({state:'detached'});
+   await wait('.live .phrase');
+  };
+  const first=async()=>page.locator('.studio.test .learn-head span').filter({hasText:'1 / 15'}).waitFor();
+  const baseline=(await growth()).total;
+  await say('레벨 테스트 하자');await first();
+  await say('도와줘');await first();
+  await leave('안 할래');
+  await say('레벨 테스트 하자');await first();
+  await say('다른 거 하자');await wait('.voice-proposal');
+  assert.match(await page.locator('.voice-proposal').innerText(),/읽어/);
+  await leave('지금은 싫어');
+  await say('단어 퀴즈 내 줘');await wait('.studio.vocab');
+  await leave('하기 싫어');
+  console.log('Requests for help, to stop or to switch never advanced placement or submitted a quiz answer.');
+  await say('그림책 읽어 줘');await wait('.studio.read');
+  const title=()=>page.locator('.studio.read .learn-head strong').innerText();
+  const firstTitle=await title();
+  await page.evaluate(()=>window.say('잠깐만'));
+  await say('다른 책 읽어 줘');await wait('.studio.shelf .voice-offer');
+  const otherTitle=await page.locator('.learn-book').filter({hasText:'오늘의 책'}).locator('strong').innerText();
+  assert.notEqual(otherTitle,firstTitle);
+  await say('책 읽어 줘');await wait('.studio.read');
+  assert.equal(await title(),otherTitle);
+  await leave('안 읽을래');
+  console.log('Continued with the selected alternative, then stopped the book.');
+  await say('동물 소리 놀이');await wait('.picnic-game[data-game=animal]');
+  await say('잘 모르겠어');await wait('.picnic-game[data-game=animal]');
+  await leave('안 하고 싶어');
+  assert.deepEqual(actions.filter(a=>['answer','skip','talk'].includes(a)),[]);
+  assert.equal((await growth()).total,baseline);
+  assert.equal((await growth()).weekly.games,0);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+  console.log('Game help and refusal preserved progress. No taps after start.');
+ }else if(teacher){
   const hear=async(input,expected,selector='.phrase')=>{
    const n=await page.evaluate(()=>voiceLog.length);
    await say(input);
@@ -1037,14 +1082,24 @@ try{
   await say('응');
   await wait('.picnic-game');
   for(let n=1;n<=3;n++){
-   const answers=[['apple','put it in'],['train','park'],['dog']][n-1];
+   const [game,answers]=[['basket',['apple','put it in']],['toy',['train','park']],['clothes',['umbrella','hat']]][n-1];
+   await wait('.picnic-game[data-game="'+game+'"]');
    for(const [i,answer] of answers.entries()){
     await say(answer);
     if(i<answers.length-1)await page.locator('.picnic-stage-text span').filter({hasText:(i+2)+' /'}).waitFor();
    }
-   await page.locator('.picnic-strip').filter({hasText:n===3?'공원 도착':'소풍 준비'}).waitFor();
+   // During the celebration the strip still shows the completed scene.
+   await page.locator('.picnic-strip[aria-label^="소풍 준비 그림 조각 '+n+'/3"]').first().waitFor();
    const p=await (await page.request.post(origin+'/api/session',{headers,data:{}})).json();
    assert.equal(p.picnic.total,n);
+   if(n===3){
+    assert.equal(p.picnic.scene,'공원 도착');
+    await page.locator('.picnic-result').filter({hasText:'소풍 준비 그림 완성'}).waitFor();
+    assert.equal(await page.locator('.sample-panel').count(),0);
+    const messages=await page.evaluate(()=>voiceLog.length);
+    await page.waitForTimeout(8500);
+    assert.equal(await page.evaluate(()=>voiceLog.length),messages,'no unsolicited English sample during a reward');
+   }
    if(n<3){await say('응');await wait('.picnic-game');}
   }
   if(process.env.PICNIC_SCREENSHOT){
@@ -1068,8 +1123,9 @@ try{
   await page.waitForFunction(async()=>{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','X-Dorani':'web'},body:'{}'});return (await r.json()).picnic.wear==='hat'});
   await say('소풍놀이 하자');
   await wait('.picnic-game');
-  await say('umbrella');
-  await page.locator('.picnic-result').filter({hasText:'비 오는 날'}).waitFor();
+  await wait('.picnic-game[data-game=hide]');
+  await say('under the tree');
+  await page.locator('.picnic-result').filter({hasText:'숨바꼭질'}).waitFor();
   const capped=(await (await page.request.post(origin+'/api/session',{headers,data:{}})).json()).picnic;
   assert.equal(capped.total,3);
   assert.equal(capped.today,3);
@@ -1155,8 +1211,8 @@ try{
   await say('Yes, of course!');
   await wait('.voice-proposal');
   await say('아니, 그냥 얘기하자');
-  await wait('.sample');
-  assert.match(await page.locator('.sample-copy b').first().innerText(),/…/);
+  await page.locator('.voice-proposal').waitFor({state:'detached'});
+  assert.equal(await page.locator('.sample').count(),0,'no forced prompt after a refusal');
   const q=['What is your favorite animal?','What colour is your cat?','Where should we sit?',
    'What fruit do you like?','What would you like to drink?','What is your favorite animal?',
    'What colour is your cat?','Where should we sit?','What fruit do you like?'];
@@ -1166,6 +1222,10 @@ try{
   for(const [i,answer] of turns.entries()){
    await say(answer);
    await page.locator('.phrase').filter({hasText:q[i]}).waitFor();
+   if(i===0){
+    await wait('.sample');
+    assert.match(await page.locator('.sample-copy b').first().innerText(),/…/);
+   }
    if(i===3){
     const cue=await page.locator('.sample-copy b').first().innerText();
     assert.match(cue,/^[A-Za-z’'-]+$/);

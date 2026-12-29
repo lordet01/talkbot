@@ -54,7 +54,10 @@ export const leadDirection='먼저 답하고, 아이가 맡기면 네가 한 가
 export const undecided=text=>/^(?:나|난|나도|나는)?(?:잘)?(?:몰라|모르겠어|모르겠는데|글쎄|글쎄다|음+|idontknow)(?:요)?$/.test(clean(text));
 // Only whole decision requests. Do not treat an instruction in a story
 // or a request for translation as consent to start a lesson.
-export const asksForHelp=text=>undecided(text)||/^(?:토키야)?(?:어려워|모르겠어|도와줘|어떻게해|어떻게하면돼|뭐하면돼|뭐라고(?:말해|할까|해야돼|해야해|하지|하면돼|말하면돼|말하지)|어떻게(?:대답해|말해|말하면돼)|예시(?:를)?(?:보여줘|들려줘)|힌트(?:좀)?(?:줘)?|helpme)(?:요)?$/.test(clean(text));
+// These are whole requests to end the current activity. A bare "no" or
+// "아니" can be a meaningful answer in a lesson or story.
+export const declinesActivity=text=>/^(?:토키야|선생님)?(?:나|난|나는)?(?:이제|지금은|오늘은|그냥)?(?:이거|이건|그거|그건|공부|수업|영어|퀴즈|놀이|게임|책)?(?:는|은|을|를)?(?:싫어|그만하고싶어|하기싫어|읽기싫어|안할래|안해|안할거야|안하고싶어|안읽을래|하지마|하지말자|나중에|다음에|쉬고싶어|대화만하자|그냥얘기하자|그냥이야기하자|그냥대화하자|notnow|nothanks|idontwantto)(?:요)?$/.test(clean(text));
+export const asksForHelp=text=>undecided(text)||/^(?:토키야)?(?:어려워|모르겠어|도와줘|도와주세요|도와줄래|어떻게해|어떻게하면돼|뭐하면돼|뭐라고(?:말해|할까|해야돼|해야해|하지|하면돼|말하면돼|말하지)|어떻게(?:대답해|말해|말하면돼)|예시(?:를)?(?:보여줘|들려줘)|힌트(?:좀)?(?:줘)?|helpme)(?:요)?$/.test(clean(text));
 export const handsOver=text=>/^(?:토키야)?(?:그냥)?(?:(?:네가|너가|니가|토키가|선생님이|쌤이|너|토키)(?:좀|먼저)?(?:해|해봐|해줘|골라|골라봐|골라줘|정해|정해봐|정해줘|알려줘|보여줘|말해봐|말해줘)|아무거나|뭐든지|알아서해줘|추천해줘|하나골라줘|골라줘|정해줘|youchoose|youpick)(?:요)?$/.test(clean(text));
 export const bounces=text=>/^(?:좋아|그럼|그래|응|그렇구나|알겠어)*(?:우리|이제|너는|넌|같이|오늘|무슨|어떤|무엇을|뭐|뭘|놀이|얘기|이야기|를|가|하고|하면서)+(?:할까|하고싶어|할래|해볼까|놀까|놀래|좋아|좋을까|싶어)(?:요)?$/.test(clean(text));
 

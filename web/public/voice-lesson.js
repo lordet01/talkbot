@@ -1,4 +1,4 @@
-import {asksForHelp,handsOver,ideaRequest} from './play-ideas.js';
+import {asksForHelp,declinesActivity,handsOver,ideaRequest} from './play-ideas.js';
 import {studyCommand} from './study.js';
 import {asksToRepeat} from './speech-gate.js';
 
@@ -15,6 +15,9 @@ function bookChoice(s,books){
  const opt=s.replace(/^(?:the|number)/,'').replace(/(?:이야|이요|주세요|읽어줘|please)$/,'');
  const index=ordinal.findIndex(re=>re.test(opt)||re.test(opt.replace(/(?:번|번째|번째책|번책|one)$/,'')));
  if(index>=0)return books[index];
+ // Some titles end with an imperative (책을 읽어 줘).
+ const exact=books.find(b=>[normal(b.title),normal(b.ko)].includes(s));
+ if(exact)return exact;
  const title=s.replace(/(?:읽어줘|들려줘|please)$/,'');
  return books.find(b=>[normal(b.title),normal(b.ko)].includes(title));
 }
@@ -62,6 +65,11 @@ export function needsConfirmation(input,uncertain){
 export function lessonIntent(text,u,offer,paused=false){
  const t=normal(text);
  if(!t)return null;
+ if((u||offer)&&declinesActivity(text))return {action:'decline'};
+ const reading=['shelf','read','check'].includes(u?.kind)||offer?.action==='read';
+ const otherBook=/^(?:다른|딴)/.test(t)&&studyCommand(t,null)?.action==='shelf'||
+  reading&&/^(?:이거|이책|그거)말고(?:다른책(?:읽어줘)?)?$/.test(t);
+ if(otherBook)return {action:offer?.action==='shelf'&&u?.kind==='shelf'?'alternative':'shelf'};
  if(pause.test(t)&&(offer||u))return {action:'pause'};
  if(asksToRepeat(text))return {action:offer?'offerAgain':'replay'};
  if(repeat.test(t)||slow.test(t)||paused&&goOn.test(t)){
@@ -75,15 +83,16 @@ export function lessonIntent(text,u,offer,paused=false){
   if(offer.action==='picnic'&&/^소리놀이(?:해줘|하자|할래)?$/.test(t))return {action:'clarifySound'};
   if(offer.action==='picnic'&&offer.id==='animal'&&/^(?:동물|동물이요|동물로)$/.test(t))return {action:'picnic',id:'animal'};
   if(offer.action==='shelf'&&u?.kind==='shelf'){
-   if(other.test(t)||ideaRequest(text)==='another'||t==='이책말고다른책')return {action:'alternative'};
+   if(other.test(t)||ideaRequest(text)==='another')return {action:'alternative'};
    if(asksForHelp(text)||handsOver(text)||ideaRequest(text)==='lead')return {action:'bookModel'};
   }
-  if(t==='다른책')return {action:'shelf'};
   if(other.test(t))return {action:'alternative'};
   if(no.test(t)||/^(?:아니|아뇨|싫어|안할래|다음에|그만할래|그건싫어|noidont|idontwant|notnow)/.test(t))return {action:'decline'};
   if(yes.test(t)||goOn.test(t)||/^(?:네|응|웅|어|그래|좋아)(?:그래|같이하자|할래|해보자|해볼래|좋아요|가자|읽어보자|해줘)$/.test(t))return {action:offer.action==='shelf'?'read':offer.action,id:offer.id};
   if(u?.kind==='shelf'){
    const b=bookChoice(t,u.books);
+   if(!b&&/^(?:영어)?(?:그림책|책|동화책|동화)(?:읽어줘|읽어주세요|읽자|읽기|보자)$/.test(t))
+    return {action:'read',id:offer.id};
    if(b)return {action:'read',id:b.id};
   }
  }
@@ -95,12 +104,18 @@ export function lessonIntent(text,u,offer,paused=false){
   if(/^(?:다음|다음으로|넘겨줘|다음장으로|next|yes|응|네)$/.test(t))return {action:'forward'};
   if(other.test(t))return {action:'shelf'};
  }
+ if(u&&!offer&&!u.final&&['test','scene','check','vocab','phonics'].includes(u.kind)&&
+    (ideaRequest(text)==='another'||/^(?:이거말고|그거말고|다른거하고싶어|바꿔줘)$/.test(t)))
+  return {action:'changeActivity'};
  if((u?.kind==='feedback'||u?.final)&&/^(?:다음|다음놀이|건너뛰기|다른거|넘어가자|몰라|모르겠어|next|skip)$/.test(t))return {action:'nextOffer'};
  if(['test','vocab','phonics','check','scene'].includes(u?.kind)&&!u.final){
+  // A displayed word like “next” is a valid answer. Keep explicit skip
+  // requests available and do not treat longer instructions as choices.
+  if(u.choices?.some(choice=>typeof choice==='string'&&normal(choice)===t))return {action:'answer'};
   // A request for help is neither an answer nor permission to skip.
   // Show the hint once, then say the public cue slowly without grading.
   if(asksForHelp(text)||handsOver(text))return {action:u.help?'slow':'hint'};
-  if(/^(?:건너뛰자|다음문제|넘어가|패스|다음|넘길래|skipplease|pleaseskip|next|pass)$/.test(t))return {action:'skip'};
+  if(/^(?:건너뛰자|다음문제|다른문제|넘어가|패스|다음|넘길래|skipplease|pleaseskip|next|pass)$/.test(t))return {action:'skip'};
   if(/^(?:힌트좀줘|도와줄래|helpme|help|힌트주세요|글로보기)$/.test(t))return {action:'hint'};
  }
  // A request for direction is not a scored attempt.

@@ -58,6 +58,18 @@ async function fixture(t,offline=false){
  return {login,profile,send,restart};
 }
 
+test('a late refusal arriving as an answer leaves the exam with no credit or lost position',async t=>{
+ const {login}=await fixture(t);
+ const {act}=await login('a');
+ const first=await act('test');
+ const left=await act('answer',{mode:'text',input:'이거 안 할래'});
+ assert.equal(left.unit,null);
+ assert.deepEqual(left.growth,first.growth);
+ const resumed=await act('test');
+ assert.equal(resumed.unit.id,first.unit.id);
+ assert.equal(resumed.unit.progress.done,0);
+});
+
 test('diagnostic keys stay private, invalid input leaves the trial open, study contains no child transcript',async t=>{
  const {login,profile,send}=await fixture(t);
  for(const path of ['/placement.js','/practice.js','/readers.js'])await send(path,undefined,'',404);

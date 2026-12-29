@@ -54,7 +54,7 @@ test('a pause is reversible and a free response cannot confirm a new activity',(
  const shelf={kind:'shelf',books:books.slice(0,3)};
  const o=prompt(placed,shelf);
  for(const text of ['두 번째','2번','second one','Peekaboo Moon'])assert.equal(lessonIntent(text,shelf,o).id,books[1].id);
- assert.equal(lessonIntent('이 책 말고',shelf,o),null);
+ assert.equal(lessonIntent('이 책 말고',shelf,o).action,'alternative');
  assert.equal(lessonIntent('yes',shelf,o).id,books[0].id);
  assert.equal(needsConfirmation('One',true),true);
  assert.equal(needsConfirmation('Number one.',true),false);

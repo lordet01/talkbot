@@ -645,7 +645,7 @@ function practice(value,cmd){
 // a hint is never a submitted answer or a transcript.
 let support=initialSupport(),clips=[],prompt=null,lessonTrack=null,cancelWait=()=>{},saveQueue=Promise.resolve();
 function preparePrompt(){
- const owner=s.home||puzzle||proposal||book.round||recap||picnicGame?null:unit||line;
+ const owner=s.home||puzzle||proposal||book.round||recap||picnicGame||picnicResult?null:unit||line;
  if(prompt?.owner===owner&&owner){if(lessonTrack)endSample();return}
  cancelWait();
  if(lessonTrack)endSample();
@@ -1451,6 +1451,12 @@ async function handleLessonVoice(word,e,cmd){
   guide='Respect the decline. Listen without proposing another lesson or asking for a topic.';
   draw();sayTeacher(line.text,false,false,'prompt');return true;
  }
+ if(act==='changeActivity'){
+  // Leave without submitting, scoring or accepting the suggested replacement.
+  const from=unit.kind==='check'?'read':unit.review?'review':unit.kind;
+  if(await studyAction('leave',{},false,true))suggest('',from);
+  return true;
+ }
  if(act==='nextOffer'){
   const after=afterLesson(unit);
   if(await studyAction('leave',{},false,true))suggest(after);
@@ -1995,7 +2001,8 @@ async function studyAction(action,params={},continuous=false,silent=false){
     if(unit?.kind==='care'&&callAtStart){
      speakLocally(unit.ko,'study','ko-KR');
     }else if(Mic.listening){
-     if(['hub','report','shelf'].includes(unit?.kind))suggest();
+     if(unit?.kind==='shelf'&&['read','check'].includes(prior?.kind))suggest('',prior.id);
+     else if(['hub','report','shelf'].includes(unit?.kind))suggest();
      else if(unit||data.line)playLesson({continuous:unit?.kind==='read'&&['read','today','forward'].includes(action),translate:action==='hint'});
     }else if((data.line||unit?.say)&&(s.auto||continuous)&&(!unit?.notice||unit?.kind==='test'&&prior?.id!==unit?.id)&&action!=='hint'){
      playLesson({continuous:continuous&&unit?.kind==='read'});

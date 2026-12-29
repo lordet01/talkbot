@@ -38,6 +38,8 @@ function voiceView(state){
 function lessonCredit(data,task,before,result){
  if(data.action!=='answer'||data.mode==='skip')return;
  const next=result.task;
+ // A refusal may arrive through an older client's answer path.
+ if(!next)return;
  if(task.kind==='scene'&&next.kind==='scene'&&next.index>task.index)return 'play';
  if(next.kind==='feedback'){
    if(task.kind==='check')return 'book';
