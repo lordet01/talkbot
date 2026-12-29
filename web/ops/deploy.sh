@@ -23,7 +23,13 @@ esac
 sh web/ops/check.sh
 if test "${1:-}" = --publish-main; then
   test "$(git -C "$repo" rev-parse refs/heads/main)" = "$commit"
-  git -C "$repo" push origin "$commit:refs/heads/main"
+  # A verified commit may already be on main (for example on a redeploy).
+  # Avoid requesting write credentials for a no-op. Still check the live
+  # remote before activation and again after public verification.
+  tip=$(git -C "$repo" ls-remote origin refs/heads/main)
+  if test "${tip%%[[:space:]]*}" != "$commit"; then
+    git -C "$repo" push origin "$commit:refs/heads/main"
+  fi
   check_remote() {
     tip=$(git -C "$repo" ls-remote --exit-code origin refs/heads/main)
     test "${tip%%[[:space:]]*}" = "$commit" || { echo 'Remote main moved. Check its new tip before deployment.' >&2; exit 1; }
