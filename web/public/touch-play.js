@@ -21,7 +21,10 @@ export function playOpportunity(landing,turns,previous,age){
  if(!card||turns<(young?3:4)||previous===card.word)return null;
  const practiced=['phrase','practised'].includes(landing.stage);
  const modelled=['meaning','word'].includes(landing.stage);
- if(!practiced&&!modelled)return null;
+ // A preschooler who joined a demonstration with short replies can
+ // continue with pictures during a pause, without an English quiz.
+ const joined=young&&landing.stage==='played';
+ if(!practiced&&!modelled&&!joined)return null;
  return {word:card.word,wait:practiced?3200:young?4500:7600};
 }
 export function playWord(topic){return picture(topic)?.word}

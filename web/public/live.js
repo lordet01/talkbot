@@ -1,6 +1,6 @@
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {ideaRequest,playingIdea} from './play-ideas.js';
-import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,repairQuestion,resting,spokenPrompt,tutorCommand} from './landing.js';
+import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,firstPlay,repairQuestion,resting,spokenPrompt,tutorCommand} from './landing.js';
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
 import {TALKY,picnicVoice,friendMedia,deviceVoice,friends as roster} from './friends.js';
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
@@ -1920,7 +1920,7 @@ async function start(silent=false){
    // The local bilingual welcome already greeted this child. Keep a
    // topic-specific opening, but don't immediately say hello a second time.
    if(greetedChild&&greetedChild===profile.activeProfile&&['start','returning'].includes(data.line.landing?.stage)){
-    data.line={...data.line,text:'우리말로 편하게 얘기하자. 귀 쫑긋, 듣고 있어!'};
+    data.line={...data.line,text:firstPlay(data.line.landing.stage,data.line.buddy)};
    }
    setLine(data.line);s.home=false;s.hint=0;journal.begin(data);draw();
    face.react('joy');

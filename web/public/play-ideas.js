@@ -25,20 +25,37 @@ const plays={
  rainbow:['손가락으로 커다란 무지개를 그려 보자. 쓱쓱!','빨간 줄 옆에 노란 줄도 쓱!'],
  book:['그림책 놀이 하자. 손바닥을 책처럼 펼쳐 봐!','책장을 살짝 넘길게. 팔락!']
 };
+// Story requests get one tiny scene with an audible role for the child.
+// Continue using the same imitation, alternative and opt-out paths as play.
+const stories={
+ train:'오늘은 꼬마 기차 이야기야. 터널에 들어가면 같이 폭폭! 칙칙!',
+ dinosaur:'아기 공룡이 알을 깨고 나왔어. 첫인사는 크앙! 같이 해 보자.',
+ cat:'상자 안에서 야옹! 아기 고양이한테 야옹 하고 인사하자.',
+ dog:'강아지가 꼬리를 흔들며 다가왔어. 멍멍 하고 인사하자!',
+ bunny:'풀숲에서 긴 귀가 쏙! 두 손으로 토끼 귀를 만들어 보자.',
+ car:'꼬마 자동차가 달려와. 내가 부릉 하면 너는 빵빵!'
+};
 export const playingIdea=stage=>stage==='idea'||stage==='demo';
 const hasPlay=k=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(plays,k);
-export function ideaLine(stage,topic){
+export function ideaLine(stage,topic,story=false){
  if(!playingIdea(stage)||!hasPlay(topic))return null;
- return {text:plays[topic][stage==='idea'?0:1],ko:'',examples:[],landing:{stage,topic}};
+ const scene=story&&stage==='idea'&&Object.prototype.hasOwnProperty.call(stories,topic)&&stories[topic];
+ return {text:scene||plays[topic][stage==='idea'?0:1],ko:'',examples:[],landing:{stage,topic}};
 }
 const clean=text=>text.normalize('NFKC').toLowerCase().replace(/[^\p{L}0-9]/gu,'');
 // Match complete utterances, not fragments in "뭐 먹을까", "뭐 할까를 영어로"
 // or "놀이 말고 그냥 얘기하자". "뭐 해?" asks what the teacher is doing.
+const topicPrompt=/^(?:(?:무슨|어떤|뭔|뭐|우리)?(?:주제(?:를|로)?(?:얘기|이야기|말)|얘기|이야기|주제)(?:를|로)?(?:할까|해볼까|나눌까|나눠볼까|하지|할래|할지몰라|할지모르겠어|추천해줘|정해줘|골라줘)|(?:(?:네가|너가|니가|선생님이|토키가)(?:먼저)?|재밌는|재미있는)(?:얘기|이야기)(?:좀|하나)?해줘)(?:요)?$/;
 export function ideaRequest(text){
- const t=clean(text)
+ const raw=clean(text);
+ if(/^(?:나|난|우리)?(?:이제)?그냥(?:얘기|이야기|대화)(?:만)?(?:할래|하자|하고싶어)(?:요)?$/.test(raw))return null;
+ const t=raw
   .replace(/^(?:토키선생님|토키쌤|토키야|토끼야|토키(?!가)|선생님(?!이)|우리|이제|지금|그럼|그러면|오늘은?|이번엔?|다음엔|다음에?는?|같이|함께|음|근데|저기|그냥|talky)+/,'')
   .replace(/^(?:나)?심심(?:해|한데)(?=뭐|우리)/,'').replace(/^우리/,'')
   .replace(/^(뭐할까|뭐하지|뭐하고놀까)\1$/,'$1');
+ if(topicPrompt.test(t))return 'story';
+ if(/^(?:(?:나|난|나는)?(?:아무생각(?:이)?없어|할말(?:이)?없어|뭐할지몰라|뭐하고놀지(?:몰라|모르겠어)|심시매)|뭐가(?:재미있|재밌)(?:어|을까|어요|니)|(?:재미있는|재밌는)(?:거|놀이)(?:없어|없나|있어)|(?:내가|나는)?(?:무슨|어떤)?(?:말|얘기|이야기)(?:을|를)?해야될지모르겠어)(?:요)?$/.test(t)||
+    /^(?:토키야|선생님)?(?:우리)?오늘은?(?:우리)?(?:뭐|모)해(?:요)?$/.test(raw))return 'lead';
  if(/^(?:그거말고|그건말고|말고|아니)?(?:다른(?:거|걸로|놀이|게임|거뭐있어)|딴거|또뭐있어|또뭐할까|somethingelse|whatelse)(?:하자|할래|해줘|할까|없어|없니|추천해줘)?(?:요)?$/.test(t))return 'another';
  if(/^(?:난|나는|나|넌|너는|너랑|나랑)?(?:뭐|모|뭘|무엇을)(?:할까|부터할까|해볼까|하면좋을까|할래|하지|할지모르겠어|할지추천해줘|할지골라줘|할건데|놀까|놀지|놀래|하고싶어|할수있어|(?:하고|하면서|하며)(?:같이)?놀(?:까|지|래)|할거야)(?:요|나)?$/.test(t)||
     /^(?:어떤|무슨|뭔|뭐)(?:놀이|게임|얘기|이야기)(?:를|로)?(?:할까|해볼까|하지|할래|있어|하면좋을까|할수있어)(?:요)?$/.test(t)||
@@ -48,7 +65,7 @@ export function ideaRequest(text){
     /^(?:what(?:shall|should|can|do)we(?:do|play)(?:next|now|today)?|imbored|iambored|youchoose|youpick|letsplay)$/.test(t))return 'lead';
  return null;
 }
-export const leadDirection='먼저 답하고, 아이가 맡기면 네가 한 가지를 골라 바로 보여 줘. 아이가 한 말에서 짧은 예시나 다음 행동 하나를 보태. 질문을 돌려주거나 취향, 이유, 다음 할 일을 캐묻지 마. 거절하면 멈춰.';
+export const leadDirection='먼저 답해. 아이가 머뭇거리거나 맡기면 네가 고른 짧은 장면부터 시작해. 소리나 동작 하나를 직접 시범 보여 줘. 아이가 한 말에서 짧은 예시나 다음 행동 하나를 보태. 질문을 돌려주거나 취향, 이유, 다음 할 일을 캐묻지 마. 거절하면 멈춰.';
 // A non-answer after an open-ended prompt is a request for help, not
 // permission to start a quiz. Never reinterpret "몰라" during an exercise.
 export const undecided=text=>/^(?:나|난|나도|나는)?(?:잘)?(?:몰라|모르겠어|모르겠는데|글쎄|글쎄다|음+|idontknow)(?:요)?$/.test(clean(text));
@@ -64,6 +81,7 @@ export const bounces=text=>/^(?:좋아|그럼|그래|응|그렇구나|알겠어)
 // Keep the last few suggestions in the existing, call-local conversation.
 // A saved preference or current play subject wins once, not on every retry.
 const owners=new Map(Object.entries(plays).flatMap(([key,lines])=>lines.map(s=>[s,key])));
+for(const [key,line] of Object.entries(stories))owners.set(line,key);
 const rotation=['train','dinosaur','cat','robot','dog','car','bunny','music','rocket','ball'];
 export function pickIdea(line,recent,request,subject){
  // Count distinct activities, not turns. A demo or follow-up shouldn't
@@ -76,6 +94,12 @@ export function pickIdea(line,recent,request,subject){
   if(used.size>=7)break;
  }
  const key=subject==='rabbit'?'bunny':subject;
- if(request==='lead'&&hasPlay(key)&&!used.has(key))return key;
+ if(request==='lead'&&line.landing?.stage==='returning'&&!hasPlay(key)&&!used.has('cat'))return 'cat';
+ const follow=request==='lead'||request==='story'&&Object.prototype.hasOwnProperty.call(stories,key);
+ if(follow&&hasPlay(key)&&!used.has(key))return key;
+ if(request==='story'){
+  const scene=Object.keys(stories).find(k=>k!==key&&!used.has(k));
+  if(scene)return scene;
+ }
  return rotation.find(k=>k!==key&&!used.has(k));
 }

@@ -129,13 +129,20 @@ function salutation(t){
  if(/^(?:hi+|hello+|하이+|헬로우?|헬루)(?:hi|hello|teacher|there)?$/.test(plain))return named?'namedWave':'wave';
  if(named&&!plain)return 'called';
 }
-// For non-readers, model the current game once and wait. No answer,
-// practice credit or implicit permission to move to English on silence.
+// A name greeting may have already played locally. Keep the play cue
+// identical whether or not that optional greeting was available.
+export function firstPlay(stage,buddy=TALKY){
+ const again=stage==='returning';
+ const move=buddy===TALKY?(again?'토끼 귀를 살랑살랑 흔들자!':'두 손으로 토끼 귀를 쫑긋!'):
+  (again?'내가 짝 하면 너는 짝짝!':'손뼉을 같이 짝짝!');
+ return '우리말로 편하게 놀자. '+move;
+}
+// Give a non-reader one demonstration, then wait without scoring.
 export function openingHint(line){
  const stage=line?.landing?.stage;
  if(stage==='interest'||stage==='interestHello'||stage==='interestPlay')return '같이 해 보고 싶으면 응 하고 말해 줘. 듣기만 해도 좋아.';
- if(stage==='returning')return '그냥 안녕, 하고 불러도 좋아. 천천히 기다릴게.';
- if(stage==='start')return '그냥 안녕, 하고 나를 불러도 돼!';
+ if(stage==='returning'||stage==='start')return line.buddy===TALKY?
+  '내 귀가 쏙 숨었다가, 까꿍! 손으로만 해도 돼.':'내가 먼저 해 볼게. 짝, 짝짝! 듣기만 해도 돼.';
  if(stage==='gesture')return '그냥 안녕 하고 말해도 돼.';
  if(opening(stage)||stage==='again'||stage==='notice')return '같이 하고 싶으면 응 하고 말해 줘. 듣기만 해도 좋아.';
 }
@@ -355,8 +362,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
  const game=rabbit?'토끼 인사':'손뼉 인사';
  const line=(text,...samples)=>({text,ko:'',examples:[],landing:{stage,topic},samples});
  switch(stage){
-  case 'start':return line('안녕! 난 영어 선생님 '+name+'야. 우리말로 편하게 얘기하자!');
-  case 'returning':return line('또 만났네! 영어 선생님 '+name+'야. 오늘도 우리말로 편하게 놀자!');
+  case 'start':case 'returning':return line((stage==='start'?'안녕! 난 ':'또 만났네! ')+'영어 선생님 '+name+'야. '+firstPlay(stage,buddy));
   case 'korean':return line('응, 우리말로 얘기하자. 네 얘기를 듣고 있어.');
   case 'japanese':return line('こんにちは！会えてうれしいな。');
   case 'mandarin':return line('你好！很高兴见到你。');
@@ -371,7 +377,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'landed':return line('나비가 꽃에 살포시 앉았구나! 우리도 손을 살짝 모아 보자.');
   case 'shareSnack':return line('같이 먹으면 더 맛있겠다! 엄마한테도 한 입 줄까?');
   case 'trainPlay':return line('칙칙폭폭! 기차에 탔어. 첫 정거장은 바닷가야!');
-  case 'busy':return line(rabbit?'네 얘기를 들으려고 두 귀를 쫑긋하고 있었어!':'네 얘기를 듣고 있어. 불러 줘서 반가워!');
+  case 'busy':return line(rabbit?'네 얘기를 들으려고 귀를 세웠어. 같이 쫑긋!':'네 얘기를 듣고 있었어. 손뼉으로 인사하자. 짝짝!');
   case 'compliment':return line('고마워! 부끄러워서 내 볼이 발그레해졌어.');
   case 'back':return line('돌아왔구나! 다시 만나서 반가워. 손바닥 짝!');
   case 'friend':return line('좋아, 우리 친구 하자! 나는 '+name+' 선생님이야.');
@@ -388,7 +394,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'clarify':return line('궁금한 낱말만 들려줘. 예를 들면 사과!');
   case 'ears':return line('내 긴 귀는 작은 소리도 잘 듣게 도와줘. 쫑긋!');
   case 'meet':return line('안녕, 반가워! '+name+' 선생님이 먼저 '+game+' 할게! '+(rabbit?'쫑긋!':'짝짝!'));
-  case 'called':return line('안녕! '+name+' 선생님 여기 있어. 내가 먼저 '+game+' 할게!');
+  case 'called':return line('안녕! '+name+' 선생님 여기 있어. '+(rabbit?'나처럼 귀를 쫑긋!':'같이 손뼉을 짝짝!'));
   case 'wave':return line(rabbit?'안녕! 토키 선생님이 손으로 토끼 귀를 만들게. 쫑긋!':'안녕! '+name+' 선생님이랑 손뼉 인사 하자. 짝짝!');
   case 'namedWave':return line(rabbit?'안녕! 토키 선생님 귀가 쫑긋! 두 손으로도 할 수 있어.':'안녕! '+name+' 선생님을 불렀구나. 손뼉 인사 해 볼까?');
   case 'who':return line('난 '+(rabbit?'호주에서 온 토끼 ':'')+'영어 선생님 '+name+'야. 내가 먼저 '+game+' 할게!');
@@ -453,8 +459,11 @@ export function landingTurn(line,text,cmd,recent=[]){
   .replace(/공뇽(?=이|을|할|좋|조아|$)/g,'공룡').replace(/조아(해|요|해요)?$/,'좋아$1')
   .replace(/^우야(?=토끼|토키)/,'우와').replace(/^(나|난|조금|좀)?뿌끄러워(요)?$/,'$1부끄러워$2')
   .replace(/영어로모야$/,'영어로뭐야').replace(/시퍼$/,'싶어')
+  .replace(/^(?:나|난)?(?:이거|그거|하기|하기가|놀기)?(?:시러|시로|실어)(?:요)?$/,'싫어')
   .replace(/^영어(?:는|를|가|란|랜|린)?시러(?:요)?$/,'영어싫어').replace(/^해써$/,'했어');
  const {stage}=active||{};
+ const arrival=stage==='start'||stage==='returning';
+ const social=arrival||opening(stage)||['back','busy','near','compliment','friend','ears','again'].includes(stage);
 
  // A request for a suggestion is not assent to a pending lesson. The last
  // child turn can refresh a free-chat subject, never a disowned one.
@@ -466,6 +475,13 @@ export function landingTurn(line,text,cmd,recent=[]){
   const input=t.replace(/^(?:토키야|선생님|토키선생님)/,'');
   const show=(s,key=active.topic)=>({line:landingLine(s,key,line.buddy),credit:false});
   const choose=handsOver(text),help=asksForHelp(input);
+  // A fragment at the door can mean “you start”. Never guess the
+  // subject of a longer utterance or act on words from a declined game.
+  if(social&&!request&&/^(?:(?:어+|음+)?(?:그냥|저기|저기요|그냥몰라|모르게써|모르께써|몰라요|뭐|글쎄|그냥그래)|이제뭐)$/.test(input))
+   return show('idea',pickIdea(line,recent,'lead',arrival?'':active.topic));
+  if(arrival&&/^(?:너|이게|이건)?(?:뭐야|모야)$/.test(input))return show('who','hello');
+  if(arrival&&/^(?:나|난|좀|조금|나좀)?(?:부끄러워|쑥스러워)(?:요)?$/.test(input))
+   return show('watch',line.buddy===TALKY?'bunny':'hello');
   const wordKey=active.topic==='bunny'?'rabbit':active.topic;
   if(/^(?:우리|나|오늘)?(?:뭘|뭐)(?:그릴까|그려볼까|그리지)$/.test(input))
    return show('practised',wordKey==='rainbow'?'star':stage==='favouriteColour'?wordKey:'rainbow');
@@ -500,7 +516,7 @@ export function landingTurn(line,text,cmd,recent=[]){
    }
    if(help&&stage==='morning')return show('morningModel','hello');
    if(help&&['joinModel','morningModel'].includes(stage))return show('easy','hello');
-   if(!request&&['start','returning','meet','called','wave','namedWave','again','who','together'].includes(stage))
+   if(!request&&(social||stage==='together'))
     return show('gesture',line.buddy===TALKY?'bunny':'hello');
    if(playingIdea(stage)&&!request)return show(stage==='idea'?'demo':'played');
    if(!request&&['notice','justPlay','interest','interestPlay','interestHello'].includes(stage)){
@@ -518,7 +534,7 @@ export function landingTurn(line,text,cmd,recent=[]){
   const subject=stage==='chat'?vocabulary(last)?.[1]:active?.topic;
   const avoid=['dislike','rest','quiet','played','practised','phrase','play'].includes(stage)||refuse.test(normal(last));
   const key=pickIdea(line,recent,avoid?'another':request||'lead',subject);
-  return {line:landingLine('idea',key,line.buddy),credit:false};
+  return {line:ideaLine('idea',key,request==='story'),credit:false};
  }
  const topic=Object.prototype.hasOwnProperty.call(topics,active?.topic)?active.topic:'hello';
  // Resolve a demonstrative only from a currently active word, never from
@@ -604,13 +620,36 @@ export function landingTurn(line,text,cmd,recent=[]){
  const calledRabbit=line.buddy===TALKY&&resting(stage)&&/^(?:토끼야|토끼선생님)$/.test(t);
  const hello=salutation(t)||(calledRabbit?'called':bunnyHello?'wave':null);
  const joining=opening(stage)||stage==='again'||stage==='gesture';
- const agreed=yes.test(idea)||englishYes.test(idea);
+ const agreed=yes.test(idea)||englishYes.test(idea)||
+  (social||playingIdea(stage)||['played','gesture','watch'].includes(stage))&&/^(?:아라써|알았어|알겠어|조아|나두|나도할게|해볼게|그래그래)$/.test(idea);
  const animal=line.buddy===TALKY?'bunny':'hello';
+ const mimic=animal==='bunny'?/^(?:쫑긋|쫑끗|쫑긋쫑긋|귀쫑긋|깡충깡충|살랑살랑|까꿍|깍꿍)$/:/^(?:짝|짝짝|손뼉)$/;
+ if(social&&!joining&&!hello){
+  if(mimic.test(idea)||/^(?:다|나도)?(?:했어|했어요|해봤어)$/.test(idea))return next('offerWord',animal);
+  if(agreed||/^(?:나도|같이|어떻게|어떻게해|보여줘|해봐)$/.test(idea))return next('gesture',animal);
+ }
+ if(stage==='watch'&&agreed)return next('gesture',animal);
+ if((stage==='offerWord'||stage==='invite')&&/^(?:또|또해줘|또할래|한번더해줘)$/.test(idea))
+  return next(topic==='hello'?'gesture':'demo',topic);
+ if(stage==='gesture'&&/^(?:또|한번더해줘|또해줘)$/.test(idea))return next('again',animal);
+ if(stage==='played'&&agreed){
+  if(line.lang===0)return next('demo',active.topic);
+  const core=Object.prototype.hasOwnProperty.call(playAlong,active.topic);
+  if(core||isTheme(active.topic)){
+   // They already heard the sound effect. Offer the word without
+   // narrating the previous sentence again.
+   const offer=next(core?'invite':'discover',active.topic);
+   const prior=landingLine('played',active.topic).text+' ';
+   if(offer.line.text.startsWith(prior))offer.line.text=offer.line.text.slice(prior.length);
+   return offer;
+  }
+ }
  if(stage==='played'&&hearWord.test(idea))return next(Object.prototype.hasOwnProperty.call(playAlong,active.topic)?'word':'meaning',active.topic);
  if(playingIdea(stage)){
   const key=active.topic,core=Object.prototype.hasOwnProperty.call(playAlong,key);
   if(!core&&!isTheme(key))return null;
-  const played=core?playAlong[key][2].test(idea):themes[key][4].test(idea);
+  if(/^(?:왜|왜요|왜그래|왜하는데)$/.test(idea))return next(core?'whyPlay':'demo',key);
+  const played=core?playAlong[key][2].test(idea)||key==='train'&&/^(?:칙칙|치치)?(?:포포|폭포|폭폭)$/.test(idea):themes[key][4].test(idea);
   const done=played||/^(?:다|나도)?(?:했어|했어요|됐다|됐어|해봤어|따라했어|이렇게)$/.test(idea);
   if(hearWord.test(idea))return next(core?'word':'meaning',key);
   if(done){
@@ -668,7 +707,7 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(stage==='offerWord'&&animal==='bunny'&&/^(?:pony|포니)$/.test(t))return next('notice',animal);
  if(joining||stage==='watch'){
   const played=/^(?:나도|나도했어|했어|됐어|다했어|했어요|이렇게|이렇게요|따라했어|해봤어|나도했지|ididit)$/.test(t)||
-   (animal==='bunny'?/^(?:쫑긋|쫑끗|쫑긋쫑긋|귀쫑긋|깡충깡충|살랑살랑)$/:/^(?:짝|짝짝|손뼉)$/).test(t);
+   mimic.test(idea);
   if(played||stage==='gesture'&&agreed)return next('offerWord',animal);
   if(stage==='watch'&&named&&!refuse.test(t)&&!/영어|어디|왜|이름|어떻게/.test(t))return next('notice',named);
   if(stage==='watch'&&!/영어/.test(t)&&!refuse.test(t))return {free:true};
@@ -681,6 +720,7 @@ export function landingTurn(line,text,cmd,recent=[]){
   if(item)return next('dislike',item[1]);
  }
  if(active&&correction&&!named&&vocabulary(subject)&&!t.includes('영어말고'))return {free:true};
+ if(active&&/^(?:나|난|우리)?(?:이제)?그냥(?:얘기|이야기|대화)(?:만)?(?:할래|하자|하고싶어)(?:요)?$/.test(idea))return next('rest');
  if((active||/영어|우리말/.test(t))&&refuse.test(t)&&!(correction&&named&&!/영어말고/.test(t)))return next(stage==='rest'||stage==='quiet'?'quiet':'rest');
  if(['role','babyRole'].includes(stage)&&topic==='dinosaur'&&
     /^(?:우리|같이)?(?:쿵쿵|콩콩|쿵쾅쿵쾅)(?:같이)?(?:걸어가자|걷자|걸어보자|가자|따라와)?$/.test(idea))
@@ -754,7 +794,6 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(resting(stage)&&!wantsEnglish)return {free:true};
  if(['played','chat','back','friend','favourite','storySound','busy','near','compliment','snack','fast','slow','tree','flowers','together','hungry','ears','practised','dislike','colour','clarify'].includes(stage)&&!named&&!wantsEnglish)return /[가-힣]/.test(t)?{free:true}:null;
  if(agreed||wantsEnglish){
-  if((stage==='start'||stage==='returning')&&!wantsEnglish)return next('meet',animal);
   if(stage==='word'||stage==='listen'||stage==='phrase')return next(stage==='listen'?'easy':'listen');
   return wantsEnglish?next('word'):{free:true};
  }

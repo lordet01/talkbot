@@ -12,6 +12,7 @@ const touch=process.argv.includes('--touch');
 const ideas=process.argv.includes('--ideas');
 const teacher=process.argv.includes('--teacher');
 const transitions=process.argv.includes('--transitions');
+const firstPlay=process.argv.includes('--first-play');
 const published=process.argv.includes('--published');
 const familySetup=process.argv.includes('--family');
 const buildInfo=familySetup||process.argv.includes('--build-info');
@@ -180,7 +181,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic);
+  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic||firstPlay);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -333,12 +334,59 @@ try{
  assert.equal(clicks,beforeStart+1);
  assert.equal(await page.evaluate(()=>window.micStarts),1);
  assert.equal(await page.locator('#overlay').isVisible(),false);
- if(!transitions&&!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!firstPlay&&!transitions&&!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(transitions){
+ if(firstPlay){
+  assert.ok(preschool);
+  const spoken=()=>page.evaluate(()=>voiceLog.at(-1));
+  const count=()=>page.evaluate(()=>voiceLog.length);
+  const tracks=()=>page.evaluate(()=>[capture.enabled,rtcTrack.enabled]);
+  const speak=async(text,pattern)=>{
+   const n=await count();
+   await say(text);
+   await page.waitForFunction(n=>voiceLog.length>n,n);
+   const answer=await spoken();
+   assert.match(answer,pattern);
+   assert.doesNotMatch(answer,/뭐 할까|하고 싶어|뭐가 좋아|어떤 주제/);
+   console.log(text,'→',answer);
+  };
+  assert.match(await spoken(),/토끼 귀.*쫑긋/);
+  const start=await count();
+  await page.waitForFunction(n=>voiceLog.length>n,start);
+  assert.match(await spoken(),/까꿍/);
+  await page.waitForTimeout(6600);
+  assert.equal(await count(),start+1,'no second automatic nudge');
+  const score=(await growth()).total;
+  await speak('어떤 주제를 이야기할까?',/기차.*칙칙/);
+  await speak('웅',/기차.*칙칙/);
+  await speak('네',/기차/);
+  await wait('.touch-play[data-step="0"]');
+  assert.equal(await page.locator('.touch-question strong').innerText(),'Train');
+  assert.deepEqual(await tracks(),[false,false]);
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  const quiet=await count();
+  await page.waitForTimeout(6000);
+  assert.equal(await count(),quiet);
+  assert.equal((await growth()).total,score);
+  await page.locator('.touch-return:visible').first().click();
+  await page.waitForTimeout(650);
+  assert.deepEqual(await tracks(),[true,true]);
+  await speak('다른 거 하자',/공룡/);
+  await speak('응',/쿵쿵/);
+  await speak('응',/공룡/);
+  // Speak before the timer expires. This must cancel the pending board.
+  await speak('하기 시러',/알겠어|들을게/);
+  const ended=await count();
+  await page.waitForTimeout(6000);
+  assert.equal(await page.locator('.touch-play').count(),0);
+  assert.equal(await count(),ended);
+  assert.equal((await growth()).total,score);
+  assert.deepEqual(failures,[]);
+  console.log('One opening demonstration, quiet picture play, voice return and refusal verified.');
+ }else if(transitions){
   // These are control utterances, never practice evidence. Check the
   // outgoing requests as well as the panel, score and stored book state.
   const actions=[];
