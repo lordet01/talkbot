@@ -153,7 +153,10 @@ export function createHead(parent){
   hide();parent.prepend(canvas);
  }
  function render(p,lag){
-  if(lost||!image.naturalWidth)return;
+  // A streamed file can expose its dimensions well before its pixels.
+  // WebGL silently rejects a partial image and the renderer then caches
+  // an empty texture. Keep the CSS portrait until the upload is safe.
+  if(lost||!image?.complete||!image.naturalWidth)return;
   try{
    if(draw===undefined)draw=renderer(canvas);
    if(!draw)return;

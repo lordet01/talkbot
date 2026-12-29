@@ -1,7 +1,37 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cueFor,poseAt,neutral,choreography} from '../public/reactions.js';
-import {mesh} from '../public/head.js';
+import {createHead,mesh} from '../public/head.js';
+import {TALKY} from '../public/friends.js';
+
+test('a partial portrait with known dimensions never replaces the fallback',()=>{
+ const nativeImage=globalThis.Image,nativeDocument=globalThis.document;
+ try{
+  const images=[];
+  let contexts=0;
+  const canvas={setAttribute(){},addEventListener(){},getContext(){contexts++;return null}};
+  globalThis.document={createElement:()=>canvas};
+  globalThis.Image=class{constructor(){this.naturalWidth=1254;this.complete=false;images.push(this)}};
+  for(const index of [TALKY,0]){
+   const head=createHead({children:[],prepend(){}});
+   head.select(index,{});
+   const image=images.at(index===TALKY?-1:-2),before=contexts;
+   head.render({},0);
+   assert.equal(canvas.hidden,true);
+   assert.equal(contexts,before);
+   image.complete=true;
+   image.naturalWidth=0;
+   head.render({},0);
+   assert.equal(contexts,before);
+   image.naturalWidth=1254;
+   head.render({},0);
+   assert.equal(contexts,before+1);
+  }
+ }finally{
+  if(nativeImage===undefined)delete globalThis.Image;else globalThis.Image=nativeImage;
+  if(nativeDocument===undefined)delete globalThis.document;else globalThis.document=nativeDocument;
+ }
+});
 
 test('lesson outcomes and difficult topics take priority over exclamations',()=>{
  for(const value of ['우와, 다쳤어','신나지 않아','안 좋아','I am not happy','すごいけど怖い','不开心','내 이름은 최고']){
