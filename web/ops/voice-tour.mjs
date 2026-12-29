@@ -408,11 +408,17 @@ try{
   assert.doesNotMatch(play,/[?？]|소풍|로봇/);
   await speak('했어',/^[^a-z?？]+$/i);
   assert.equal(await page.evaluate(()=>directions.length),0);
-  // Inject one deliberately unhelpful free reply. The next uncertain
-  // answer must be rescued locally rather than bounced back to the model.
+  // The generated question is deliberately bad. Catch it in the same
+  // turn. The replacement is one scripted line, not another free reply.
   await page.evaluate(()=>practiceQuestions.push('넌 뭐 하고 싶어?'));
-  await speak('나 오늘 일찍 일어났어',/넌 뭐 하고 싶어/);
-  await speak('잘 모르겠어',/놀이|손|변신/);
+  const n=await page.evaluate(()=>voiceLog.length);
+  await say('나 오늘 일찍 일어났어');
+  await page.waitForFunction(n=>voiceLog.length===n+2,n);
+  const repair=await page.evaluate(()=>voiceLog.at(-1));
+  assert.match(repair,/기지개.*좋은 아침/);
+  await page.waitForFunction(t=>document.querySelector('.phrase')?.innerText===t,repair);
+  console.log('나 오늘 일찍 일어났어 →',repair);
+  await speak('잘 모르겠어',/인사.*안녕/);
   const prompts=await page.evaluate(()=>directions);
   assert.equal(prompts.length,1);
   assert.match(prompts[0],/질문을 돌려주거나/);

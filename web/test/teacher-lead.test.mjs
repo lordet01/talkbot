@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {begin,turn,view} from '../lesson.mjs';
-import {landingLine,topicGlossary,vocabulary} from '../public/landing.js';
+import {landingLine,repairQuestion,topicGlossary,vocabulary} from '../public/landing.js';
 import {nextOffer,lessonIntent} from '../public/voice-lesson.js';
 
 test('a learning plan demonstrates one current idea in Korean before an optional English model',async()=>{
@@ -62,6 +62,14 @@ test('every model after successful word practice offers an action or an example 
   assert.ok(value.text.length>5,ko);
   assert.doesNotMatch(value.text,/[?？]|뭐 할|어떤 걸|골라 줘|정해 줘/);
  }
+});
+test('a rejected live question stays on topic, uses authored text only, and respects a pause',()=>{
+ assert.match(repairQuestion('오늘 일찍 일어났어').text,/기지개/);
+ assert.match(repairQuestion('하늘에 무지개 봤어').text,/무지개/);
+ assert.match(repairQuestion('기차 말고 사과').text,/사과/);
+ assert.equal(repairQuestion('무지개 싫어').landing.stage,'quiet');
+ assert.equal(repairQuestion('무지개',{stage:'rest'}).landing.stage,'quiet');
+ assert.doesNotMatch(repairQuestion('비밀코드 12345').text,/12345|비밀코드|[?？]/);
 });
 test('a failed text response about a picture book stays on the book',async()=>{
  const s=begin({welcome:true});

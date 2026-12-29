@@ -1,7 +1,7 @@
 import {greetingFragment,recoverWord,contextQuestion,soundFragment,playSound} from './speech-repair.js';
 import {androidMedia,microphone,speakerSession} from './phone-audio.js';
 import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
-import {leadDirection} from './play-ideas.js';
+import {bounces,leadDirection} from './play-ideas.js';
 import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,recognitionInput,topicGlossary,vocabulary,storyAnimal,storyGlossary} from './landing.js';
 import {TALKY,isFriend,voiceDirection,narrationDirection} from './friends.js';
 // The server negotiates a single call. Opus and the event channel stay on WebRTC.
@@ -563,13 +563,17 @@ export const Mic=(()=>{
     c.echo=(e.transcript||c.echo+e.delta).slice(0,800);
     // Stop an unsolicited lecture or an unsupported script instead of
     // treating it as a completed answer and replaying it on every retry.
-    if(foreignScript(c.echo)||c.tutor&&(
+    // Only free tutor output can hand a decision back to the child.
+    // Never act on a partial word, an authored question or book narration.
+    const redirect=!!c.tutor&&!c.worksheet&&
+     (e.type.endsWith('.done')||/[?？]$/.test(c.echo.trim()))&&bounces(c.echo);
+    if(redirect||foreignScript(c.echo)||c.tutor&&(
       c.stayOnTopic&&picnicDrift(c.echo)||
       /[ぁ-ヿ一-龥]/.test(c.echo)||offTrack(c.echo)||
       c.echo.length>90||(c.echo.match(/[a-z]+(?:['’][a-z]+)*/gi)||[]).length>(c.koreanOnly?0:6))){
      c.blocked=true;
      interrupt(c);
-     c.notify({type:'blocked'});
+     c.notify({type:'blocked',redirect});
      return;
     }
     break;

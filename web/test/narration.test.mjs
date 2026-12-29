@@ -183,6 +183,20 @@ test('three ordinary turns and an English greeting never grant permission to swi
  }
 });
 
+test('a streamed planning question is cancelled before completion and never earns credit',async t=>{
+ const {emit,sent,events,create,audio,done,transcript}=await fixture(t);
+ Mic.reply(null,1,'',false,'','answer','teacher',{child:'오늘 일찍 일어났어',teacher:'안녕!'});
+ create('bad');audio('started','bad');
+ emit('response.output_audio_transcript.delta',{response_id:'bad',delta:'넌 뭐 '});
+ assert.equal(events.some(e=>e.redirect),false);
+ emit('response.output_audio_transcript.delta',{response_id:'bad',delta:'하고 싶어?'});
+ transcript('bad','넌 뭐 하고 싶어?');
+ done('bad');audio('cleared','bad');
+ assert.equal(events.filter(e=>e.type==='blocked'&&e.redirect).length,1);
+ for(const type of ['response.cancel','output_audio_buffer.clear'])assert.equal(sent.filter(e=>e.type===type).length,1);
+ assert.ok(!events.some(e=>e.answerId||e.type==='response.output_audio_transcript.done'));
+});
+
 test('a streamed lecture or unwanted language is cancelled without completing learner credit',async t=>{
  const {sent,create,audio,done,transcript,events}=await fixture(t);
  for(const [id,mode,bad] of [['a','teacher','또 다른 표현을 알아보자'],['b','rest','좋아, hello!'],['c','teacher','하나'.repeat(46)]]){

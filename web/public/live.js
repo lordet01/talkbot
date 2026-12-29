@@ -1,6 +1,6 @@
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {ideaRequest,playingIdea} from './play-ideas.js';
-import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,resting,spokenPrompt,tutorCommand} from './landing.js';
+import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,repairQuestion,resting,spokenPrompt,tutorCommand} from './landing.js';
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
 import {TALKY,picnicVoice,friendMedia,deviceVoice,friends as roster} from './friends.js';
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
@@ -1539,6 +1539,18 @@ async function voiceEvent(e){
    voiceCue=null;face.react('gentle');
    thinking=false;spokenLine='';problem='잠깐만, 다시 귀 기울일게.';
    if(beforeSpeech){line=beforeSpeech;draw()}
+   if(e.redirect&&welcoming(s)&&!recap&&!unit&&!proposal&&!s.home&&!panel&&
+      !document.hidden&&!Mic.receiving&&Mic.listening){
+    const fix=repairQuestion(Mic.recent.at(-1)?.child||'',beforeSpeech?.landing);
+    const call=Mic.id;
+    problem='';
+    setLine({...fix,buddy:s.buddy,lang:s.lang,phase:'chat',clip:null});
+    draw();
+    const spoken=line;
+    sayTeacher(spoken.text,false,false,'guided').then(ok=>{
+     if(ok&&call===Mic.id&&line===spoken)progress(false,null,'',undefined,fix.landing);
+    });
+   }
    break;
   case 'conversation.item.input_audio_transcription.completed':{
     const word=e.transcript.trim().slice(0,200);

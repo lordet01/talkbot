@@ -373,6 +373,8 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'favourite':return line('나는 그림책 보는 걸 좋아해. 특히 동물 목소리를 흉내 내는 게 재밌어!');
   case 'storySound':return line('나도! 책에서 강아지가 나오면 이렇게 읽어. 멍멍!');
   case 'near':return line('응, 여기 있어. 네 목소리가 잘 들려!');
+  case 'morning':return line('아침에 눈을 뜨면 기지개부터 쭉! 좋은 아침!');
+  case 'morningModel':return line('이렇게 인사해도 돼. 안녕, 좋은 아침!');
   case 'joinModel':return line('이렇게 말해도 돼. “나도 같이 할래!”');
   case 'together':return line('좋아! 우리말로 시작하자. 손을 흔들며 인사부터 할게. 안녕!');
   case 'picnic':return {text:'What would you like?',ko:'뭐 먹고 싶어?',examples:[]};
@@ -418,6 +420,18 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'tree':return line('나무 그늘이 시원하네! 내가 돗자리를 펼칠게.');
   case 'flowers':return line('꽃향기가 솔솔 나네! 내가 간식 바구니를 열어 볼게.');
  }
+}
+
+// A rejected live question must not require another child turn or a new
+// open-ended generation. Only a local, known script can be narrated.
+export function repairQuestion(child,prior){
+ const t=normal(child);
+ if(!t||resting(prior?.stage)||refuse.test(t)||safetyRisk(child)||supportive(child))
+  return landingLine('quiet');
+ if(/^(?:나|난|나는|오늘|아침에|일찍|벌써|방금|이제)*(?:눈을?떴어|일어났어|깼어)(?:요)?$/.test(t))
+  return landingLine('morning');
+ const word=vocabulary(child.split(/말고|아니라|아니고|대신/).at(-1));
+ return word?landingLine('practised',word[1]):landingLine('easy');
 }
 
 // Return null to leave ordinary English chat, commands, and exercises alone.
@@ -478,7 +492,8 @@ export function landingTurn(line,text,cmd,recent=[]){
     if(item)return show('practised',item[1]);
     return show('joinModel','hello');
    }
-   if(help&&stage==='joinModel')return show('easy','hello');
+   if(help&&stage==='morning')return show('morningModel','hello');
+   if(help&&['joinModel','morningModel'].includes(stage))return show('easy','hello');
    if(!request&&['start','returning','meet','called','wave','namedWave','again','who','together'].includes(stage))
     return show('gesture',line.buddy===TALKY?'bunny':'hello');
    if(playingIdea(stage)&&!request)return show(stage==='idea'?'demo':'played');
