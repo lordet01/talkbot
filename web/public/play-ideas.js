@@ -40,7 +40,7 @@ export function ideaRequest(text){
   .replace(/^(?:나)?심심(?:해|한데)(?=뭐|우리)/,'').replace(/^우리/,'')
   .replace(/^(뭐할까|뭐하지|뭐하고놀까)\1$/,'$1');
  if(/^(?:그거말고|그건말고|말고|아니)?(?:다른(?:거|걸로|놀이|게임|거뭐있어)|딴거|또뭐있어|또뭐할까|somethingelse|whatelse)(?:하자|할래|해줘|할까|없어|없니|추천해줘)?(?:요)?$/.test(t))return 'another';
- if(/^(?:난|나는|나|넌|너는|너랑|나랑)?(?:뭐|모|뭘|무엇을)(?:할까|해볼까|하면좋을까|할래|하지|할지모르겠어|할지추천해줘|할지골라줘|할건데|놀까|놀지|놀래|하고싶어|할수있어|(?:하고|하면서|하며)(?:같이)?놀(?:까|지|래)|할거야)(?:요|나)?$/.test(t)||
+ if(/^(?:난|나는|나|넌|너는|너랑|나랑)?(?:뭐|모|뭘|무엇을)(?:할까|부터할까|해볼까|하면좋을까|할래|하지|할지모르겠어|할지추천해줘|할지골라줘|할건데|놀까|놀지|놀래|하고싶어|할수있어|(?:하고|하면서|하며)(?:같이)?놀(?:까|지|래)|할거야)(?:요|나)?$/.test(t)||
     /^(?:어떤|무슨|뭔|뭐)(?:놀이|게임|얘기|이야기)(?:를|로)?(?:할까|해볼까|하지|할래|있어|하면좋을까|할수있어)(?:요)?$/.test(t)||
     /^(?:나|난|나랑|나좀|너랑)?(?:너무|진짜|너무너무|조금|좀)?(?:심심해|심심하다|심심한데|놀아줘|놀아줄래|놀자|놀고싶어|어떻게놀까)(?:요)?$/.test(t)||
     /^(?:재밌는|재미있는)?(?:거|놀이|게임)(?:좀)?(?:추천해줘|골라줘|하자|알려줘)(?:요)?$/.test(t)||
@@ -48,10 +48,14 @@ export function ideaRequest(text){
     /^(?:what(?:shall|should|can|do)we(?:do|play)(?:next|now|today)?|imbored|iambored|youchoose|youpick|letsplay)$/.test(t))return 'lead';
  return null;
 }
-export const leadDirection='놀이를 골라 달라면 방금 나온 소재로 한 가지를 골라 네가 먼저 보여 줘. 질문을 돌려주거나 앞서 한 질문을 되풀이하지 마.';
+export const leadDirection='먼저 답하고, 아이가 맡기면 네가 한 가지를 골라 바로 보여 줘. 아이가 한 말에서 짧은 예시나 다음 행동 하나를 보태. 질문을 돌려주거나 취향, 이유, 다음 할 일을 캐묻지 마. 거절하면 멈춰.';
 // A non-answer after an open-ended prompt is a request for help, not
 // permission to start a quiz. Never reinterpret "몰라" during an exercise.
 export const undecided=text=>/^(?:나|난|나도|나는)?(?:잘)?(?:몰라|모르겠어|모르겠는데|글쎄|글쎄다|음+|idontknow)(?:요)?$/.test(clean(text));
+// Only whole decision requests. Do not treat an instruction in a story
+// or a request for translation as consent to start a lesson.
+export const asksForHelp=text=>undecided(text)||/^(?:토키야)?(?:어려워|모르겠어|도와줘|어떻게해|어떻게하면돼|뭐하면돼|뭐라고(?:말해|할까|해야돼|해야해|하지|하면돼|말하면돼|말하지)|어떻게(?:대답해|말해|말하면돼)|예시(?:를)?(?:보여줘|들려줘)|힌트(?:좀)?(?:줘)?|helpme)(?:요)?$/.test(clean(text));
+export const handsOver=text=>/^(?:토키야)?(?:그냥)?(?:(?:네가|너가|니가|토키가|선생님이|쌤이|너|토키)(?:좀|먼저)?(?:해|해봐|해줘|골라|골라봐|골라줘|정해|정해봐|정해줘|알려줘|보여줘|말해봐|말해줘)|아무거나|뭐든지|알아서해줘|추천해줘|하나골라줘|골라줘|정해줘|youchoose|youpick)(?:요)?$/.test(clean(text));
 export const bounces=text=>/^(?:좋아|그럼|그래|응|그렇구나|알겠어)*(?:우리|이제|너는|넌|같이|오늘|무슨|어떤|무엇을|뭐|뭘|놀이|얘기|이야기|를|가|하고|하면서)+(?:할까|하고싶어|할래|해볼까|놀까|놀래|좋아|좋을까|싶어)(?:요)?$/.test(clean(text));
 
 // Keep the last few suggestions in the existing, call-local conversation.

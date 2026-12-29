@@ -1,4 +1,4 @@
-import {ideaRequest} from './play-ideas.js';
+import {asksForHelp,handsOver,ideaRequest} from './play-ideas.js';
 import {studyCommand} from './study.js';
 import {asksToRepeat} from './speech-gate.js';
 
@@ -21,7 +21,15 @@ function bookChoice(s,books){
 export function nextOffer(d,u,after='',alt=false){
  if(!d)return null;
  let action;
- if(u?.kind==='shelf')action='shelf';
+ if(u?.kind==='shelf'){
+  // The server already sorted by reading level, progress and review.
+  // Give one recommendation. Preserve title and ordinal selection.
+  if(!u.books?.length)return null;
+  const i=typeof alt==='string'?u.books.findIndex(b=>b.id===alt):-1;
+  const b=u.books[(i+1)%u.books.length];
+  const title=b.ko||b.title;
+  return {action:'shelf',id:b.id,text:'《'+title+'》'+(b.page&&!b.finished?' 이어서 읽자.':' 같이 읽자.')+' 준비되면 “응” 해 줘.'};
+ }
  else if(u?.kind==='report'||after==='intro')action='read';
  else if(after==='read')action='vocab';
  else if(after==='vocab'||after==='phonics')action='review';
@@ -43,10 +51,6 @@ export function nextOffer(d,u,after='',alt=false){
   scene:'우리 영어로 역할놀이 해 볼까?',
   phonics:'같은 소리가 나는 낱말을 찾아볼까?'
  };
- if(action==='shelf'){
-  const titles=u.books.slice(0,3).map(b=>b.title);
-  return {action,id:u.books[0].id,text:titles.join('. ')+'. 몇 번째 책이 좋아?'};
- }
  return {action,id:action==='read'?b.id:undefined,text:ask[action]};
 }
 // ASR sometimes gives a low score to a single number even when the speaker
@@ -70,6 +74,10 @@ export function lessonIntent(text,u,offer,paused=false){
   // invitation only, check the learner's choice before changing to phonics.
   if(offer.action==='picnic'&&/^소리놀이(?:해줘|하자|할래)?$/.test(t))return {action:'clarifySound'};
   if(offer.action==='picnic'&&offer.id==='animal'&&/^(?:동물|동물이요|동물로)$/.test(t))return {action:'picnic',id:'animal'};
+  if(offer.action==='shelf'&&u?.kind==='shelf'){
+   if(other.test(t)||ideaRequest(text)==='another'||t==='이책말고다른책')return {action:'alternative'};
+   if(asksForHelp(text)||handsOver(text)||ideaRequest(text)==='lead')return {action:'bookModel'};
+  }
   if(t==='다른책')return {action:'shelf'};
   if(other.test(t))return {action:'alternative'};
   if(no.test(t)||/^(?:아니|아뇨|싫어|안할래|다음에|그만할래|그건싫어|noidont|idontwant|notnow)/.test(t))return {action:'decline'};
@@ -82,13 +90,17 @@ export function lessonIntent(text,u,offer,paused=false){
  if(u?.kind==='read'){
   if(goOn.test(t))return {action:'continuous'};
   if(/^(?:그전|이전|앞|뒤로|goback|previous)(?:쪽|장|페이지|page)?$/.test(t))return {action:u.progress.done>1?'back':'replay'};
+  if(asksForHelp(text))return {action:u.help?'slow':'hint'};
   if(/^(?:무슨뜻이야|뜻알려줘|한국말로|해석해줘|뜻보기|힌트)$/.test(t))return {action:'hint'};
   if(/^(?:다음|다음으로|넘겨줘|다음장으로|next|yes|응|네)$/.test(t))return {action:'forward'};
   if(other.test(t))return {action:'shelf'};
  }
  if((u?.kind==='feedback'||u?.final)&&/^(?:다음|다음놀이|건너뛰기|다른거|넘어가자|몰라|모르겠어|next|skip)$/.test(t))return {action:'nextOffer'};
  if(['test','vocab','phonics','check','scene'].includes(u?.kind)&&!u.final){
-  if(/^(?:건너뛰자|다음문제|넘어가|패스|다음|넘길래|잘모르겠어|모르겠어요|idontknow|skipplease|pleaseskip|next|pass)$/.test(t))return {action:'skip'};
+  // A request for help is neither an answer nor permission to skip.
+  // Show the hint once, then say the public cue slowly without grading.
+  if(asksForHelp(text)||handsOver(text))return {action:u.help?'slow':'hint'};
+  if(/^(?:건너뛰자|다음문제|넘어가|패스|다음|넘길래|skipplease|pleaseskip|next|pass)$/.test(t))return {action:'skip'};
   if(/^(?:힌트좀줘|도와줄래|helpme|help|힌트주세요|글로보기)$/.test(t))return {action:'hint'};
  }
  // A request for direction is not a scored attempt.

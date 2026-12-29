@@ -19,16 +19,16 @@ const line=(text,ko,example)=>({text,한국어뜻:ko,example});
 const scenarios=[
  {words:[['apple','banana'],['red','blue'],['tree','bench']],
   ko:[['사과를 담자','바나나요'],['빨간 가방','파란색이요'],['나무 아래에','벤치에 앉자']],
-  child:'My puppy.',reply:line('A puppy! Big or small?','강아지구나! 클까, 작을까?','Small.')},
+  lead:'강아지가 반갑게 인사해, 멍멍!',child:'My puppy.',reply:line('A puppy! Big or small?','강아지구나! 클까, 작을까?','Small.')},
  {words:[['boots','shoes'],['walk','jump'],['wet','dry']],
   ko:[['장화를 신자','운동화요'],['걸어서 갈래','뛰어넘자'],['젖었어','뽀송해']],
-  child:'Change my socks.',reply:line('Fresh socks! Red or yellow?','새 양말이네! 빨강일까 노랑일까?','Red.')},
+  lead:'보송보송한 양말로 갈아 신자!',child:'Change my socks.',reply:line('Fresh socks! Red or yellow?','새 양말이네! 빨강일까 노랑일까?','Red.')},
  {words:[['bear','train'],['big','small'],['box','bag']],
   ko:[['곰인형이요','기차를 줘'],['큰 걸로','작은 거'],['상자에','봉투에']],
-  child:'We can take turns.',reply:line('Whose turn is first?','누구 차례가 먼저일까?','My friend.')},
+  lead:'좋아, 내가 먼저 하고 바로 넘겨줄게!',child:'We can take turns.',reply:line('Whose turn is first?','누구 차례가 먼저일까?','My friend.')},
  {words:[['bus','train'],['shell','crab'],['castle','boat']],
   ko:[['버스로','기차를 타자'],['조개껍질','게 한 마리'],['모래성을 만들자','배를 만들자']],
-  child:'The sand gets wet.',reply:line('Wet sand! What changes?','젖은 모래네! 뭐가 달라져?','It gets darker.')}
+  lead:'젖은 모래로 성을 꾹꾹 만들어 보자!',child:'The sand gets wet.',reply:line('Wet sand! What changes?','젖은 모래네! 뭐가 달라져?','It gets darker.')}
 ];
 function checkQuestion(q){
  assert.match(q,/^[A-Za-z“].*\?$/u);
@@ -247,10 +247,12 @@ test('the actual guest session routes retain all three ideas and deliver the fin
   for(const [first] of s.ko)await study('answer',first);
   const {line:question}=await study('talk');
   checkQuestion(question.text);
-  reply={text:s.reply.한국어뜻};
+  // The exercise has already asked its question. A free-chat model
+  // may append another one after the answer. Keep just the useful part.
+  reply={text:s.lead+' 넌 뭘 하고 싶어?'};
   messages=undefined;
   const response=await post('turn',{text:s.child});
-  assert.equal(response.line.text,reply.text);
+  assert.equal(response.line.text,s.lead);
   assert.match(messages[0].content,/Respond in Korean first/);
   const ideas=s.words.map(pair=>pair[0]).join(', ');
   assert.ok(messages.some(m=>m.content.includes(ideas)));

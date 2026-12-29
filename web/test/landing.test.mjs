@@ -33,8 +33,8 @@ test('familiar word requests and ambiguous transcripts recover in both voice and
  for(const [input,stage,pattern] of [
   ['사과','notice',/사과/],['사과는 영어로 뭐야?','word',/apple/],
   ['미끄럼틀은 영어로 뭐야?','meaning',/slide/],['Slide!','practised',/미끄럼틀/],
-  ['그래 영어로 뭐야?','clarify',/어떤 말/],['그네','meaning',/swing/],
-  ['나비가 무슨 색이야?','colour',/무슨 색으로 보여/],
+  ['그래 영어로 뭐야?','clarify',/낱말.*예를 들면/],['그네','meaning',/swing/],
+  ['나비가 무슨 색이야?','colour',/여러 색.*노란색.*빨간색/],
   ['너는 왜 귀가 길어?','ears',/작은 소리/],['토키는 누구야','who',/토끼/]
  ]){
   const a=await talk(input);
@@ -76,14 +76,16 @@ test('preserving a noun does not excuse repetition, invented detail or a false t
  }
 });
 
-test('a failed model reply follows the child’s observation and varies the next question',async()=>{
+test('a failed model reply offers a fresh, concrete example on the same subject',async()=>{
  const {state}=scenario();
  const bad=async()=>({text:'강아지야!'});
  await turn(state,'오늘 풍선 봤어',bad);
  const first=view(state).text;
- assert.match(first,/풍선을 봤어/);
+ assert.match(first,/풍선.*봤구나.*와, 풍선/);
+ assert.doesNotMatch(first,/[?？]/);
  await turn(state,'나는 풍선 좋아해서 그림도 그렸어',bad);
- assert.match(view(state).text,/어떤 점이 제일 좋아/);
+ assert.match(view(state).text,/풍선.*그림.*별/);
+ assert.doesNotMatch(view(state).text,/[?？]/);
  await turn(state,'오늘 풍선 봤어',bad);
  assert.notEqual(view(state).text,first);
  assert.match(view(state).text,/풍선/);
@@ -286,11 +288,11 @@ test('a Korean-speaking English teacher keeps the same topic and language across
  const {state,talk}=scenario();
  assert.match(view(state).text,/영어 선생님 토키/);
  state.english={level:4};
- const idea='나비를 봤구나! 어디에 앉았어?';
+ const idea='나비를 봤구나!';
  const first=await turn(state,'오늘 나비 봤어',async messages=>{
   assert.match(messages[0].content,/Korean-speaking English teacher/);
   assert.match(messages[0].content,/Respond in Korean first/);
-  return {text:idea};
+  return {text:idea+' 어디에 앉았어?'};
  });
  assert.ok(!first.count);
  assert.equal(view(state).text,idea);
@@ -300,7 +302,7 @@ test('a Korean-speaking English teacher keeps the same topic and language across
   return {text:'맞아, 나비야! 어디에 앉았어?'};
  });
  assert.ok(answer.count);
- assert.match(view(state).text,/^맞아/);
+ assert.equal(view(state).text,'맞아, 나비야!');
  assert.equal(view(state).immersion,false);
  assert.equal(guideFor(null,view(state)),null);
  const comfort=await talk('I am scared');

@@ -1039,8 +1039,8 @@ async function handlePicnic(result,e){
   if(picnicAgain)phrase+=' 다른 놀이도 해 볼까?';
  }
  if(!picnicAgain&&!receipt?.completedScene){
-  if(state.id==='story')phrase+=' 너도 공놀이 좋아해?';
-  if(state.id==='toy')phrase+=' 누구랑 같이 기차 타고 싶어?';
+  if(state.id==='story')phrase+=' 내가 공을 살짝 굴려 줄게. 데굴데굴!';
+  if(state.id==='toy')phrase+=' 내가 기차표를 끊어 줄게. 찰칵!';
  }
  setLine({buddy:s.buddy,lang:s.lang,clip:null,phase:'chat',examples:[],text:phrase,ko:'',
    ...(guided(s)?{landing:{stage:'chat',topic:'hello'}}:{})});
@@ -1433,7 +1433,14 @@ async function handleLessonVoice(word,e,cmd){
   proposal={...proposal,id:'animal',text:'동물 소리 놀이 할까? 영어 소리 놀이가 좋으면 파닉스라고 말해 줘.'};
   draw();sayTeacher(proposal.text,false,false,'prompt');return true;
  }
- if(act==='alternative'){suggest(proposal.after,proposal.action);return true}
+ if(act==='alternative'){suggest(proposal.after,proposal.action==='shelf'?proposal.id:proposal.action);return true}
+ if(act==='bookModel'){
+  const pick=unit.books.find(b=>b.id===proposal.id);
+  if(!pick)return true;
+  const text='내가 고른 책은 《'+(pick.ko||pick.title)+'》이야. “읽어 줘” 한마디면 돼.';
+  proposal={...proposal,text};paused=false;draw();
+  sayTeacher(text,false,false,'prompt');return true;
+ }
  if(act==='decline'){
   if(proposal&&unit?.kind!=='test')learnerSpeech(word,e);
   stopAudio();proposal=null;paused=false;
@@ -1455,11 +1462,11 @@ async function handleLessonVoice(word,e,cmd){
   await routeStudy(request,word,e);return true;
  }
  if(proposal){
-  sayTeacher('응, 아니, 또는 다른 거라고 말해 줘. '+proposal.text);
+  sayTeacher('같이 하고 싶으면 “응” 한마디면 돼. 천천히 기다릴게.');
   return true;
  }
  if(unit){
-  if(unit.kind==='read')sayTeacher('계속 읽을까? “계속” 또는 “다시”라고 말해 줘.');
+  if(unit.kind==='read')sayTeacher('다음 장을 읽고 싶으면 “계속” 한마디면 돼.');
   else suggest();
   return true;
  }
@@ -1530,7 +1537,7 @@ async function voiceEvent(e){
    break;
   case 'blocked':
    voiceCue=null;face.react('gentle');
-   thinking=false;spokenLine='';problem='잘 못 들었어. 다시 말해 줄래?';
+   thinking=false;spokenLine='';problem='잠깐만, 다시 귀 기울일게.';
    if(beforeSpeech){line=beforeSpeech;draw()}
    break;
   case 'conversation.item.input_audio_transcription.completed':{
@@ -1836,8 +1843,17 @@ audio.addEventListener('ended',()=>{
  const finished=story;
  if(finished?.call&&finished.call===Mic.id&&finished.unit===unit)journal.add('assistant',unit.en,'voice','',{source:'book'});
  stopAudio();readyToAnswer();
- if(finished?.continuous&&finished.unit===unit&&finished.call===Mic.id&&
-    !s.home&&!panel&&!document.hidden&&!paused)studyAction('forward',{},true);
+ if(!finished?.continuous)return;
+ // A short page can finish while "잠깐만" is still being recognised.
+ // Give that turn priority, and discard late work after a pause or replay.
+ const ended=playSeq;
+ const advance=()=>{
+  if(ended!==playSeq||finished.unit!==unit||finished.call!==Mic.id||
+     s.home||panel||document.hidden||paused)return;
+  if(Mic.receiving){setTimeout(advance,80);return}
+  studyAction('forward',{},true);
+ };
+ advance();
 });
 
 function resetView(){

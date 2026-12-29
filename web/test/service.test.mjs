@@ -250,7 +250,7 @@ test('a quiz follow-up restores only known practice words in the next text turn'
  await send('start',{},cookie);
  const next=await send('turn',{text:'Somewhere beautiful.',followUp:'train'},cookie);
  assert.equal(next.body.action,'answer');
- assert.equal(next.body.line.text,'예쁜 곳으로 가자! 뭘 챙길까?');
+ assert.equal(next.body.line.text,'예쁜 곳으로 가자!');
  assert.equal(next.body.turns,1);
  assert.ok(seen.some(m=>m.content.includes('train. Where shall we go?')));
  await send('turn',{text:'Something nice.',followUp:'untrusted example'},cookie);

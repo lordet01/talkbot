@@ -10,6 +10,7 @@ import {friends,TALKY,voiceDirection} from '../public/friends.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const touch=process.argv.includes('--touch');
 const ideas=process.argv.includes('--ideas');
+const teacher=process.argv.includes('--teacher');
 const published=process.argv.includes('--published');
 const familySetup=process.argv.includes('--family');
 const buildInfo=familySetup||process.argv.includes('--build-info');
@@ -178,7 +179,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas);
+  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas||teacher);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -331,12 +332,55 @@ try{
  assert.equal(clicks,beforeStart+1);
  assert.equal(await page.evaluate(()=>window.micStarts),1);
  assert.equal(await page.locator('#overlay').isVisible(),false);
- if(!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(ideas){
+ if(teacher){
+  const hear=async(input,expected,selector='.phrase')=>{
+   const n=await page.evaluate(()=>voiceLog.length);
+   await say(input);
+   await page.waitForFunction(n=>voiceLog.length>n,n);
+   const text=await page.evaluate(()=>voiceLog.at(-1));
+   assert.match(text,expected,input);
+   assert.doesNotMatch(text,/[?？]|뭘 좋아|네가 골라|몇 번째/);
+   await page.locator(selector).filter({hasText:text}).first().waitFor();
+   console.log(input,'→',text);
+   return text;
+  };
+  await hear('토키는 뭐 좋아해?',/그림책/);
+  await hear('나도 그림책이 좋아',/첫 장/);
+  await hear('강아지가 나오는 책이야',/멍멍/);
+  await hear('강아지 이름은 콩이야',/콩아/);
+  await hear('꼬리를 흔들고 있어',/살랑살랑/);
+  await hear('강아지 이름이 뭐였지?',/콩/);
+  await hear('파란색이 좋아',/파란색/);
+  await hear('뭘 그릴까?',/파란색.*파도/);
+  await hear('간식 뭐 먹을까?',/사과 주세요/);
+  await hear('나비가 무슨 색이야?',/여러 색/);
+  await hear('영어 단어 하나 알려줘',/나비.*butterfly/);
+  await hear('뭐라고 말해?',/butterfly/);
+  await hear('오늘 뭐 배워?',/나비.*팔랑/);
+  await hear('응',/나비.*butterfly/);
+  await hear('안 할래',/우리말/);
+  const shelf='.studio.shelf .voice-offer';
+  const first=await hear('책 추천해 줘',/《.+》/,shelf);
+  const title=async()=>page.locator('.learn-book').filter({hasText:'오늘의 책'}).locator('span').innerText();
+  assert.ok(first.includes(await title()));
+  const next=await hear('다른 책',/《.+》/,shelf);
+  assert.notEqual(first,next);
+  assert.ok(next.includes(await title()));
+  const hint=await hear('네가 골라 줘',/읽어 줘/,shelf);
+  assert.ok(hint.includes(await title()));
+  assert.equal((await growth()).total,0);
+  assert.equal(await page.evaluate(()=>directions.length),0);
+  await say('읽어 줘');
+  await wait('.studio.read');
+  assert.equal(await page.evaluate(()=>window.clicks),clicks);
+  assert.deepEqual(failures,[]);
+  console.log('Verified teacher-led answers, in-context samples and one ranked book at a time.');
+ }else if(ideas){
   const speak=async(input,expected)=>{
    const n=await page.evaluate(()=>voiceLog.length);
    await say(input);
@@ -639,11 +683,12 @@ try{
   await expect('blue',/파란색/);
   await expect('내가 무슨 색을 좋아한다고 했지?',/파란색.*좋아/);
   await expect('토키는 뭐 좋아해?',/그림책/);
-  await expect('나도 그림책이 좋아',/그림책.*누가/);
-  await expect('강아지가 나오는 책이야',/강아지.*이름/);
-  await expect('강아지 이름은 콩이야',/콩/);
+  await expect('나도 그림책이 좋아',/그림책.*첫 장.*팔락/);
+  await expect('강아지가 나오는 책이야',/강아지.*멍멍/);
+  await expect('강아지 이름은 콩이야',/콩아.*안녕/);
   await expect('꼬리를 흔들고 있어',/꼬리/);
   await expect('강아지 이름이 뭐였지?',/콩/);
+  assert.doesNotMatch(await page.evaluate(()=>voiceLog.slice(-6).join(' ')),/[?？]/);
   assert.equal(await page.evaluate(()=>window.clicks),clicks);
   assert.deepEqual(failures,[]);
   console.log('Returning Korean profile, silence, interests, refusal, opt-in, switches and no implicit picnic passed.');
@@ -1208,6 +1253,9 @@ try{
  await wait('.studio.vocab');
  await say('힌트 줘');
  await say('잘 모르겠어');
+ await wait('.studio.vocab');
+ assert.equal(await page.locator('.studio.feedback').count(),0,'a request for help cannot grade the word');
+ await say('다음 문제');
  await wait('.studio.feedback');
  await say('It looks nice.');
  await wait('.voice-proposal');

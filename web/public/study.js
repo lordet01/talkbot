@@ -8,6 +8,7 @@ export function studyCommand(text,u){
   ['test',/^(영어)?(레벨(테스트|찾기|진단)|실력테스트|진단)(해줘|하자|시작)?$|^leveltest$/],
   ['hub',/^(오늘의?영어|영어공부|영어수업|영어놀이)(하자|시작)?$/],
   ['shelf',/^(영어)?(책장|도서관)(보여줘|열어줘)?$/],
+  ['shelf',/^(?:(?:오늘|우리|이제)?(?:무슨|어떤)?(?:영어|그림)?책(?:을)?(?:하나|좀)?(?:추천해줘|추천해줄래|골라줘|읽을까|볼까|읽지|읽으면좋을까)|(?:영어)?책뭐읽을까|recommendabook|pickabook)$/],
   ['review',/^(?:영어)?(?:단어|낱말|오늘|어제|지난번|다시)?복습(?:해줘|할래|하자|해보자|시작)?$|^(?:review|letsreview)$/],
   ['vocab',/^(영어)?(단어퀴즈|낱말퀴즈|단어놀이|단어맞히기|낱말놀이|단어공부|단어연습|어휘연습)(내줘|해줘|하자|할래)?$|^wordquiz$/],
   ['phonics',/^(파닉스|소리놀이|phonics)(해줘|하자|연습)?$/],
@@ -68,9 +69,9 @@ export function studyScreen({unit:u,study:d,samples='',gloss='',btn,esc,icon,pla
    row(primary+b('shelf','책장 보기')+b(d.active?'test':'retest',d.active?'진단 이어서':'다시 진단하기','plain')));
  }
  if(k==='shelf')return wrap(head('영어 책장',u.books.length+'편')+
-   note('읽기 단계와 복습 단어에 맞춰 골랐어. 책을 누르면 읽어 줄게.')+
+   note('읽기 단계와 복습 단어에 맞춰 골랐어. “읽어 줘”라고 하거나 책을 눌러 봐.')+
    '<div class="learn-books">'+u.books.map((v,i)=>btn('reader:'+v.id,
-   '<small>'+(i?'':'오늘의 책　')+level(v.level)+' · '+(v.source.includes('발췌')?'원서 발췌':'창작')+' · '+(v.page?v.page+1+'쪽부터':v.finished?'다시 읽기':v.length+'쪽')+'</small><strong lang="en">'+esc(v.title)+'</strong><span>'+esc(v.ko)+'</span>','learn-book')).join('')+'</div>');
+   '<small>'+((offer?.action==='shelf'?v.id===offer.id:i===0)?'오늘의 책　':'')+level(v.level)+' · '+(v.source.includes('발췌')?'원서 발췌':'창작')+' · '+(v.page?v.page+1+'쪽부터':v.finished?'다시 읽기':v.length+'쪽')+'</small><strong lang="en">'+esc(v.title)+'</strong><span>'+esc(v.ko)+'</span>','learn-book')).join('')+'</div>');
  const test=k==='test',read=k==='read',feedback=k==='feedback'||u.final;
  const title=u.review?'낱말 복습':test?skills[u.skill]:u.title||u.word||names[k];
  const tag=g?(g.done+(test||k==='scene'&&!u.final?1:0))+' / '+g.total:'';

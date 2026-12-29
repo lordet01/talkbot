@@ -52,6 +52,26 @@ await group('teacherLeads',async(s,ko,en,i,n)=>{
   end.landing?.stage==='rest'&&!calls&&lines.every(l=>!l.count&&!/[?？]|소풍|영어로/.test(l.text));
  return [[ko,request],lines.map(l=>l.text),valid];
 });
+// The tutor supplies the next idea during ordinary conversation too.
+// A child should be able to say one colour and ask for a suggestion,
+// then get a real model in the requested language without being tested.
+await group('helpInContext',async(s,ko,en,i,n)=>{
+ const [colour,word,drawing]=[
+  ['노란색','yellow','해를'],['파란색','blue','파도'],['빨간색','red','사과'],
+  ['초록색','green','나뭇잎'],['보라색','purple','포도'],['분홍색','pink','꽃'],
+  ['하얀색','white','구름'],['주황색','orange','귤'],['검은색','black','고양이'],['회색','gray','코끼리']
+ ][i%10];
+ const request=['뭐 그릴까?','우리 뭘 그리지?','오늘 뭐 그려 볼까?'][n%3];
+ const ask=['뭐라고 말해?','어떻게 대답해?','예시 들려줘','어떻게 말하면 돼?'][Math.floor(n/3)];
+ const inputs=[colour+'이 좋아',request,colour+'은 영어로 뭐야?',ask];
+ let calls=0;
+ const answers=[];
+ for(const input of inputs)answers.push(await tell(s,input,()=>{calls++;return {text:'넌 뭐 하고 싶어?'}}));
+ const valid=!calls&&answers.every(a=>!a.count&&!/[?？]/.test(a.text))&&
+  answers[1].text.includes(colour)&&answers[1].text.includes(drawing)&&
+  answers.slice(2).every(a=>a.text.includes(word));
+ return [inputs,answers.map(a=>a.text),valid];
+});
 // Synthetic preschool profile. Exercise the first voice exchange, a
 // self-paced picture break, and the next subject without a paid model.
 await group('preschoolReturn',async(s,ko,en,i,n)=>{
