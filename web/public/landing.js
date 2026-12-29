@@ -90,7 +90,7 @@ export function recognitionInput(prompt,play=false){
 export function transcriptionPrompt(state){
  const shortTurns=[
   '인사를 건네거나 토키 선생님을 부르는 아이의 말을 받아쓰세요. 인사말과 감탄사는 생략하지 마세요. 가까운 한 아이만 받아쓰세요. 주로 한국어로 놀다가 영어 인사나 단어를 따라 말합니다. 발음이 서툴고 받침이 약할 수 있습니다.',
-  '한국어와 영어는 각각 들리는 언어로 적으세요. 짧은 대답, 동물 소리, 기차 소리도 말입니다. 주변 대화나 기기 소리뿐이면 적지 마세요.',
+  '한국어와 영어는 각각 들리는 언어로 적으세요. 짧은 호응, 까꿍이나 쫑긋 같은 흉내, 따라 했다는 말도 그대로 적으세요. 주변 대화나 기기 소리뿐이면 적지 마세요.',
   '낯선 선생님에게 인사하거나 부끄러워하면서 잠시 듣기만 할 수도 있습니다. 선생님을 부르는 호칭은 토키야, 토키 선생님입니다.',
   '놀이 제목은 소풍 바구니, 장난감 여행, 동물 소리, 비 오는 날, 색깔 배달, 숨바꼭질, 한 쪽 이야기, 소리 탐험, 토키의 가게, 표정 놀이, 집 안 탐험, 다시 만난 낱말입니다. 요청이 들릴 때만 해당하는 이름을 적으세요.',
   state.buddy===TALKY?'토끼 영어 선생님은 토키(Talky)입니다.':''
@@ -399,7 +399,7 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'namedWave':return line(rabbit?'안녕! 토키 선생님 귀가 쫑긋! 두 손으로도 할 수 있어.':'안녕! '+name+' 선생님을 불렀구나. 손뼉 인사 해 볼까?');
   case 'who':return line('난 '+(rabbit?'호주에서 온 토끼 ':'')+'영어 선생님 '+name+'야. 내가 먼저 '+game+' 할게!');
   case 'again':return line(rabbit?'또 안녕! 이번엔 토끼 귀를 살랑살랑 흔들며 인사해 볼까?':'또 안녕! 이번엔 손뼉을 치며 인사해 볼까?');
-  case 'gesture':return line(rabbit?'두 손을 머리 위로 쫑긋! 이렇게 인사하자. 안녕!':'짝! 손뼉을 치며 인사하자. 안녕!');
+  case 'gesture':return line(rabbit?'두 손을 머리 위로, 토끼 귀를 쫑긋! 안녕!':'짝! 손뼉을 치며 인사하자. 안녕!');
   case 'watch':return line('괜찮아. 안녕 하고 말해도 되고, 듣기만 해도 돼.');
   case 'offerWord':return line(rabbit?'안녕, 아기 토끼야! 토끼를 영어로도 불러 볼까?':'짝! 안녕을 영어로도 해 볼까?');
   case 'restHello':return line('안녕! '+name+' 선생님 여기 있어. 우리말로 편하게 얘기하자.');
@@ -432,6 +432,19 @@ export function landingLine(stage='start',topic='hello',buddy=TALKY){
   case 'tree':return line('나무 그늘이 시원하네! 내가 돗자리를 펼칠게.');
   case 'flowers':return line('꽃향기가 솔솔 나네! 내가 간식 바구니를 열어 볼게.');
  }
+}
+
+// Do not turn an uncertain fragment into a name, an interest or assent.
+// Only demonstrate the current action. Leave ordinary conversations,
+// topic changes, opt-outs, study commands and grading to their own paths.
+export function modelCurrentPlay(line){
+ const {stage,topic}=line?.landing||{};
+ if(stage==='start'||stage==='returning'||opening(stage)||stage==='again')
+  return landingLine('gesture',line.buddy===TALKY?'bunny':'hello',line.buddy);
+ if(['notice','idea','invite','offerWord','gesture','interest','interestHello'].includes(stage))
+  return ideaLine('demo',topic);
+ if(stage==='demo')return landingLine('played',topic,line.buddy);
+ return null;
 }
 
 // A rejected live question must not require another child turn or a new
@@ -624,6 +637,10 @@ export function landingTurn(line,text,cmd,recent=[]){
   (social||playingIdea(stage)||['played','gesture','watch'].includes(stage))&&/^(?:아라써|알았어|알겠어|조아|나두|나도할게|해볼게|그래그래)$/.test(idea);
  const animal=line.buddy===TALKY?'bunny':'hello';
  const mimic=animal==='bunny'?/^(?:쫑긋|쫑끗|쫑긋쫑긋|귀쫑긋|깡충깡충|살랑살랑|까꿍|깍꿍)$/:/^(?:짝|짝짝|손뼉)$/;
+ const echoesGesture=/^(?:까꿍|깍꿍|귀쫑긋|쫑긋|짝짝)(?:나도)?(?:했어|해써|해봤어)(?:요)?$/.test(idea);
+ if((social||stage==='gesture')&&echoesGesture)return next('offerWord',animal);
+ if(stage==='gesture'&&animal==='bunny'&&/^(?:아니|아니야)?(?:나도)?토끼(?:귀|도|귀도)(?:했어|해써)(?:요)?$/.test(idea))
+  return next('offerWord',animal);
  if(social&&!joining&&!hello){
   if(mimic.test(idea)||/^(?:다|나도)?(?:했어|했어요|해봤어)$/.test(idea))return next('offerWord',animal);
   if(agreed||/^(?:나도|같이|어떻게|어떻게해|보여줘|해봐)$/.test(idea))return next('gesture',animal);

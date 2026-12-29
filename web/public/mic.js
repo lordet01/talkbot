@@ -1,6 +1,6 @@
 import {greetingFragment,recoverWord,contextQuestion,soundFragment,playSound} from './speech-repair.js';
 import {androidMedia,microphone,speakerSession} from './phone-audio.js';
-import {monitor,assess,rejectReason,foreignScript,uncertainNumber} from './speech-gate.js';
+import {monitor,assess,rejectReason,foreignScript,uncertainBeginning,uncertainNumber} from './speech-gate.js';
 import {bounces,leadDirection} from './play-ideas.js';
 import {picnicContext,picnicDrift,offTrack,requestsEnglish,tutorDirection,transcriptionPrompt,recognitionInput,topicGlossary,vocabulary,storyAnimal,storyGlossary} from './landing.js';
 import {TALKY,isFriend,voiceDirection,narrationDirection} from './friends.js';
@@ -289,16 +289,18 @@ export const Mic=(()=>{
   if((c.cue||'')===cue&&!!c.soundPlay===play&&!!c.practice===short&&!!c.asking===asking&&!!c.filtered===filtered&&!!c.nativeTopic===nativeTopic)return;
   c.cue=cue;c.soundPlay=play;c.practice=short;c.asking=asking;c.filtered=filtered;c.nativeTopic=nativeTopic;
   const base=c.asrPrompt||transcriptionPrompt({lang:1,buddy:c.buddy});
-  const effects=sound?' 아이가 새 놀이를 부탁하거나 거절할 수도 있어요. 놀이 소리도 들린 대로 적으세요. 예: 쫑긋, 멍멍, 칙칙폭폭, 야옹, 부릉부릉, 짹짹.':'';
   const book=['bookChat','bookCheck'].includes(stage)?' 책에 나오는 등장인물을 들을 수 있어요. 예를 들어 강아지, 토끼, 고양이, 공룡, 사람. 없는 말은 쓰지 마세요.':'';
   let prompt;
   if(stage==='watch')prompt='선생님 앞에서 조금 수줍은 어린이가 한국어로 짧게 대답합니다. 같이 놀고 싶은지, 쉬거나 듣고 싶은지, 거절하거나 다른 얘기를 하는지 들린 대로 받아쓰세요. 들리지 않는 내용은 적지 마세요. 영어는 영어로 적으세요.';
   else if(openTopic)prompt='가까이서 한국어로 영어 선생님과 대화하는 어린이입니다. 좋아하는 동물, 탈것, 색깔, 음식 등 관심사를 얘기하거나 영어 공부를 거절할 수 있습니다. 첫 음절과 받침을 듣고 새로운 주제도 그대로 적으세요. 짧은 영어는 영어로 적으세요. 주변 소리는 빼고 들리는 말만 적으세요. Never guess or translate.';
   else if(asking)prompt='현재 화제는 '+cue+'. 우리말로 이야기하며 영어 낱말을 알아보는 중입니다. 아이가 무엇을 영어로 어떻게 부르는지 물을 수 있습니다. 첫 음절과 조사에 유의하세요. 다른 언어, 다른 주제, 거절도 들린 그대로 적으세요. 추측하거나 답하지 마세요. Ignore nearby background voices. Never translate.';
   else if(short)prompt='현재 화제는 '+cue+'. Listen for a short learner utterance. Transcribe English words in English, preserve Korean or a language change as spoken. Include initial consonants. Do not guess or translate. Ignore the teacher and background.';
-  else prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+effects+book;
+  else prompt=(cue?'현재 화제는 '+cue+'. 다른 말이나 거절도 그대로 적고, 들리지 않은 낱말을 넣지 마세요. ':'')+base+book;
   // Do not suppress a quiet initial syllable twice on a topic change.
   // Keep server filtering for the raw track and older Web Audio fallback.
+  // A sound game calls for an imitation or a brief social response.
+  // Avoid seeding unrelated game names from the general prompt here.
+  if(sound)prompt='현재 화제는 '+cue+'. 가까운 어린이가 짧게 호응하거나 따라 하는 놀이 중입니다. 첫소리와 받침, 거절이나 다른 주제도 들린 그대로 적으세요. 주변 어른 목소리는 빼세요. 영어는 그대로 적으세요. 들리지 않으면 비워 두세요.';
   const input=recognitionInput(prompt,play);
   if(filtered)input.noise_reduction=null;
   if(nativeTopic)input.transcription.prompt+=' 교실 낱말의 철자 참고: '+topicGlossary+'. 목록 밖의 말도 그대로 적고, 실제로 들리지 않는 단어는 넣지 마세요.';
@@ -484,6 +486,7 @@ export const Mic=(()=>{
   }
   const text=repaired||accepted.map(t=>t.transcript.trim()).join(' ');
   c.notify({type:'conversation.item.input_audio_transcription.completed',transcript:text,
+   uncertainStart:!repaired&&turns.length===1&&accepted.some(uncertainBeginning),
    speechAt:repaired?(x?.start??turns[0].start+770):turns.find(t=>t.event).start+770,
    local:!!repaired||accepted.some(t=>t.local),uncertainNumber:accepted.some(uncertainNumber),itemIds:accepted.map(t=>t.item_id)});
  }

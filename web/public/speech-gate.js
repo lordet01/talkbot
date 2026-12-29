@@ -16,6 +16,16 @@ export function foreignScript(text){
  }
  return /[\u202a-\u202e\u2066-\u2069]/u.test(text);
 }
+// A fluent sentence ending can hide an uncertain first word. This is
+// only a caution for short, unmatched replies, not a decision to reject
+// an utterance or infer an answer. Exclude punctuation from the window.
+export function uncertainBeginning({transcript,logprobs}){
+ const text=normal(transcript||'');
+ if(!/^[가-힣]{2,9}$/.test(text)||!Array.isArray(logprobs))return false;
+ const start=logprobs.filter(x=>!x.token||!(/^[\p{P}\s]+$/u.test(x.token)))
+  .slice(0,3).map(x=>x.logprob).filter(Number.isFinite);
+ return start.some(p=>p< -1.45)||start.filter(p=>p< -.95).length>=2;
+}
 // One uncertain numeral can be hidden by a very confident question ending.
 // Keep this signal separate from the gate used for language conversation.
 export function uncertainNumber({logprobs}){

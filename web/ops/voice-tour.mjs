@@ -119,12 +119,12 @@ try{
    emit('input_audio_buffer.speech_started',{item_id});
    return item_id;
   };
-  window.finishSpeech=async(item_id,text)=>{
+  window.finishSpeech=async(item_id,text,logprobs)=>{
    await new Promise(resolve=>setTimeout(resolve,190));
    foreground=false;
    await new Promise(resolve=>setTimeout(resolve,440));
    emit('input_audio_buffer.speech_stopped',{item_id});
-   emit('conversation.item.input_audio_transcription.completed',{item_id,transcript:text});
+   emit('conversation.item.input_audio_transcription.completed',{item_id,transcript:text,logprobs});
   };
   window.say=text=>window.finishSpeech(window.startSpeech(),text);
   window.RTCPeerConnection=class{
@@ -360,6 +360,22 @@ try{
   await page.waitForTimeout(6600);
   assert.equal(await count(),start+1,'no second automatic nudge');
   const score=(await growth()).total;
+  // Replay short, disputed ASR fragments. Neither gets a free model
+  // response, practice credit or an invented name.
+  const uncertain=async(text,values,expected)=>{
+   const before=await count();
+   await page.evaluate(([text,values])=>window.finishSpeech(window.startSpeech(),text,values.map(logprob=>({logprob}))),[text,values]);
+   await page.waitForFunction(n=>voiceLog.length>n,before);
+   const reply=await spoken();
+   assert.match(reply,expected);
+   assert.doesNotMatch(reply,/바구나도|핑크|[?？]/);
+   assert.equal(await page.evaluate(()=>directions.length),0);
+   console.log('Weak ASR',text,'→',reply);
+  };
+  await uncertain('바구나도 했어.',[-1.068,-.24,-2.726,-.102,-.055,0,-.02],/두 손.*쫑긋/);
+  await speak('아니 토끼도 했어.',/토끼를 영어로/);
+  await uncertain('핑크야',[-1.665,-.008,-.109],/토끼 귀/);
+  await speak('아니',/알겠어/);
   await speak('어떤 주제를 이야기할까?',/기차.*칙칙/);
   await speak('웅',/기차.*칙칙/);
   await speak('네',/기차/);

@@ -58,3 +58,27 @@ test('a story has a part to play, accepts imperfect sounds and stops on a refusa
  for(const [stage,turns,age,last] of [['played',2,5,''],['played',4,8,''],['played',4,5,'train'],['rest',4,5,''],['watch',4,5,'']])
   assert.equal(playOpportunity({stage,topic:'train'},turns,last,age),null);
 });
+
+test('uncertain onsets are distinct from legitimate new topics and never teach or grade',async()=>{
+ const {uncertainBeginning}=await import('../public/speech-gate.js');
+ const {modelCurrentPlay}=await import('../public/landing.js');
+ const unsure=(transcript,...probs)=>uncertainBeginning({transcript,logprobs:probs.map(logprob=>({logprob}))});
+ assert.ok(unsure('바구나도 했어.',-1.068,-.24,-2.726,-.102,-.055,0,-.02));
+ assert.ok(unsure('핑크야',-1.665,-.008,-.109));
+ assert.ok(unsure('보라색이야',-1.12,-1.01,-.01,0));
+ assert.equal(unsure('핑크야',-.05,-.04,-.01),false);
+ assert.equal(unsure('나는 오늘 집에서 기차를 그렸어',-3),false);
+ assert.equal(unsure('다른 얘기'),false);
+ assert.equal(unsure('Hi, dog!',-3),false);
+ assert.equal(uncertainBeginning({transcript:'아이스크림',logprobs:[{token:'.',logprob:-5}]}),false);
+ for(const stage of ['start','returning','notice','idea','demo','invite','offerWord','gesture']){
+  const lesson=modelCurrentPlay({landing:{stage,topic:'bunny'},buddy:5});
+  assert.match(lesson.text,/토끼|귀/);
+  assert.doesNotMatch(lesson.text,/[?？a-z]|채점|영어/);
+ }
+ for(const stage of ['chat','rest','easy','quiet','watch','word','phrase','listeningOnly'])
+  assert.equal(modelCurrentPlay({landing:{stage,topic:'dog'}}),null);
+ const s=begin({welcome:true});
+ await turn(s,'까꿍, 나도 해써');
+ assert.equal(view(s).landing.stage,'offerWord');
+});

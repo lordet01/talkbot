@@ -1,6 +1,6 @@
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {ideaRequest,playingIdea} from './play-ideas.js';
-import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,firstPlay,repairQuestion,resting,spokenPrompt,tutorCommand} from './landing.js';
+import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,firstPlay,modelCurrentPlay,repairQuestion,resting,spokenPrompt,tutorCommand} from './landing.js';
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
 import {TALKY,picnicVoice,friendMedia,deviceVoice,friends as roster} from './friends.js';
 import {growthBadge,makeGrowth,growthIntent,spokenGrowth} from './growth.js';
@@ -850,6 +850,17 @@ function welcomeVoice(word,e,cmd){
  if(!result)return false;
  proposal=null;recap=null;paused=false;
  stopAudio();guide='';spokenLine='';thinking=false;
+ if(e.uncertainStart&&result.free&&!cmd){
+  const demo=modelCurrentPlay(line);
+  if(demo){
+   // The raw item must never enter model context, history, progress
+   // or the play counter. Do not offer an extra automatic hint.
+   Mic.localAnswer(e.itemIds,false);
+   heard='';
+   setLine({...demo,invited:true,buddy:s.buddy,lang:s.lang,clip:null,phase:'chat'});
+   draw();sayTeacher(line.text,false,false,'prompt');return true;
+  }
+ }
  if(result.replay){
   Mic.localAnswer(e.itemIds,false);
   sayTeacher(line.text,false,cmd?.action==='slow');return true;
