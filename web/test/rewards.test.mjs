@@ -115,3 +115,21 @@ test('first real participation pays once, not on retries, examples, unknown choi
  assert.equal(db.prepare('SELECT count(*) n FROM picnic_attempts').get().n,0);
  db.close();
 });
+
+test('opening recommendations require two separate KST dates in the personal window',()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec("CREATE TABLE learners(id TEXT PRIMARY KEY); INSERT INTO learners VALUES ('a'),('b')");
+ const store=rewardsStore(db,fn=>fn());
+ const time=Date.parse("2026-10-03T12:00:00Z"),day=86400000;
+ store.setPersonal('a',true);
+ store.noteInterest('a','vehicles',time);
+ store.noteInterest('a','vehicles',time+1);
+ assert.equal(store.familiar('a',time+1),undefined);
+ store.noteInterest('a','vehicles',time+day);
+ assert.equal(store.familiar('b',time+day),undefined);
+ assert.equal(store.familiar('a',time+day),'vehicles');
+ assert.equal(store.familiar('a',time+30*day),undefined);
+ store.setPersonal('a',false);
+ assert.equal(store.familiar('a',time+day),undefined);
+ db.close();
+});

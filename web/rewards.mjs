@@ -50,6 +50,11 @@ export function rewardsStore(db,atomic){
  const enabled=db.prepare('SELECT personal FROM picnic_preferences WHERE owner=?');
  const interest=db.prepare(`SELECT topic,count(*) n,max(day) latest FROM picnic_interests
   WHERE owner=? AND day>=? AND day<=? GROUP BY topic ORDER BY n DESC,latest DESC,topic LIMIT 1`);
+ function familiar(owner,now=Date.now()){
+  if(!owner||enabled.get(owner)?.personal!==1)return;
+  const row=interest.get(owner,todayKey(now-29*86400000),todayKey(now));
+  return row?.n>=2?row.topic:undefined;
+ }
  const pruneInterests=db.prepare('DELETE FROM picnic_interests WHERE day<?');
  function prune(now=Date.now()){pruneInterests.run(todayKey(now-29*86400000))}
  const outfit=db.prepare('SELECT wear FROM picnic_outfits WHERE owner=?');
@@ -163,5 +168,5 @@ export function rewardsStore(db,atomic){
    FROM picnic_attempts a JOIN picnic_rewards r USING(owner,event) WHERE r.owner=? AND day BETWEEN ? AND ?`).get(owner,start,end);
   return {start,end,...days,activities,pieces,games,words,...progress,interest:read(owner,now).interest};
  }
- return {read,award,awardPicture,participate,choose,setPersonal,noteInterest,weekly,prune};
+ return {read,award,awardPicture,participate,choose,setPersonal,noteInterest,familiar,weekly,prune};
 }

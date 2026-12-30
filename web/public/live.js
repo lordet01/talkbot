@@ -1,3 +1,4 @@
+import {advanceThread,pauseScene,sceneHint,sceneOf,sceneAction,contextLine,pictureScene} from './play-context.js';
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {ideaRequest,playingIdea,nextWelcome} from './play-ideas.js';
 import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,firstPlay,modelCurrentPlay,repairQuestion,resting,spokenPrompt,tutorCommand} from './landing.js';
@@ -298,6 +299,7 @@ document.addEventListener('fullscreenchange',()=>{if(panel==='displaySettings')r
 
 let study=null,unit=null,rev=null,guide='';
 let proposal=null,paused=false,recap=null,story=null,narrator=null,clarified=null;
+let thread={},sceneGameState=null,markSeq=0;
 let profile=null,line=null,heard='',problem='',busy=false,lock=false,sending=0,ready=null;
 const journal=makeHistory({api,profile:()=>profile,state:s,names:buddies,langs:languages,esc:t=>esc(t),btn,icon,toast,
  login:()=>openPanel('account'),expired:refreshAccount});
@@ -862,7 +864,7 @@ function welcomeVoice(word,e,cmd){
   draw();sayTeacher(line.text,false,false,'prompt');progress(false,null,'',undefined,next.landing||{stage});return true;
  }
  if(!welcoming(s))return false;
- const result=landingTurn(line,word,cmd,Mic.recent);
+ const result=landingTurn(line,word,cmd,Mic.recent,thread,profile.memory);
  if(!result)return false;
  proposal=null;recap=null;paused=false;
  stopAudio();guide='';spokenLine='';thinking=false;
@@ -879,10 +881,11 @@ function welcomeVoice(word,e,cmd){
   Mic.localAnswer(e.itemIds,false);
   sayTeacher(line.text,false,cmd?.action==='slow');return true;
  }
+ if(!e.local)thread=advanceThread(thread,result);
  learnerSpeech(word,e);heard=word;
  if(result.free){
   thinking=true;
-  Mic.reply(null,1,'',false,'',undefined,resting(line.landing?.stage)?'rest':'teacher',{child:word,teacher:line.text});
+  Mic.reply(null,1,'',false,'',undefined,resting(line.landing?.stage)?'rest':'teacher',{child:word,teacher:line.text,hint:sceneHint(thread),story:result.story});
   draw();return true;
  }
  Mic.localAnswer(e.itemIds,false);
@@ -895,7 +898,7 @@ function welcomeVoice(word,e,cmd){
  const spoken=line,call=Mic.id;
  sayTeacher(line.text,false,false,'guided').then(ok=>{
   if(ok&&call===Mic.id&&line===spoken){
-   progress(!!answerId,null,spoken.text,answerId,next);
+   progress(!!answerId,null,spoken.text,answerId,next,undefined,e.local||e.uncertainStart?null:'voice');
    if(!e.local)offerBoard(spoken,call);
   }
  });
@@ -913,7 +916,7 @@ function learnerSpeech(word,e){
  // transcript or evidence for reports, interests, or pronunciation.
  if(e?.local)return;
  if(!puzzle&&!unit&&!book.round&&!picnicGame&&!proposal)boardTurns++;
- if(!picnicGame)noteInterest(word);
+ if(!picnicGame&&!e?.uncertainStart)noteInterest(word);
  const elapsed=prompt&&e.speechAt-prompt.at;
  const measured=prompt&&!prompt.exam&&!prompt.used&&Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=120000;
  journal.add('user',word,'voice','',{usedHint:prompt&&!prompt.exam&&!prompt.used?!!prompt.assisted:null,
@@ -1124,7 +1127,7 @@ function forgetBoard(){
  boardTurns=0;previousPicture='';boardSerial++;
 }
 function canPlayHere(){
- return profile?.loggedIn&&guided(s)&&!unit&&!book.round&&!picnicGame&&!proposal&&!recap&&
+ return !sceneGameState&&profile?.loggedIn&&guided(s)&&!unit&&!book.round&&!picnicGame&&!proposal&&!recap&&
   !s.home&&!document.hidden&&!panel&&!journal.open&&!paused&&!s.manual&&!textLab&&
   !busy&&!lock&&!profileSaving&&!switching&&!thinking&&!playing&&!lessonTrack&&
   Mic.listening&&!Mic.speaking&&!Mic.pending&&!Mic.receiving&&!Mic.held;
@@ -1139,7 +1142,7 @@ function openBoard(word,preview=false,route='classic',offered=false){
  face.attention(false);face.react('curious');draw();return true;
 }
 function offerBoard(spoken,call){
- if(!pictureBreaks()||!s.auto||s.manual||!guided(s)||!call)return;
+ if(thread.talkOnly||sceneGameState||!pictureBreaks()||!s.auto||s.manual||!guided(s)||!call)return;
  const age=activeChild()?.age;
  const offer=playOpportunity(spoken.landing,boardTurns,previousPicture,age,demonstrated);
  if(!offer)return;
@@ -1150,6 +1153,42 @@ function offerBoard(spoken,call){
  boardTimer=setTimeout(()=>{
   if(line===spoken&&Mic.id===call&&puzzle===null)openBoard(spoken.landing.topic,spoken.landing.stage==='practised'||support.level===0||age<=6,'classic',Number.isInteger(age)&&age<=6);
  },offer.wait);
+}
+function finishSceneTouch(resume){
+ if(!sceneGameState)return;
+ clearTimeout(sceneGameState.timer);
+ sceneGameState=null;
+ if(resume){
+  Mic.gamePause(false);
+  draw();
+ }
+}
+function touchScene(){
+ if(!line||panel||document.hidden||s.home||busy||puzzle||!Mic.listening)return;
+ const action=sceneAction(line.landing);
+ if(!action)return;
+ if(!sceneGameState){
+  if(!canPlayHere()||!Mic.gamePause(true))return;
+  cancelWait();clearTimeout(boardTimer);
+  sceneGameState={steps:0};
+ }
+ const game=sceneGameState;
+ clearTimeout(game.timer);
+ if(game.steps>=3)game.steps=0;
+ const next=contextLine('act-'+action[0],line.landing.topic);
+ if(!next){finishSceneTouch(true);return}
+ setLine({...next,buddy:s.buddy,lang:s.lang,clip:null,phase:'chat'});
+ thread=advanceThread(thread,{line});
+ heard='';guide='';
+ if(pictureSounds())boardEffects.play(action[1]==='책장 넘기기'?'flip':'soft');
+ // Purely local feedback. Synchronize the bookmark without starting
+ // a model response or counting the action as an English answer.
+ progress(false,null,'',undefined,line.landing,undefined,'touch');
+ game.auto=++game.steps===3;
+ if(game.auto)game.timer=setTimeout(()=>{
+  if(sceneGameState===game&&game.auto&&!panel&&!document.hidden&&!s.home)finishSceneTouch(true);
+ },5000);
+ face.react('joy');draw();
 }
 function tapBoard(value){
  if(!puzzle||panel||document.hidden||busy)return;
@@ -1255,6 +1294,7 @@ function conversation(){
    <div class="prompt">
     ${picnicResult?renderPicnicResult():book.reward?discovery():''}
     ${heading}
+    ${Mic.listening&&!s.manual&&guided(s)?pictureScene(line.landing,sceneGameState,btn):''}
     ${translated?'<p class="meaning">'+esc(gloss)+'</p>':''}
    </div>
    ${book.offer&&!warmConversation()?offer():''}${guide}
@@ -1303,7 +1343,7 @@ function paint(){
  speakingState();
  talk.querySelectorAll('.studio button:not(.voice-button)').forEach(el=>el.disabled=busy);
  const status=byId('voice-status');
- const listening=Mic.listening&&(!s.manual||Mic.held)&&!Mic.speaking&&!playing&&!thinking;
+ const listening=!sceneGameState&&Mic.listening&&(!s.manual||Mic.held)&&!Mic.speaking&&!playing&&!thinking;
  stage.classList.toggle('listening-now',!!status&&listening);
  if(status){
   const box=status.parentElement;
@@ -1311,7 +1351,7 @@ function paint(){
   const hold=box.querySelector('.hold'),resume=box.querySelector('.rejoin');
   const label=pausedCall?'잠시 멈춤':!Mic.listening?'연결 중…':Mic.speaking||playing?'말하는 중':
    thinking||busy?'생각 중…':listening?'듣고 있어':'';
-  const message=problem||label;
+  const message=sceneGameState?(sceneGameState.auto?'잠시 뒤 이야기 계속':'마이크 쉬는 중'):problem||label;
   if(status.textContent!==message)status.textContent=message;
   box.classList.toggle('paused',pausedCall);
   box.classList.toggle('important',!!problem);
@@ -1325,6 +1365,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, .sample, .sample-more, .sample-help, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
+ finishSceneTouch(false);
  cancelPrizeReturn();demonstrated='';
  boardEffects.close();
  returningToLine=null;clearTimeout(boardTimer);
@@ -1398,12 +1439,14 @@ function stopAudio(){
  playSeq++;audio.pause();face.clip(null);playing='';updatePlayer();paint();
 }
 let thinking=false,spokenLine='',switching=false,beforeSpeech=null,voiceCue=null;
-async function progress(completed=false,math=null,answer=spokenLine,answerId,landing,chatStage){
+async function progress(completed=false,math=null,answer=spokenLine,answerId,landing,chatStage,source){
  const id=Mic.id,owner=profile;
  if(!id)return;
  try{
   const calculation=math?{expr:math.expr,ask:math.kind==='ask',kind:math.kind}:undefined;
-  const r=await api('realtime/progress',{id,answerId,landing,chatStage,immersion:s.immersion,tag:owner.historyTag,buddy:s.buddy,lang:s.lang,completed,calculation,reply:(completed||chatStage)&&!math?answer:''});
+  const bookmark=source&&owner.memory?.enabled?{version:owner.memory.version,source,seq:++markSeq}:undefined;
+  const r=await api('realtime/progress',{id,answerId,bookmark,landing,chatStage,immersion:s.immersion,tag:owner.historyTag,buddy:s.buddy,lang:s.lang,completed,calculation,reply:(completed||chatStage)&&!math?answer:''});
+  if(profile===owner&&id===Mic.id&&r.memory&&bookmark?.seq===markSeq&&owner.memory?.version===r.memory.version)owner.memory=r.memory;
   if(profile===owner){owner.turns=r.turns;updateBadge(r.growth)}
  }catch(e){if(Mic.id===id&&e.message==='SESSION'){stopVoice();toast('다시 로그인해 주세요.')}}
 }
@@ -1423,7 +1466,7 @@ function afterLesson(u){
  return u?.review?'review':u?.kind==='scene'?'scene':u?.mode;
 }
 async function sayTeacher(text,continuous=false,slow=false,source=null){
- if(puzzle||!text||!Mic.listening||panel||document.hidden)return;
+ if(sceneGameState||puzzle||!text||!Mic.listening||panel||document.hidden)return;
  stopAudio();
  if(profileGreeting){text='프로필을 바꿨어. '+(profile.historyEnabled?'이 프로필은 대화를 저장해. ':'')+text;profileGreeting=false}
  const task=narrator={continuous,call:Mic.id,unit};
@@ -1553,7 +1596,7 @@ async function handleLessonVoice(word,e,cmd){
 }
 
 async function voiceEvent(e){
- if(puzzle&&e.type!=='closed')return;
+ if((puzzle||sceneGameState)&&e.type!=='closed')return;
  if(e.type==='conversation.item.input_audio_transcription.completed'||e.type==='attention'&&e.active)clearTimeout(boardTimer);
  if(profileSaving&&e.type==='conversation.item.input_audio_transcription.completed')return;
  if(e.type.startsWith('response.')&&(unit||book.round||picnicGame||e.worksheet))return;
@@ -1575,7 +1618,7 @@ async function voiceEvent(e){
    const call=Mic.id;
    breakTimer=setInterval(()=>{
     if(call!==Mic.id||!Mic.listening||panel||s.home||document.hidden)return;
-    if(puzzle||!breakDue(playedMs(),breakMinutes,breakShown)||picnicPaused||paused||Mic.speaking||thinking||playing||busy||Mic.pending||Mic.receiving)return;
+    if(puzzle||sceneGameState||!breakDue(playedMs(),breakMinutes,breakShown)||picnicPaused||paused||Mic.speaking||thinking||playing||busy||Mic.pending||Mic.receiving)return;
     breakShown=true;cancelWait();clearTimeout(picnicTimer);
     if(picnicGame){picnicPaused=true;draw()}
     sayTeacher('여기서 잠깐 쉬어 갈까? 계속할지는 보호자와 정해 줘.'+(picnicGame?' 이어서 하려면 계속이라고 말해 줘.':''));
@@ -1655,7 +1698,7 @@ async function voiceEvent(e){
       }
       return;
      }
-     if(step?.line&&!step.credit&&!playingIdea(step.line.landing?.stage)){
+     if(step?.line&&!step.credit&&!sceneOf(step.line.landing)&&step.line.landing?.stage!=='aside'&&!playingIdea(step.line.landing?.stage)){
       cancelWait();voiceCue=null;problem='';
       if(welcomeVoice(word,e,null))return;
      }
@@ -1667,6 +1710,12 @@ async function voiceEvent(e){
     problem='';
     const cmd=tutorCommand(word,DoraniVoice.command(word),s.immersion,line.landing?.stage);
     if(cmd?.action==='stop'){await action('home');return}
+    if(cmd?.action==='switch'||cmd?.action==='friend'||cmd?.action==='restart')thread={};
+    if(cmd?.action==='quiet'&&!unit&&!book.round&&!picnicGame&&!proposal){
+     const pausedScene=pauseScene(line.landing,word);
+     if(pausedScene)setLine({...line,...pausedScene});
+     stopVoice();return;
+    }
     const gameIntent=playRequest(word);
     if(gameIntent&&canPlayHere()){
      const topic=line.landing?.topic;
@@ -1954,6 +2003,7 @@ audio.addEventListener('ended',()=>{
 });
 
 function resetView(){
+ thread={};markSeq=0;
  greetedChild=null;
  forgetBoard();
  connection++;hideVoiceProfiles();byId('toast').hidden=true;
@@ -1995,6 +2045,11 @@ async function start(silent=false){
    if(!data||ticket!==sending||owner!==profile||panel)return;
    if(data.historyTag!==profile.historyTag){refreshAccount();return}
    profile.historyEnabled=data.historyEnabled;
+   thread={};markSeq=0;profile.memory=data.memory;
+   if(sceneOf(data.line.landing)){
+    thread.scene=data.line.landing;
+    if(greetedChild&&greetedChild===owner.activeProfile)data.line.text=data.line.text.replace(/^안녕! /,'');
+   }
    profile.growth=data.growth;profile.picnic=data.picnic;worksheetId=data.journal;worksheetRound=0;
    study=data.study;rev=data.rev;
    support=data.support||initialSupport(study?.result);clips=data.recordings||[];
@@ -2147,7 +2202,9 @@ async function send(value,setting=false,observed=false){
   if(data.line.text!==line.text||['answer','fallback','repeat','safety','restart','calculation'].includes(data.action))
    journal.add('assistant',data.line.text,'text',data.line.ko);
   setLine(data.line);
+  if(data.memory&&profile.memory?.version===data.memory.version)profile.memory=data.memory;
   profile.turns=data.turns;updateBadge(data.growth);
+  if(['restart','safety','care','switch'].includes(data.action))thread={};
   if(['restart','safety'].includes(data.action))book=new Workbook();
   if(['next','undo','calculation'].includes(data.action))book.leave();
   if(!line.landing&&['answer','fallback','repeat'].includes(data.action))book.notice(value,line.text,line.phase!=='repeat');
@@ -2403,6 +2460,22 @@ async function action(name,value){
    return changeProfile(profileMode==='edit'?'rename':'add',
      {id:profileTarget,name:values.get('name'),surname:values.get('surname'),englishName:values.get('englishName'),age:values.get('age')===''?null:Number(values.get('age')),avatar:Number(values.get('avatar'))});
   }
+  case 'play-memory':{
+   if(!profile?.loggedIn||panel!=='settings'||!profile.memory)return;
+   const owner=profile,prior=owner.memory;
+   try{
+    const result=await api('play-memory',{version:prior.version,action:value});
+    if(owner===profile&&prior===owner.memory){
+     owner.memory=result.memory;notifyTabs();
+     if(panel==='settings')renderPanel();
+     toast(value==='on'?'다음 놀이부터 이어 갈 수 있어요.':'이 아이의 놀이 기억을 지웠어요.');
+    }
+   }catch(err){
+    if(profile===owner&&['SESSION','MEMORY_CHANGED'].includes(err.message))refreshAccount();
+    else throw err;
+   }
+   return;
+  }
   case 'personal':{
    if(!profile?.loggedIn)return;
    const owner=profile;
@@ -2423,6 +2496,13 @@ async function action(name,value){
     catch{toast('설정을 저장하지 못했어요.');return}
     if(!pictureBreaks()&&puzzle)leaveBoard(false);
     renderPanel();
+   }
+   return;
+  case 'scene-tap':return touchScene();
+  case 'scene-back':return finishSceneTouch(true);
+  case 'scene-wait':
+   if(sceneGameState){
+    clearTimeout(sceneGameState.timer);sceneGameState.auto=false;draw();
    }
    return;
   case 'puzzle':return tapBoard(value);

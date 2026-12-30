@@ -202,7 +202,7 @@ export function gameRequest(text){
 export function interestFromText(text){
  if(typeof text!=='string'||text.length>100||safetyRisk(text)||/[?？]/.test(text))return null;
  const s=text.normalize('NFKC').trim().toLowerCase().replace(/[.!。！~]+$/,'').replace(/\s+/g,' ');
- if(/싫|않|아니|안\s*좋|말고|무서|\b(?:no|not|don['’]?t|hate|never)\b/.test(s))return null;
+ if(/(?:엄마|아빠|가족|할머니|할아버지|오빠|형|언니|누나|친구|동생|선생님|토키)(?:이|가|도|은|는|랑|하고)|싫|않|아니|안\s*좋|말고|무서|\b(?:no|not|don['’]?t|hate|never)\b/.test(s))return null;
  if(!/^(?:i (?:really )?(?:like|love) |my favou?rite\b)/.test(s)&&!/(?:좋아(?:해)?|재밌어|재미있어)요?$/.test(s))return null;
  // Match words before removing punctuation. "car" in "cartoons" is not a preference.
  const words=s.replace(/\bhot[ -]?dogs?\b/g,'');

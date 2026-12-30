@@ -413,3 +413,66 @@ test('Family onboarding is atomic, scoped, preserves the first learner and keeps
  const cleared=await a.post('profiles/rename',{id,avatar:1,name:'준',surname:'',englishName:'',age:null});
  assert.deepEqual(cleared.profiles[0],{id,avatar:1,name:'준'});
 });
+
+test('play bookmarks require separate permission, follow the learner, and reject a stale tab after deletion',async t=>{
+ const {login}=await fixture(t);
+ const guest=await login();
+ await guest.post('play-memory',{action:'on',version:0},403);
+ const a=await login('a'),other=await login('b');
+ const first=a.initial.activeProfile;
+ const enable=async who=>(await who.post('play-memory',{action:'on',version:0})).memory;
+ const saved=async who=>(await who.post('session')).memory;
+ const speech=async who=>{
+  await who.post('start');
+  const {id}=await who.post('realtime',offer);
+  return (version,seq,stage,topic,source='voice',status=200)=>who.post('realtime/progress',{
+   id,lang:1,buddy:5,completed:false,landing:{stage,topic},bookmark:{version,seq,source}
+  },status);
+ };
+ assert.deepEqual(await saved(a),{enabled:false,version:0});
+ await a.post('start');
+ await a.post('turn',{text:'내가 칙칙 할래'});
+ assert.equal((await saved(a)).key,undefined);
+ await a.post('play-memory',{tag:other.initial.historyTag,action:'on',version:0},401);
+ const {version}=await enable(a);
+ const tablet=await login('a');
+ const signal=await speech(tablet);
+ await signal(version,1,'act-0','driver','guess');
+ await signal(version,2,'act-0','아이의 이름','touch',400);
+ await signal(version,3,'act-0','mum');
+ assert.equal((await saved(a)).key,undefined);
+ await signal(version,5,'act-stop','driver','touch');
+ await signal(version,4,'act-0','teacher');
+ const last=await saved(a);
+ assert.deepEqual(last,{enabled:true,version,key:'driver',beat:'act-stop',age:0,source:'touch',transfer:false});
+ assert.equal((await saved(other)).key,undefined);
+ const second=await a.post('profiles/add',child);
+ assert.deepEqual(second.memory,{enabled:false,version:0});
+ await enable(a);await a.post('start');
+ const foreign=await a.post('turn',{text:'어제 하던 거 하자'});
+ assert.doesNotMatch(foreign.line.text,/버스|기사/);
+ await a.post('turn',{text:'아니 내가 칙칙 할래'});
+ await a.post('turn',{text:'칙칙!'});
+ assert.equal((await saved(a)).key,'whistle');
+ const back=await a.post('profiles/switch',{id:first});
+ assert.deepEqual(back.memory,last);
+ const resume=await a.post('start');
+ assert.match(resume.line.text,/기사님/);
+ assert.equal(resume.line.landing.stage,'act-stop');
+ const cleared=(await a.post('play-memory',{action:'clear',version})).memory;
+ await signal(version,6,'act-0','driver');
+ assert.ok(cleared.enabled&&!cleared.key);
+ assert.deepEqual(await saved(a),cleared);
+ await a.post('play-memory',{action:'off',version},409);
+ const off=(await a.post('play-memory',{action:'off',version:cleared.version})).memory;
+ assert.ok(!off.enabled&&!off.key);
+ await a.post('play-memory',{action:'on',version:off.version});
+ await signal(version,7,'act-0','driver');
+ assert.equal((await saved(a)).key,undefined);
+ const sibling=await a.post('profiles/switch',{id:second.activeProfile});
+ assert.equal(sibling.memory.key,'whistle');
+ await a.post('start');
+ assert.match((await a.post('turn',{text:'칙칙'})).line.text,/^폭폭/);
+ await a.post('turn',{text:'아니 안 할래'});
+ assert.equal((await saved(a)).key,undefined);
+});

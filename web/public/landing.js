@@ -1,5 +1,6 @@
 // A conversation-local invitation. The lesson stays English, but listening to
 // a model, speaking Korean or declining an invitation is never an English turn.
+import {contextLine,contextTurn,invitesPlay} from './play-context.js';
 import {asksForHelp,bounces,handsOver,ideaLine,ideaRequest,leadDirection,pickIdea,playingIdea,undecided} from './play-ideas.js';
 import {themes,isTheme} from './interests.js';
 import {pictureWords} from './worksheet.js';
@@ -341,6 +342,7 @@ function stickerLine(stage,topic){
 }
 const row=(en,ko)=>({en,ko});
 export function landingLine(stage='start',topic='hello',buddy=TALKY){
+ if(stage==='aside'||typeof stage==='string'&&stage.startsWith('act-'))return contextLine(stage,topic);
  if(['sticker','stickerHelp','stickerWord'].includes(stage))return stickerLine(stage,topic);
  if(playingIdea(stage))return ideaLine(stage,topic);
  if(stage==='motion'||stage==='clue'){
@@ -526,7 +528,7 @@ function openingCue(input){
 
 // Return null to leave ordinary English chat, commands, and exercises alone.
 // Only authored lines cross the narration boundary. Never interpolate input.
-export function landingTurn(line,text,cmd,recent=[]){
+export function landingTurn(line,text,cmd,recent=[],thread={},memory){
  if(!line||!welcoming(line)||line.math||line.study||line.safety||line.care||safetyRisk(text)||supportive(text))return null;
  const active=line.landing;
  if(line.lang===0&&!active)return null;
@@ -546,6 +548,9 @@ export function landingTurn(line,text,cmd,recent=[]){
  // A request for a suggestion is not assent to a pending lesson. The last
  // child turn can refresh a free-chat subject, never a disowned one.
  const request=ideaRequest(text);
+ const context=contextTurn(active,t,cmd,request,thread,memory);
+ if(context?.demo)return {line:ideaLine('demo',context.demo),credit:false};
+ if(context)return context;
  const deciding=(asksForHelp(text)||yes.test(t)||englishYes.test(t))&&bounces(line.text||'');
  // Prefer the specific decision already in front of the child. A request
  // for help with a word or an either-or is not a request to change games.
@@ -560,10 +565,14 @@ export function landingTurn(line,text,cmd,recent=[]){
   if(/^(?:그냥|나|난)?들어볼래(?:요)?$/.test(input))return show('listeningOnly','hello');
   if(!request&&hasClue(active.topic)&&['idea','demo','played','motion','clue'].includes(stage)){
    const shy=/^(?:나|난|좀|조금|나좀)?(?:부끄러워|쑥스러워)(?:요)?$/.test(input);
-   const unsure=help||choose||shy||openingCue(t)==='gesture'||/^(?:저기요?|모르게써|모르께써|그냥|글쎄요?)$/.test(input);
+   const unsure=help||choose||shy||openingCue(t)==='gesture'||/^(?:저기요?|(?:나|난)?모르게써|모르께써|그냥|글쎄요?)$/.test(input);
    if(unsure&&stage==='clue')return show('easy','hello');
    if(unsure||stage==='motion'&&(yes.test(input)||englishYes.test(input))){
     const next=show(({idea:'demo',demo:'played',played:'motion',motion:'clue'})[stage]);
+    if(stage==='idea'&&/^(?:나|난|나는)?(?:몰라|몰랑|모르게써|모르께써|몰루)(?:요)?$/.test(input)){
+     next.line.text=active.topic==='train'?'내가 둘 다 해 볼게. 칙칙, 폭폭! 손만 흔들어도 돼.':
+      '듣기만 해도 돼. '+next.line.text;
+    }else if(stage==='demo'&&help)next.line.text='같이 해 볼게. '+next.line.text;
     if(shy)next.line.text='듣기만 해도 돼. '+next.line.text;
     return next;
    }
@@ -718,7 +727,7 @@ export function landingTurn(line,text,cmd,recent=[]){
    return {line:landingLine('wordAgain',active.topic),credit:false};
   }
   // Everyday words are not identifiers in the scripted invitation bank.
-  return landingTurn({...line,landing:{stage:'chat',topic:'hello'}},text,cmd,recent);
+  return landingTurn({...line,landing:{stage:'chat',topic:'hello'}},text,cmd,recent,thread,memory);
  }
  const next=(s,key=topic,credit=false)=>({line:landingLine(s,key,line.buddy),credit});
  if(stage==='english'){
@@ -907,6 +916,7 @@ export function landingTurn(line,text,cmd,recent=[]){
  if(!active&&!/토끼야|우와|안녕/.test(t))return null;
  if(!active&&refuse.test(t))return null;
  if(named&&(correction||named!==topic||!['word','listen','phrase','notice','play'].includes(stage))){
+  if(!/영어로/.test(t)&&!invitesPlay(subject))return {free:true,story:true};
   return next(/영어로/.test(t)?'word':'notice',named);
  }
  if(!active)return null;

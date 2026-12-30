@@ -9,6 +9,7 @@ import { extname } from 'node:path';
 import {socialLogin,firebaseHelper} from './social.mjs';
 import { loginConfig, accounts, verifyGoogle, digest } from './auth.mjs';
 import {raster,recognize,suggest} from './interests.mjs';
+import {resumeLine,sceneOf} from './public/play-context.js';
 import {entryLine,landingLine} from './public/landing.js';
 import { begin, view, turn, generate, useCalculation } from './lesson.mjs';
 import { arithmetic, mathLine } from './public/arithmetic.js';
@@ -111,7 +112,7 @@ function serve(req,res,path,officialSite,release,builtAt){
    return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'">'+buildMeta+'</head>')
     .replace(/(src|href)="([^"]+\.(?:js|css|woff2)|\/media\/Things\.png)"/g,'$1="$2?v='+release+'"'));
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|touch-play\.js|picture-art\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|play-ideas\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|touch-play\.js|picture-art\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|play-ideas\.js|play-context\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -179,12 +180,12 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
  const rtc=calls(env,transport);
  const users=accounts(env.DB_FILE||':memory:',!isLocal);
  const conversations=new Map(),limits=new Map(),inFlight=new Set();
- let activeLLM=0,scanning=false;
+ let activeLLM=0,scanning=false,lastStart=0;
  const cleanup=setInterval(()=>{
    const now=Date.now();
    for(const [k,v] of conversations)if(now-v.at>900000)conversations.delete(k);
    for(const [k,v] of limits)if(v.until<now)limits.delete(k);
-   users.rewards.prune(now);social.prune();
+   users.memory.prune(now);users.rewards.prune(now);social.prune();
  },60000).unref();
  function limit(key,max){
    const now=Date.now();
@@ -211,7 +212,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
  }
  function profile(u){
   return {loggedIn:!!u.learner,loginRequired,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
-      ...registry(u),interests:u.learner?users.interests.read(u.learner):null,
+      ...registry(u),memory:users.memory.read(u.learner),interests:u.learner?users.interests.read(u.learner):null,
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
  }
@@ -401,17 +402,42 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
     users.save(u,{lang:u.lang,buddy:data.buddy},0);
     return send({buddy:data.buddy});
   }
+  if(path==='/api/play-memory'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   const memory=users.memory.configure(u.learner,data);
+   for(const [id,conversation] of conversations){
+    if(conversation.owner!==u.learner)continue;
+    conversation.state.memory=memory;
+    // An old tab cannot reinstate a deleted scene after re-enabling.
+    if(id===u.id)conversation.consent=memory.version;
+   }
+   return send({memory});
+  }
   if(path==='/api/start'){
    rtc.close(u);
    const state=begin({...u,welcome:true});
+   const memory=state.memory=users.memory.read(u.learner);
    const topic=u.lang<=1&&users.interests.next(u.learner);
    if(topic)state.reply=landingLine('interest',topic,u.buddy);
+   else if(u.lang<=1&&memory?.key){
+    const continuation=resumeLine(memory,true);
+    if(continuation)state.reply={...continuation,text:'안녕! '+continuation.text};
+   }
+   else if(u.lang<=1){
+    const familiar=users.rewards.familiar(u.learner);
+    // Guardian-selected topics and a confirmed bookmark come first.
+    // A repeated category is an invitation, never a claimed preference.
+    const theme={animals:'dog',vehicles:'train',food:'cake',outside:'butterfly',colors:'rainbow'}[familiar];
+    if(theme)state.reply=landingLine('interest',theme,u.buddy);
+   }
+   lastStart=Math.max(lastStart+1,Date.now());
    const {rev,profile:saved}=users.course.read(u);
    const p=tune(u,saved);
    state.english=coach(p);
    const record=users.history.begin();
-   conversations.set(u.id,{state,rev,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0});
-   return send({line:voiceView(state),support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
+   conversations.set(u.id,{state,rev,started:lastStart,seq:0,consent:memory?.version,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0});
+   return send({line:voiceView(state),memory,support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   if(path==='/api/picnic/preferences'){
    if(!u.learner)throw failure(403,'LOGIN');
@@ -520,12 +546,20 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
      data.reply.trim()&&typeof data.answerId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(data.answerId);
     if(pair&&chat.answers.has(data.answerId))return send({turns:u.turns,growth:badge(u)});
     const count=data.completed===true?1:0;
+    let memory;
     if(data.landing&&!data.calculation){
       // Only accept locally authored stages when switching from voice to text.
       const next=landingLine(data.landing.stage,data.landing.topic,buddy);
       const stage=data.landing.stage;
       if(!next||typeof stage!=='string'||(lang===2)!==(stage==='japanese')||(lang===3)!==(stage==='mandarin')||
          lang===0&&(next.samples?.length||stage==='picnic'))throw failure(400,'CHOICE');
+      const mark=data.bookmark;
+      if(mark&&mark.version===chat.consent&&data.tag===historyTag(u)&&
+         ['voice','touch'].includes(mark.source)&&Number.isSafeInteger(mark.seq)&&mark.seq>chat.seq){
+       chat.seq=mark.seq;
+       memory=users.memory.record(u.learner,chat.consent,next.landing,chat.started,chat.seq,mark.source);
+       if(memory)state.memory=memory;
+      }
       const picnic=stage==='picnic';
       Object.assign(state,{reply:next,step:picnic?0:3,last:null,pending:null,topic:null,immersion:picnic||stage==='englishChat'});
       state.history=[...state.history,{role:'assistant',content:next.text}].slice(-6);
@@ -555,7 +589,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
     state.lang=lang;state.buddy=buddy;
     users.credit(u,pair?'talk':null,()=>users.save(u,state,count));
     if(pair)chat.answers.add(data.answerId);
-    return send({turns:u.turns+count,growth:badge(u)});
+    return send({turns:u.turns+count,growth:badge(u),memory});
   }
   if(path!=='/api/turn')throw failure(404,'NOT_FOUND');
   if(data.tag!==undefined&&data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -580,12 +614,20 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
        try{return await model(...args)}finally{activeLLM--}
     });
     if(conversations.get(u.id)!==chat)throw failure(409,'RESTART');
+    // Never store a worry. Remove a bookmark for an explicitly feared game.
+    const fear=result.action==='care'&&/무서|무섭/.test(text)&&
+      sceneOf({stage:state.memory?.beat,topic:state.memory?.key})?.card;
+    const forget=fear&&({train:/기차/,dog:/강아지/,dinosaur:/공룡|버스/})[fear]?.test(text);
+    const memory=(result.action==='welcome'||forget)&&data.tag===historyTag(u)&&state.memory?.enabled&&
+      state.memory.version===chat.consent&&users.memory.record(u.learner,chat.consent,
+       forget?{stage:'rest'}:state.reply?.landing,chat.started,++chat.seq,'text');
+    state.memory=users.memory.read(u.learner);
     if(result.action==='stop')conversations.delete(u.id);
     else {chat.state=state;chat.at=Date.now()}
     const count=result.count?1:0;
     const kind=count&&state.lang===1&&result.action==='answer'?'talk':null;
     users.credit(u,kind,()=>users.save(u,state,count));
-    return send({line:voiceView(state),action:result.action,turns:u.turns+count,growth:badge(u),
+    return send({line:voiceView(state),memory:memory||undefined,action:result.action,turns:u.turns+count,growth:badge(u),
        heard:result.action==='safety'?'':text.trim()});
   }finally{inFlight.delete(u.id)}
  }

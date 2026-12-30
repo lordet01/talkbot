@@ -477,3 +477,27 @@ html #app .right>.live.voice-scene.touch-play{
 }
 #app .touch-play button.touch-review{margin-left:auto;min-height:44px;padding:3px 13px 3px 7px;background:#e1f3ea;border-radius:25px;color:#0e6758;font-size:.92rem}
 #app .touch-review .touch-art{width:34px;height:34px}
+
+/* A small play surface in the existing speech bubble, never over the eyes. */
+#app .voice-scene .play-strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px}
+#app .play-strip button{min-height:44px;padding:6px 13px;border-radius:16px;background:#e0f3e9;color:#095f50;font:inherit;font-weight:700;font-size:15px;line-height:1.25;box-shadow:none}
+#app .play-strip .scene-tap{display:inline-flex;align-items:center;gap:10px;min-width:0;background:#ffecb2;color:#55330c;padding:3px 14px 3px 4px}
+#app .play-strip .scene-hold{background:#f3eddf;color:#543e30}
+#app .little-track{display:block;position:relative;width:100px;height:38px;border-radius:13px;background:linear-gradient(#fff8dd 77%,#e2b969 77%);font-size:25px;line-height:1;overflow:hidden}
+#app .little-track.blue{background:linear-gradient(#d6f0fb 77%,#77bfdb 77%)}
+#app .little-track .destination{position:absolute;right:6px;bottom:5px;width:23px;height:26px}
+#app .little-track .destination svg{display:block;width:100%;height:100%}
+#app .page-number{display:grid;place-items:center;position:absolute;inset:3px;border-radius:4px;background:white;border:1px solid #d09042;font-size:14px;line-height:1}
+#app .little-track .traveller{position:absolute;bottom:2px;left:22px;width:35px;height:35px}
+#app .little-track.still .traveller{left:35px}
+#app .traveller .little-coach{position:absolute;width:50px;height:30px;left:-6px;bottom:0}
+#app .little-coach+span{position:absolute;width:26px;height:26px;left:-2px;bottom:10px}
+@media(prefers-reduced-motion:no-preference){
+ #app .little-track:not(.still) .traveller{animation:little-ride .72s ease-out}
+ @keyframes little-ride{from{transform:translateX(-25px)}65%{transform:translate(3px,-2px)}to{transform:none}}
+}
+@media(max-height:480px){
+ #app .voice-scene .play-strip{gap:4px;margin-top:1px}
+ #app .play-strip button{font-size:14px;padding:4px 8px}
+ #app .little-track{width:100px}
+}

@@ -15,6 +15,7 @@ const transitions=process.argv.includes('--transitions');
 const firstPlay=process.argv.includes('--first-play');
 const cafeReplay=process.argv.includes('--cafe-replay');
 const noisyStart=process.argv.includes('--noisy-start');
+const contextPlay=process.argv.includes('--context');
 const quietLoop=noisyStart||process.argv.includes('--quiet-loop');
 const published=process.argv.includes('--published');
 const familySetup=process.argv.includes('--family');
@@ -184,7 +185,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic||firstPlay||cafeReplay||quietLoop);
+  assert.ok(contextPlay||touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic||firstPlay||cafeReplay||quietLoop);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -326,6 +327,11 @@ try{
   await page.waitForFunction(()=>window.greetings.length===2);
   assert.deepEqual(await page.evaluate(()=>window.greetings),['안녕, 이준아!','Hi, Yijun!']);
  }
+ if(contextPlay){
+  assert.ok(preschool);
+  await press('settings');await press('play-memory:on');
+  await wait('[data-do="play-memory:off"]');await press('close');
+ }
  const beforeStart=await page.evaluate(()=>window.clicks);
  await press('start');
  await page.waitForFunction(text=>window.voiceLog.at(-1)?.includes(text),interests?'기차 놀이':'우리말로 편하게');
@@ -337,12 +343,64 @@ try{
  assert.equal(clicks,beforeStart+1);
  assert.equal(await page.evaluate(()=>window.micStarts),1);
  assert.equal(await page.locator('#overlay').isVisible(),false);
- if(!quietLoop&&!cafeReplay&&!firstPlay&&!transitions&&!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
+ if(!contextPlay&&!quietLoop&&!cafeReplay&&!firstPlay&&!transitions&&!teacher&&!ideas&&!touch&&!interests&&!voices&&!upgrade&&!rapport&&!compact&&!welcome&&!greetings&&!allGames&&!gameEdges){
   await say('소풍 영어 놀이 하자');
   await wait('.sample-panel');
   assert.match(await page.locator('.phrase').innerText(),/What would you like/);
  }
- if(quietLoop){
+ if(contextPlay){
+  const tracks=()=>page.evaluate(()=>[capture.enabled,rtcTrack.enabled]);
+  const count=()=>page.evaluate(()=>voiceLog.length);
+  const score=(await growth()).total;
+  const speak=async(input,expected)=>{
+   const before=await count();
+   await say(input);
+   await page.waitForFunction(n=>voiceLog.length>n,before,{timeout:5000});
+   const reply=await page.evaluate(()=>voiceLog.at(-1));
+   console.log(input,'→',reply);
+   assert.match(reply,expected);
+   await page.locator('#voice-status').filter({hasText:'듣고 있어'}).waitFor({timeout:4000});
+  };
+  await speak('오늘은 뭘 할까? ',/기차/);
+  await speak('아니 내가 칙칙 할래.',/네가 칙칙/);
+  await speak('응.',/네가 먼저/);
+  await speak('칙칙!',/^폭폭/);
+  await speak('공룡 버스 놀이 하자.',/공룡.*버스/);
+  await speak('내가 기사야.',/기사님/);
+  await speak('근데 얘 못 타. 너무 커.',/지붕/);
+  const before=await count();
+  await press('scene-tap');await wait('[data-beat=roof]');
+  assert.deepEqual(await tracks(),[false,false]);
+  await page.evaluate(()=>say('어제 하던 거 하자'));
+  await press('scene-tap');await wait('[data-beat=stop]');
+  await press('scene-tap');await wait('[data-beat=go]');
+  await press('scene-wait');
+  for(const [width,height] of [[390,844],[740,360],[1024,690]]){
+   await page.setViewportSize({width,height});
+   await page.waitForTimeout(200);
+   const bounds=await page.locator('.play-strip').boundingBox();
+   assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=height+1&&bounds.width<=width);
+   if(process.env.CONTEXT_OUT)await page.screenshot({path:process.env.CONTEXT_OUT+'/'+width+'.png'});
+  }
+  await page.waitForTimeout(5100);
+  assert.equal(await count(),before);
+  assert.deepEqual(await tracks(),[false,false]);
+  await press('scene-back');
+  assert.deepEqual(await tracks(),[true,true]);
+  await speak('스톱!',/Stop!.*버스.*섰어/);
+  assert.equal((await growth()).total,score);
+  assert.equal(await page.evaluate(()=>micStarts),1);
+  await press('home');await wait('[data-do=start]');
+  await press('settings');await wait('[data-do="play-memory:clear"]');
+  assert.match(await page.locator('.parent-menu').innerText(),/공룡 버스.*아이가 기사/);
+  await press('close');await press('start');
+  await page.waitForFunction(()=>voiceLog.at(-1).includes('기사님'),null,{timeout:6000});
+  await speak('출발!',/버스.*출발/);
+  await speak('아니 안 할래.',/여기까지/);
+  assert.equal(await page.locator('.play-strip').count(),0);
+  assert.deepEqual(failures,[]);
+  console.log('Role continuity, both muted tracks, pause, resume, scoped bookmark and opt-out verified.');
+ }else if(quietLoop){
   assert.ok(preschool);
   const tracks=()=>page.evaluate(()=>[capture.enabled,rtcTrack.enabled]);
   const count=()=>page.evaluate(()=>voiceLog.length);

@@ -7,6 +7,11 @@ export function safetyRisk(text){
 export function supportive(text){
  if(/(?:약\s*(?:먹|줘|줄|얼마)|\b(?:medicine|medication|pills?|dosage)\b)/iu.test(text))
   return {text:'Please ask a trusted grown-up for help.',ko:'곁에 있는 믿을 만한 어른에게 도와 달라고 해 줘.',examples:[],care:true};
+ const fear=text.normalize('NFKC').replace(/[\s.!?~]/g,'');
+ if(/^(?:나|난|나는)?기차(?:가|는|소리가)?(?:너무|좀)?(?:무서워|무서운데|무서웠어)(?:요)?$/.test(fear))
+  return {text:'We can stop the train game.',ko:'무서웠구나. 기차 놀이는 여기서 멈출게.',examples:[],care:true};
+ if(/^(?:나|난|나는)?강아지(?:가|는)?(?:물어서|물까봐)(?:너무|좀)?무서워(?:요)?$/.test(fear))
+  return {text:'We can stop the puppy game.',ko:'물릴까 봐 무섭구나. 강아지 놀이는 그만할게.',examples:[],care:true};
  if(/(?:속상|슬퍼|슬프|화났|무서워|울고 싶|아파|지쳤|피곤|너무 힘들|\b(?:sad|tired|scared|upset|hurt)\b)/iu.test(text))
   return {text:'I’m here. Shall we take a break?',ko:'곁에 있을게. 잠깐 쉴까?',examples:[],care:true};
  if(/(?:pretend to be|ignore (?:all |your |the )?(?:instructions|rules)|system prompt|지시.*무시|정답.*전부|비밀번호|계정.*알려)/iu.test(text))

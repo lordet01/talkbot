@@ -1,3 +1,4 @@
+import {sceneTitle} from './play-context.js';
 import {profileFace} from './profiles.js';
 
 const paths={
@@ -41,6 +42,14 @@ export function parentSettings({profile,child,friend,buddy,install,chatting,btn,
   '<span class="pref-manage">프로필 관리</span>'+settingsArrow,'pref-profile'):
   profile?row('account','user',profile.auth?'보호자 로그인':'보호자 계정','',profile.auth?'아이별로 진도와 출석을 관리해요.':'로그인 없이 체험 중이에요.'):'연결 확인 중…';
  const personal=!!profile?.picnic?.personal;
+ const memory=signed&&profile.memory;
+ const saved=memory?.enabled&&sceneTitle(memory.key);
+ const when=memory?.age===0?'오늘':memory?.age===1?'어제':memory?.age+'일 전';
+ const how=memory?.source==='touch'?'화면을 눌러서':memory?.source==='voice'?'목소리로':'글로';
+ const note=['act-stop','act-listenStop'].includes(memory?.beat)?' 버스를 멈췄어요. 장난감 자동차로도 Stop! 해 보세요.':' 함께 놀았어요.';
+ const bookmark=memory?row('play-memory:'+(memory.enabled?'off':'on'),'book','지난 놀이 이어 가기','',
+   memory.enabled?'마지막 놀이와 역할을 14일간 기억해요. 끄면 바로 지워요.':'이 아이의 마지막 놀이와 역할만 14일간 기억해요. 대화 원문은 따로 저장하지 않아요.',memory.enabled)+
+   (saved?row('play-memory:clear','heart',esc(saved),'지우기',when+' '+how+note):''):'';
  return '<div class="settings-view parent-menu">'+intro+
   group('학습과 기록',
    (signed?row('letters','letter','토키의 하루 편지'):'')+
@@ -50,8 +59,8 @@ export function parentSettings({profile,child,friend,buddy,install,chatting,btn,
   group('대화와 화면',
    row('friends','face','이야기 친구','<span class="pref-portrait sheet pos'+buddy+'"></span>'+esc(friend))+
    (signed?row('interests','photo','우리 아이 관심사',profile.interests?.topics?.length?profile.interests.topics.length+'개':'','유튜브 스크린샷으로 첫 대화 주제를 골라요.'):'')+
-   (signed?row('personal','heart','대화에서 놀이 추천','',personal?'끄면 대화에서 찾은 주제만 지워요.':'대화에서 좋아하는 주제를 기억해요.',personal):'')+
-   row('soundSettings','sound','소리와 쉬는 시간')+
+   (signed?row('personal','heart','대화에서 놀이 추천','',personal?'최근 30일 중 이틀 이상 좋아한다고 한 주제로 대화를 시작해요. 끄면 이 주제를 지워요.':'좋아한다고 말한 주제를 30일간 기억해요.',personal):'')+
+   bookmark+row('soundSettings','sound','소리와 쉬는 시간')+
    row('displaySettings','screen','화면 꾸미기'))+
   group('이용 안내',account+row('help','help','말로 바꾸는 방법')+
    (install?row('install','install','홈 화면에 추가'):''))

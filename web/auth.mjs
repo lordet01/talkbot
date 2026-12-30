@@ -1,3 +1,4 @@
+import {playMemory} from './play-memory.mjs';
 import {interestStore} from './interests.mjs';
 import {TALKY} from './public/friends.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
@@ -187,5 +188,5 @@ export function accounts(path,secure) {
    });
  }
  const history=archive(db),letters=letterStore(db,growth);
- return {history,letters,interests:interestStore(db,atomic),course:courses(db,guests),support:supportStore(db,guests),profiles,growth,rewards,credit,read,renew,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
+ return {history,letters,memory:playMemory(db,atomic),interests:interestStore(db,atomic),course:courses(db,guests),support:supportStore(db,guests),profiles,growth,rewards,credit,read,renew,create,revoke,save,challenge,consume,close(){clearInterval(timer);db.close()}};
 }
