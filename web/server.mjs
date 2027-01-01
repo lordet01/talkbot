@@ -70,23 +70,49 @@ const html=readFileSync(new URL('index.html',dist),'utf8')
 
  .replace('<script src="app.js"></script>','<script type="module" src="/live.js"></script>');
 const officialOrigin='https://talkyday.xyz';
-const siteDescription='토키데이(TalkyDay)는 토키와 영어로 대화하고 영어책 읽기, 낱말과 파닉스를 연습하는 어린이 영어 학습 웹앱입니다.';
-const officialHtml=html.replace('</head>',`<link rel="canonical" href="${officialOrigin}/">
+const siteTitle='토키데이 (TalkyDay) | 어린이 영어 놀이';
+const siteDescription='토키데이(TalkyDay)는 아이가 토끼 선생님 토키와 영어로 대화하고 그림책을 읽으며 낱말과 파닉스를 익히는 어린이 영어 학습 웹앱입니다.';
+const website={'@context':'https://schema.org','@type':'WebSite',name:'토키데이',alternateName:'TalkyDay',
+ url:officialOrigin+'/',inLanguage:'ko',description:siteDescription};
+// Serve the same public introduction to every visitor until live.js draws the session.
+const officialHtml=html.replace(/<title>[^<]*<\/title>/,`<title>${siteTitle}</title>`)
+ .replace(/<section [^>]*id="talk"[^>]*>/,`$&
+<div class="home-view sign-in">
+  <div class="greeting"><h1 class="title">토키데이 (TalkyDay)</h1>
+    <p>토끼 선생님 토키와 함께하는 어린이 영어 놀이</p></div>
+  <p>좋아하는 주제로 영어 대화를 나누고 그림책을 함께 읽어요.<br>그림을 고르며 낱말과 파닉스도 연습해요.</p>
+  <small>보호자 로그인 후 ‘같이 놀자!’를 눌러 시작하세요.</small>
+  <noscript>토키데이를 이용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+</div>`)
+ .replace('</head>',`<link rel="canonical" href="${officialOrigin}/">
 <meta name="description" content="${siteDescription}">
-<meta property="og:title" content="토키데이 · TalkyDay">
+<meta property="og:site_name" content="토키데이">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${siteTitle}">
 <meta property="og:description" content="${siteDescription}">
 <meta property="og:url" content="${officialOrigin}/">
 <meta property="og:image" content="${officialOrigin}/icon-512.png">
+<script type="application/ld+json">${JSON.stringify(website)}</script>
 </head>`);
+const sitemap=`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${officialOrigin}/</loc></url>
+</urlset>
+`;
 const robots=[
  'User-agent: Daum',
  'User-agent: Daum-Preview',
  'User-agent: kakaotalk-scrap',
  'Disallow: /api/',
+ 'Disallow: /auth/',
+ 'Disallow: /__/auth/',
  'Disallow: /healthz',
  '',
  'User-agent: *',
  'Disallow: /',
+ '',
+ 'Sitemap: '+officialOrigin+'/sitemap.xml',
  '',
 ].join('\n');
 const types={'.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2',
@@ -97,6 +123,9 @@ function response(res,status,data){
  res.end(JSON.stringify(data));
 }
 function serve(req,res,path,officialSite,release,builtAt){
+ if(officialSite&&path==='/sitemap.xml'){
+   res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8'});return res.end(sitemap);
+ }
  if(officialSite&&path==='/robots.txt'){
    res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});return res.end(robots);
  }

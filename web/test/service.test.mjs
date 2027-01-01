@@ -54,12 +54,32 @@ test('the previous Quick Tunnel redirects to the public homepage and search craw
  assert.equal(home.headers['x-robots-tag'],undefined);
  assert.ok(home.body.includes('<link rel="canonical" href="https://talkyday.xyz/">'));
  assert.ok(home.body.includes('content="토키데이(TalkyDay)는'));
+ assert.match(home.body,/<title>토키데이 \(TalkyDay\) \| 어린이 영어 놀이<\/title>/);
+ const intro=home.body.match(/<section [^>]*id="talk"[^>]*>([\s\S]*?)<\/section>/)[1];
+ assert.match(intro,/<h1[^>]*>토키데이 \(TalkyDay\)<\/h1>/);
+ assert.match(intro,/영어 대화[\s\S]*그림책[\s\S]*파닉스/);
+ assert.ok(home.body.includes('<meta property="og:site_name" content="토키데이">'));
+ const site=JSON.parse(home.body.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+ assert.equal(site['@type'],'WebSite');
+ assert.equal(site.name,'토키데이');
+ assert.equal(site.alternateName,'TalkyDay');
+ assert.equal(site.url,origin+'/');
  const robots=await request('talkyday.xyz','/robots.txt');
  assert.equal(robots.status,200);
  assert.match(robots.body,/User-agent: Daum\n/);
  assert.match(robots.body,/Disallow: \/api\//);
+ assert.ok(robots.body.includes('Disallow: /auth/\nDisallow: /__/auth/'));
  assert.match(robots.body,/User-agent: \*\nDisallow: \//);
- assert.equal((await request('talkyday.xyz','/index.html')).headers['x-robots-tag'],'noindex, nofollow');
+ assert.ok(robots.body.includes('Sitemap: '+origin+'/sitemap.xml'));
+ const map=await request('talkyday.xyz','/sitemap.xml');
+ assert.equal(map.status,200);
+ assert.match(map.headers['content-type'],/^application\/xml/);
+ assert.deepEqual([...map.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]),[origin+'/']);
+ assert.equal((await request('talkyday.xyz','/sitemap.xml','HEAD')).status,200);
+ assert.equal((await request(host,'/sitemap.xml')).headers.location,origin+'/sitemap.xml');
+ const alias=await request('talkyday.xyz','/index.html');
+ assert.equal(alias.headers['x-robots-tag'],'noindex, nofollow');
+ assert.ok(!alias.body.includes('application/ld+json'));
 });
 
 test('production verifier rejects invalid credentials, sessions require same origin',async t=>{
