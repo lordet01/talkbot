@@ -61,7 +61,10 @@ function matchLevel(raw){
  const active=blocks.filter(x=>x>peak*peak*.001);
  if(!active.length)throw Error('No speech');
  const rms=Math.sqrt(active.reduce((a,b)=>a+b,0)/active.length);
- const gain=Math.min(1.78,.86/peak,Math.max(.56,.1/rms));
+ // A fixed gain cap made the softer characters much quieter. Normalize
+ // the clean studio takes equally, but reject unusable audio for review.
+ const gain=Math.min(.86/peak,.1/rms);
+ if(gain>6||gain<.25)throw Error('Check recording level');
  for(let j=0;j<raw.length;j+=2)raw.writeInt16LE(Math.round(raw.readInt16LE(j)*gain),j);
 }
 function encode(id,raw,text,transcript,buddy=TALKY){

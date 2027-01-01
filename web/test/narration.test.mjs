@@ -702,7 +702,11 @@ test('only a single fresh nearby utterance can contribute tone, with one text re
  assert.ok(!JSON.stringify(Mic.recent).includes('near'));
  emit('error',{error:{event_id:request.event_id,code:'invalid_item_reference'}});
  const retry=sent.at(-1);
- assert.deepEqual(retry.response.input,request.response.input.slice(0,1));
+ assert.equal(request.response.reasoning.effort,'minimal');
+ assert.ok(!JSON.stringify(request).includes(child),'never send the latest line twice');
+ assert.equal(retry.response.input.length,1);
+ assert.deepEqual(retry.response.input[0].content[0],request.response.input[0].content[0]);
+ assert.equal(retry.response.input[0].content[1].text,'지금 아이가 한 말 '+JSON.stringify(child));
  assert.doesNotMatch(retry.response.instructions,/억양을 들으며/);
  create('a');audio('started','a');done('a');audio('stopped','a');
  assert.equal(reply('near').response.input.length,1);

@@ -20,16 +20,16 @@
   "voice": "marin",
   "model": "gpt-realtime-2.1",
   "transcript": "A cat!",
-  "sha256": "c93afbccf9768cb3d410bd01a4f1fec4fc6058ecd510fa1b0f0e697c0bf736d3",
-  "poses": "e5oEFw9+rJNqh4YfBAcXDwcEBAQEBAQEBAQE"
+  "sha256": "24f633292e44929cdc124b91728ac1ee00d488f5be164d77226b639cb3346d97",
+  "poses": "i6oCFxeGvKN6l44nBAcXDwcEBAQEBAQEBAQE"
  },
  "red-ball-4": {
   "text": "The cat stops the ball.",
   "voice": "marin",
   "model": "gpt-realtime-2.1",
   "transcript": "The cat stops the ball.",
-  "sha256": "4ceb4d7503963d3edf3ed8f5b2ff36c2780bf1051bae3df1b0fa76b04b8e8512",
-  "poses": "FIgIDw8nk5OLYgQEBAQPFx8XB5u6q1EAFxcXFw8HqHgfoaGRiWEDBAQEBAQEBAQEBAQEBAQ="
+  "sha256": "2490bf730f83d6ced0bf19ab0d986c3486d234833eed417824f456dd6ae32449",
+  "poses": "FJAIDw8nm5uLagQEBAQPFx8XB5vCs1EAHx8fFw8HsHgfqamZkWkDBAQEBAQEBAQEBAQEBAQ="
  },
  "moon-1": {
   "text": "Hello, Moon!",
@@ -188,8 +188,8 @@
   "voice": "marin",
   "model": "gpt-realtime-2.1",
   "transcript": "Shh! Teddy is asleep.",
-  "sha256": "209dfaa39e7252817a2d8ec6830b3a4c26f3d74586b0d92303939beb6ee08fa1",
-  "poses": "DxcfHxcXFxcXFxcXFxcXFxcPDw8PBwcHBAQEBAQEBAQEBAQEBAQEBAQPFw9tubCosKCooIBCD4CBeoGAPxcfHxcPaHhhYVMqBAQPBwcGBAQEBAQEBAQEBAQEBAQE"
+  "sha256": "c9380ff3cb2559c8ca04eab58d101a7a197d8628a9e6e6157e0b635a7a7a8a9a",
+  "poses": "Dx8fHx8fHx8fFxcXFxcXFxcXDw8PDwcHBAQEBAQEBAQEBAQEBAQEBAQPFw91wbiwuKiwqIBCD4iJgomIPxcfHxcPaIBpaVsqAAQPDwcGBAQEBAQEBAQEBAQEBAQE"
  },
  "bus-ride-1": {
   "text": "Mum and I get on the bus.",
@@ -596,8 +596,8 @@
   "voice": "marin",
   "model": "gpt-realtime-2.1",
   "transcript": "“I haven’t the slightest idea,” said the Hatter.",
-  "sha256": "ba8a875acbe5a84913b1cd29a59cdcbb9fc23f2a55237ed2bdd6beaf4f5bce0b",
-  "poses": "Nj50fVdPHw8XFxcfJyeTmh5DkZg4BAQveG0XFxcXFw8fgIiQkYKSmn0XF3J9Fw8PeoOMcgIPeYJqa0pLCwEEBAQEBAQEBAQEBAQEBAQXF7HhmFCZeU9PbGtLQ2QqBAQEBAQEBAQEBAQE"
+  "sha256": "93fdbea59f07385902f2cf0a661ecea2e6feea356bf1898702b5cf16a2fd3cb7",
+  "poses": "PkaEjV9XHw8XHxcfLy+jqiZLoahIAAQ3iHUXHx8fFw8nkJigoYqiqo0XF4KNFxcPioucggoPiZJ6c1JbEwEEBAQEBAQEBAQEBAQEBAQXF8HxqGCpiVdffHNTU2w6BAQEBAQEBAQEBAQE"
  },
  "alice-riddle-4": {
   "text": "“Nor I,” said the March Hare.",
@@ -860,24 +860,24 @@
   "voice": "sage",
   "model": "gpt-realtime-2.1",
   "transcript": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
-  "sha256": "b2dd35e09fce58c8bc817f96f69c5c39b5d678623ff0f54e1956dc06032f40e3",
-  "poses": "Fx8XF0gEFHBhQEhAOAgEFzwXHRsEBAcfY3lxYGBgUEhRUklISDgEIThAACdhaVlQWVRUOFNUQ0A6OjkxIkJBQDo6GQcyQUE5MAkRMTM8QyEHJTkkIgsHDwcBAgkDBAQEBAQEBAQEBAQEBAQ="
+  "sha256": "b304bb98127623a91284c8b2eeb053519cf7b6bc91bc4ef936783d44ca9ad888",
+  "poses": "JycfJ4AARLCpgICAeDAHN3Q3TUsABBc/o8G5oKCgkIiRkoGIgHAAWXh4IF+hqZmQmYyMcIuUg3hycnFxUnp5eHJyUQ9qgYF5aDlBaWt0e1kHVXFUUjMHFw8pKjEbBwUAAAAABAAEAAAEBAU="
  },
  "private-dino": {
   "text": "이름이나 주소는 말하지 않아도 돼.",
   "voice": "sage",
   "model": "gpt-realtime-2.1",
   "transcript": "이름이나 주소는 말하지 않아도 돼.",
-  "sha256": "877b9f0cc4ff934fe10c1f76385215478ef898402b91e15829d442a42a9c0f95",
-  "poses": "BAQEBAQEBAQEBARBaYGJgaGZYIGJaIF8hGIHFxcXTxcfWWFSUFpbUjggCAQEBAQEHF5uXUxmXUkHFzd1VS41MENVQgdRYQMHGjIrIiIZBAQEBAQEBAQEBAQ="
+  "sha256": "b28f8e53436cd2a2117579815f66c00f2808dd824ddadfad93addbdefbfa0132",
+  "poses": "BAQEBAQEBAQEBARpmamxsdHJiLG5kLGstIoHFx8XbycvgZF6eIKDemBIIAQEBAQAPIaejXyOjXEPF0+lfVZdUGt9aheBkRMXQlpLQko5BAQEBAQEBAQEBAQ="
  },
  "pause-dino": {
   "text": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
   "voice": "sage",
   "model": "gpt-realtime-2.1",
   "transcript": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
-  "sha256": "9df1fbcd1121c50da2b6a9c7b1ef5ba552eb93d7ca52181f9bb4657e0de8d14d",
-  "poses": "Dw8XFzJAUFAwBAQHWlxEPEpQUFBSFxcXFxcPYnJrc0kiYyw0Ag8PKyMUBwYEBAQEBAQEBAQEBAQEBAQXJzQ6AQQEYDxqaWFpWFhQSUI4MToqOyoZOTg4QBABQUJLVDwPFy9gcEAEB3JzSzQmLAcPDyEaCgYHBAQEBAQEBAQEBAQEBAQ="
+  "sha256": "403260317bff800b905cf23a9e5740c093709905314d85d7884028c7442ef376",
+  "poses": "FxcvN3J4kJBoAAQfopyEfIqYmJCSHx8fHx8forqzs5Fao2xsEhcfY1tMJw4EBAAEAAQEBAQEBAQAAAY3X3R6KQQCoHyysampoJiYiYJwaXJqe2JReXB4gEgpgYKLlHwfL1+ouIAED7qzi3ReZBcXF2FSMg4PAAAEBAQEAAAAAAQABAY="
  },
  "urgent-robo": {
   "text": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
@@ -908,24 +908,24 @@
   "voice": "coral",
   "model": "gpt-realtime-2.1",
   "transcript": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
-  "sha256": "b317200238832033779ad1658c781dba60f78f2495ae529da38b34d0aa5f2c6b",
-  "poses": "FxcXP3kgL7GxmYiQiEgHFydMYywEBGBymrqqgXh4cHiJkZmJiHhgQBgABAJwiYEwisG5uLCyrJuRq6SRkHlpaGCAgHiAgWgAB3l5cVEaBAQEBAQEBAQEGHCAoKmyomAHaqihoWkHDyNZWVpaMQEEBAQEBAQEBAQEBAQ="
+  "sha256": "aa1581128c670993b08f444163c559d3fda8f7de172cae75620c772d0d1b96d8",
+  "poses": "FxcXP4EoL7G5oZCQiFAHFydMaywEBGh6orqygXh4cHiJkZmRiHhgQCAAAAJ4iYkwksHBuLC6rKORq6yZkHlxcGCAgICAgWgAB4GBcVkaBAQEBAQEBAQEGHCAqKm6qmgParChoWkHDyNZWVpaOQEEBAQEBAQEBAQEBAQ="
  },
  "private-otter": {
   "text": "이름이나 주소는 말하지 않아도 돼.",
   "voice": "coral",
   "model": "gpt-realtime-2.1",
   "transcript": "이름이나 주소는 말하지 않아도 돼.",
-  "sha256": "720dff0cefb9c3308c1812fba4f26441fca8c78cd61401d2cbfd2b5cd2720a5d",
-  "poses": "YJipWqmwoLGxmJGtrYoEDxdPeS8XgZmQaIqjknhoKEpbY2tyg4o5Fy+KZFVSUHGTehAPiIgwWWlSSjoyAwQEBAQEBAQEBAQEBAQE"
+  "sha256": "0d591e99ee02aec92c0b034c7f8066868c1ef88a2481bcc72dff752ff19fcd84",
+  "poses": "cKi5arnAsMHBoKG1vZoEDxdXgS8XiamYeJKrmoBwMFJja3uCk5JBFzeSdF1aWHmbghgXmJA4YXlaUko6AwQEBAQEBAQEBAQEBAQE"
  },
  "pause-otter": {
   "text": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
   "voice": "coral",
   "model": "gpt-realtime-2.1",
   "transcript": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
-  "sha256": "951338bd25ca78cc5d1272c28c4e28bb69225e88b108cfa12c4986fb7ef01dec",
-  "poses": "D08/amtgaEgEJ6KsrKSTiYiQFxcXFyfRucrCqWhbnYRSCQ9pYmp0Y0oxAwQEBAQEBAQEBAQEBAQEBAQEBCdVmaIiBA9xmaqhmYiAgIiZmYiJenuKgVGAgHhoeGBgkYKDhIRsJw8fgqiomAgPucKzkoJ5IA9ecUExIQMEBAQEBAQEBAQEBAQ="
+  "sha256": "e4acc1d2d8cb9d327dd219b6458a299b48f0732c6206bcf11edd831b8e23c316",
+  "poses": "D08/amtgaFAEJ6q0rKSbiYiYFxcXFyfZwdLCqXBbpYRaCQ9xamp0a0oxAwQEBAQEBAQEBAQEBAQEBAQEBC9VmaIqBBd5maqhmZCIiIiZmZCJeoOKiVGIgHhweGBgkYqLhIxsJxcfgqiooAgPucK7koJ5IA9ecUE5IQMEBAQEBAQEBAQEBAQ="
  },
  "urgent-pup": {
   "text": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
