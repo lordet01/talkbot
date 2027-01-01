@@ -37,6 +37,7 @@ test('only an unsupported constraint falls back, never a denied or busy micropho
 test('quiet syllables get close to 6 dB of gain with bounded, symmetric peaks',()=>{
  const curve=speechCurve();
  assert.equal(curve[2048],0);
+ for(let i=-512;i<=512;i++)assert.equal(curve[2048+i],i/1024);
  assert.ok(curve[2176]*16>1.95&&curve[2176]*16<=2);
  for(let i=1;i<curve.length;i++){
   assert.ok(curve[i]>=curve[i-1]&&Math.abs(curve[i])<.93);

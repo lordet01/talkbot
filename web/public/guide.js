@@ -57,9 +57,9 @@ export function cue(en,level){
  if(level===1)return words.slice(0,words.length>=4?2:1).join(' ').replace(/[,!.?]$/,'')+' …';
  return words.filter(w=>!/^(?:i|can|do|will|a|an|the|to|it|my|this|is|are|we|please|you|me|here|some|for|it’s|let’s)[,.!?]*$/i.test(w)).pop()?.replace(/[.!?,]/g,'')||'…';
 }
-// Manual onset frames (30 Hz) in the short pre-recorded examples.
+// Word onset frames (30 Hz) in the short pre-recorded examples.
 // Playback uses media time, including after a rate change or buffering.
-const onsets=[[0,6,19],[0,7,13,23],[0,18,24],[0,5,10],[0,21,27,30],[0,16,21,25],[0,29,37],[0,25,33],[0,6,20],[0,4,11],[0,24],[0,21],[1,8,12,17,20],[0,7,28]];
+const onsets=[[0,3,12],[0,4,9,17],[0,14,20],[0,7,12],[0,38,44,47],[0,21,36,42],[0,21,25],[0,25,29],[0,5,19],[0,5,35],[0,23],[0,12],[0,6,8,10,14],[0,5,30]];
 export function exampleClip(row,clips){
  const key=t=>t.toLowerCase().replace(/[^a-z]/g,'');
  const i=clips?.findIndex(c=>key(c.text)===key(row.en));

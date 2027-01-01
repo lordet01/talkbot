@@ -2,809 +2,1001 @@
  "red-ball-1": {
   "text": "A red ball.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "A red ball.",
-  "sha256": "c115223a6b50bb24d13a034d34ef33e391fc91071dcece29d44251d637a51174",
-  "poses": "h6S0o5t5cHBwkpuUg4N6YFo4BARZmaGJgXlpWUlAODg4AAQEBAQEBAQ="
+  "sha256": "79d58e403d7428ac7744df9f6e6e98c5fb13d03848f80634387cd5ce42b6a53f",
+  "poses": "F5KhmIiAoKGampOCWEdJBAQEBAQNurqqmoODe2JJQCg4CAQEBAQEBAQEBAQE"
  },
  "red-ball-2": {
   "text": "Roll, roll, roll!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Roll, roll, roll!\"",
-  "sha256": "2ddec8151ac1550984780e2acad0023f38f199d58ae1456f51bedc77b7320931",
-  "poses": "GFCQqquso3lpYFAoAgQEBAQEBAQEBGCQqqqpsaiYkIBoGAQEBAQEBARIcIi6s6OaamFhSTgYAQQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Roll, roll, roll!",
+  "sha256": "0c6312c7c5c479976d00374e7e078eaaa1edf5dc2eba1c24bc1f114ec452976a",
+  "poses": "CFCqvMy7o5mhoZmJeXFYSFBISIKkrKubkpKiopJ6amJhSUBpqquke2pqYlFRMWBABwUEBAQEBAQEBAQEBAQ="
  },
  "red-ball-3": {
   "text": "A cat!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"A cat!\"",
-  "sha256": "cb1828b1f3e364411b57c89caea36eaf7603ae3803361220ecb713c395efba03",
-  "poses": "X5STegUEBA8HDw9jc3SDi41WBAQEDxcPBwQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "A cat!",
+  "sha256": "c93afbccf9768cb3d410bd01a4f1fec4fc6058ecd510fa1b0f0e697c0bf736d3",
+  "poses": "e5oEFw9+rJNqh4YfBAcXDwcEBAQEBAQEBAQE"
  },
  "red-ball-4": {
   "text": "The cat stops the ball.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"The cat stops the ball.\"",
-  "sha256": "d806f7db963403231d1eef28f2ef9eb2ac18bd56b35fe676fd6f26b3eeba9db4",
-  "poses": "SXAEBA8XJ211XDYEBAcXFxcPBHqbknpSAAcXDwc4qZB4gouDhIRrW0JQOAAEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "The cat stops the ball.",
+  "sha256": "4ceb4d7503963d3edf3ed8f5b2ff36c2780bf1051bae3df1b0fa76b04b8e8512",
+  "poses": "FIgIDw8nk5OLYgQEBAQPFx8XB5u6q1EAFxcXFw8HqHgfoaGRiWEDBAQEBAQEBAQEBAQEBAQ="
  },
  "moon-1": {
   "text": "Hello, Moon!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Hello, Moon!\"",
-  "sha256": "41fd31deaac5f87e8323e85535d9b6afa4fcf1efc926b890b2be830bc5be998e",
-  "poses": "Bw+TqqGimpKCgIiAgIuSmZmZeGg5BwQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "Hello, Moon!",
+  "sha256": "4b30c55c32324932860f9a7031f671dc0eb3e6de765774f60627032b0febde6d",
+  "poses": "Bwdkg4GRmpOLi4KJeGh4eICRoamosLChmZCIiGggBAQEBAQEBAQEBAQEBAQE"
  },
  "moon-2": {
   "text": "A cloud hides the moon.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "A cloud hides the moon.",
-  "sha256": "be5172ddad4573a2eb2c619c519a4fad3097fafbee520bfd4b61e698c9e3b5ca",
-  "poses": "F5KSMAQvHw8HSGl0dW1sa2JhWVlBHw8HDw8nlKWci4qJiYmIaA8XFwcHmJigoJiYmIhwYGBgSGhYKAQEBAQEBAQE"
+  "sha256": "0ca209d5f7fc8841a504695e19861b5ff1097288547e27dfe77018e3898d3d08",
+  "poses": "D4lQBDcXB2mbk5OUnJuSmlwPFxcXF0WCiYlQDxcPBJiwwMi4uLCgiICAcEgABAQEBAQEBAQEBAQE"
  },
  "moon-3": {
   "text": "Where is the moon?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Where is the moon?\"",
-  "sha256": "fe0dae657ad1594ef094e4ba0996d60ceb5e7f3fae869ce95b473dbe746e73b3",
-  "poses": "BABoYFiQmZGKgoJ8dWZWVAIEBB+aoKCgiHwXFw8EA6CYmJCQkJCIiIiIiIB4aGhYAgEEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Where is the moon?",
+  "sha256": "aced1c521395fcebe9dff40a874382ae307ccc4b016976fdcc4c570e91117bc7",
+  "poses": "BGCIoZODg4N7e3pya2NjRAYPm5qSFxcXDwQHibC4uLi5uKigmJiIWDhYYGhYBAQEBAQEBAQE"
  },
  "moon-4": {
   "text": "Peekaboo! Hello, Moon!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Peekaboo! Hello, Moon!\"",
-  "sha256": "14c54586ed70c5fd09107d4a2000b035fd247294d163f9bd42b0e27ba6b32a8e",
-  "poses": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDx8PorKqcwQPmZBoKoiRkYl5eGhJAgQEBAQEBAQEBAQEDy+UnImQmpuLkpGIkJiQeoSMgnJbUTgGBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "Peekaboo! Hello, Moon!",
+  "sha256": "7f9c5cfb7b8cf561965c5201fd44f7b67b97310ff76fdc3e28636cc986b75c96",
+  "poses": "B3Kzggd7ikiKs6STkpuScVExAQQEBAQEBAQEBAQEBAQEBAQEBAQEBAQHYqKam5yamoNyaHB4iJioqKCYmJiQiHAoAgQEBAQEBAQEBAQEBAQEBAQE"
  },
  "silly-sock-1": {
   "text": "A hat.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "A hat.",
-  "sha256": "78b928b4d2586643dc6b09e67c1be54b30e5ba98c0313288a59c27adf62463b8",
-  "poses": "P42CXh8XH26eno5eBAQHDwcEBAQEBAQEBAQEBAQ="
+  "sha256": "14e61fbc9bf859905237da5c0725b338038da83ffe5e0268fb55ea93aa634b34",
+  "poses": "j6uFHxcXdq3Gpmc9FQcEBA8PBwQEBAQEBAQEBAQEBAQEBAQE"
  },
  "silly-sock-2": {
   "text": "A shoe.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "A shoe.",
-  "sha256": "3a8b699a47465fd29dbd6fb319035f78c1a06e2ee009852638dc3d5a099f6cd8",
-  "poses": "Lzc3FxcXFxcXD3J7gZGQiIFwWFE4AgQEBAQE"
+  "sha256": "6e280d91c4e3b2edc260486cd0327bd06fd14dc2d6006e5025391fd4ed726987",
+  "poses": "bbKpFxcXFxcPnKOqmZCQiHhoGAQEBAQEBAQEBAQEBAQ="
  },
  "silly-sock-3": {
   "text": "Where is my sock?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Where is my sock?\"",
-  "sha256": "7b9412088f4febcbc4f5f1afdf8b94405c229e88b04ba6ded64c63e1d9c8e68e",
-  "poses": "AEh4cnuDe3t7g3xjYlsUBARamaCYkJCQehcXD4ioqJGJgYGBVRcXFxcXgYNsTBQGBAQXDwcHBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Where is my sock?",
+  "sha256": "bf7cb6c418dedfd713b3063381ea3c10384892d4aa23f3148b48b14738fe116c",
+  "poses": "KIKSmpuKipKCeYihqaGZFxcPcMC4qquqoHMXFxcXF3qqmpJpEQQEFx8PDw8GBAQEBAQEBAQEBAQ="
  },
  "silly-sock-4": {
   "text": "In my hat!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"In my hat!\"",
-  "sha256": "a00ea895509a67a2c85e528c51def6ef7d90e157e3b4762e8d8cc4df2f1217da",
-  "poses": "j5mKeZCowLixoaqqoJB5VycvP1+GfX2EbDcEBA8PBwQEBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "In my hat!",
+  "sha256": "69cb6bbc844bab94e0e65fd766e09703bca357468dbac981a3f09fc47c242290",
+  "poses": "F5+hoZigqLC4pIKCi5OCclxGY55/by4HBAcPBwQEBAQEBAQEBAQEBAQEBAQ="
  },
  "snack-time-1": {
   "text": "I have an apple.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I have an apple.",
-  "sha256": "4a77fbb7a01d115031fd55cbebccfe918e08e24e4f831a865f884bb18847b6e4",
-  "poses": "F66tra2lnYyDaiwPF0ympp6VlYNIIUQEbYOCcEsEDwd3h2U7AAdCYklBUCAEBAQEBAQE"
+  "sha256": "406c68fb89e1d2c8a0ed8f14a6ab892673c26e065dd0bf1369e4cf98b955d2e6",
+  "poses": "bZyampqakoJ6WxcfJ4O0tayjooghEYKywLh7do57ehkELZKLckEwUAQEBAQEBAQEBAQE"
  },
  "snack-time-2": {
   "text": "Pip wants a slice.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Pip wants a slice.",
-  "sha256": "e7a46ea248e9647ec163060df33150f562b52b833d6368bcc019029d51d7fbd0",
-  "poses": "Bx+MrZRKBAcDAwQEBAQEBARwoLGymZAPF0d1FxcXD3mJe3RTQyQPDw8PDwcEBAQEBAQEBAQEBAQEBAQE"
+  "sha256": "49a2d19b32d735a73f813d50cf0a15e93536aa5d71830f427552b5432f46f11b",
+  "poses": "H5m5oQEEBAQEBAQEBAQEBAQEkLnJwJIXdrCFFx8XD4F0ZWNTWicPFxcXFw8HBAQEBAQEBAQEBAQE"
  },
  "snack-time-3": {
   "text": "“One slice, please!”",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“One slice, please!”",
-  "sha256": "fe0b2b73c460db5998e9976ef23fbd2891e31cfa0f633fdfd7b976289054d739",
-  "poses": "ADBQo7ytaXGBFxcfFz+ipJV9bUYXFw8EBweKmpKZqaBpDxcPDw8HBAQEBAQ="
+  "sha256": "546a0adbf3b6a13637a82dffd7435595d4d9f9c2df8ad5e6ecd514511e04ffa0",
+  "poses": "IHCYubmpoJh4Dw8PDzChoaGRgWlUDw8PDwcEBBcHiLm5saiRkHEPDw8PBwQEBAQEBAQEBAQ="
  },
  "snack-time-4": {
   "text": "“Here you go!” We share the apple.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“Here you go!” We share the apple.",
-  "sha256": "bf02e8473b687baa5d99b49cbcd54e2f2b03c25eb1a2a4dc934806702ee08b41",
-  "poses": "BIOXt762u8OKWIScjJWNe1oZBAQEBAQEBAQEBAQEBAQgaJiimpB5FxcXF3epmaGaiUCRiGw3fHxaBAdBQjEBAAQEBAQEBAQEBAQ="
+  "sha256": "7a3f66f80126bbb63f8766acde67c772e6fb99815bc71fd552aad19fc3c6e830",
+  "poses": "B16dlIKKgaCpi0gXopyljYR7cmk6BwcEBAQEBAQEBAQEBAQEBAQEBAQEgKChoYIXFxcPubm5sYkomZmZk52VaQQHeYl5aVhQAAQEBAQEBAQE"
  },
  "rain-boots-1": {
   "text": "Here comes the rain.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Here comes the rain.",
-  "sha256": "38feb4fe581841c69b376da2a5240ab7f89d1f5787495601177946d4c14de708",
-  "poses": "BDORoaGamnoSDxcfgqysmKCYlBcPB7KpgVBYiZOcm5mZiIBoaGBYUDAEBAQEBAQE"
+  "sha256": "79026e82d1b9e6c22a677b5dde05efa3e4b457b70596d17bf84229986d86a5a5",
+  "poses": "BwdCoZmampKCgoFYBAQEBAQEBARPHyeIqKiosLC4uKAXFxcHBAQXiYmJgZGioZmJeXFpaFhYUCkFBAQEBAQEBAQEBAQEBAQE"
  },
  "rain-boots-2": {
   "text": "I put on my boots.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I put on my boots.",
-  "sha256": "d2852e75bacacb3425889bb47aa026ab232768f82a8df697e77fc719c2060c5f",
-  "poses": "PZOZiCgABx8fJomCgouDi4GAkKCRkZmYmJBIAAeAgXFACQQEBxcPDw8PDwQEBAQEBAQE"
+  "sha256": "d3e385a55648486f74cf78351e4b5a844d052b7e29577091cf2ee49029c75be1",
+  "poses": "P3dvXQIEL5CAJYG6ooKbk5KakJiYoKqxsGAABIi4kGgwAAQHFxcXFxcXDwcEBAQEBAQEBAQEBAQE"
  },
  "rain-boots-3": {
   "text": "I jump in a puddle.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I jump in a puddle.",
-  "sha256": "60b961155f68744daea0105119e6849928f0f6d96702e4e6cc55a0eee3986e7e",
-  "poses": "J0J0epGQiGAIDw+Co6OJeEAADwQEBA+YsLigeAgfJ3Oca1pKQlJBQAAEBAQEBAQEBAQE"
+  "sha256": "d168b0b83cfa8fbce2f62dcc45d553dba4d5d4eb8c1f7f416800efcd478e090f",
+  "poses": "T3dvZ3NyAg8PmamikJBoAAQHAgQEB3iwuKCAGAQXP6y0a5KqmnpIOAAEBAQEBAQEBAQEBAQ="
  },
  "rain-boots-4": {
   "text": "Splash! My dog jumps in too.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Splash! My dog jumps in too.",
-  "sha256": "4cd7f0d8cdf7de8559eeb23915eb038f441049f8963defd8647d3b3e76bfd3d0",
-  "poses": "JzcnFwQEaoyNpp+OZi8PDxcPDwcEBAQEBAQEBAQEWJiotJR9dnuBWGOahJWVnYRYSAgED4qjmrCgDxdrkZCQkFAXF3N7eoJSQTgABAQE"
+  "sha256": "6a1f8a57d1a0072d4394dd04ce6751ff8dda3d1a4fb5bf57fbe2e59e21181abd",
+  "poses": "DxcXFwcEWICrvaZWLycPDw8PDw8HBwQEBAQEBAQEBAQEBAQEBAQEBECjrp6MYA+brMS0e1BIBw+ioqCIDw8PmaCwqJACDw+aspF5WDAgBAQEBAQEBAQE"
  },
  "bedtime-1": {
   "text": "Teddy is in bed.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Teddy is in bed.\"",
-  "sha256": "a7ce67c4cab05bbec26e850421890c5bfc93f2b52e5e3df001befcfa9bb4815f",
-  "poses": "Dw9ec317hIuSkZF6Qy+LopmCdJCZoKioiIKDe2JKOAcEBAQEBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Teddy is in bed.",
+  "sha256": "d60db206bffbffbd0e3d57aacbf7c9e7c513755bb686e14f3e8d62e8580417d1",
+  "poses": "Dw8Hg5NpkZmpoXhYBAQEBAQEBAQEBAQEBAehwKIfj7mwsKh4WppuMjpBEAcEBAQEBAQEBAQEBAQEBAQEBAQ="
  },
  "bedtime-2": {
   "text": "I open a book.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I open a book.",
-  "sha256": "34e55e294ce64696a64bba923c53ef3596e90cc9173aca5af12236b4989ef08d",
-  "poses": "rs21nJylnYR8g4mSRSaFkqGBKAQbiIiQiHAoB3GCcjoEBB8PBwYEBAQEBAQEBAQE"
+  "sha256": "e308a916902cf426c01f0564857e904091faebbe968cdbf9d0884505eca8384f",
+  "poses": "BAQEBAQEBAQEBAQHjbSyontiorGheAAHaZmZkJCIgFAda5mIKARxY1QlDQQEFwcHBAQEBAQEBAQEBAQEBAQE"
  },
  "bedtime-3": {
   "text": "I read to Teddy.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I read to Teddy.",
-  "sha256": "25b72872df1ba275a8b3721ce70cbbc89ac6cde80a1ea5d8afcb789b5b0b6cd4",
-  "poses": "P698i5KBWIqbmpBgBxdzMQcXP4KMYmRaQUlAIAQEBAQEBAQEBAQEBAQ="
+  "sha256": "77a00526f1169c9df0b6c92d45fb776e349f7bb681d25ef8770ed3b6ebb6d591",
+  "poses": "nq2Mm6KakpKJgHBQMEiQqqmxokEADz9sBBcPm7SLkqucUTlAAQQEBAQEBAQEBAQ="
  },
  "bedtime-4": {
   "text": "Shh! Teddy is asleep.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Shh! Teddy is asleep.\"",
-  "sha256": "69ac3f13de8a6ae6ad4a4796e5e847672047266ed17e6ca4f1e5b7f38a5ec831",
-  "poses": "BxcXFxcXFxcXFxcXFw8XFxcXFxcXFxcXFxcXFxcXFxcPBwQEBAQEBAQEBAQEBA8XVomKWJGQkaGJRw+RgxcXFxdEiIBoaGhABAQEFQYEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "Shh! Teddy is asleep.",
+  "sha256": "209dfaa39e7252817a2d8ec6830b3a4c26f3d74586b0d92303939beb6ee08fa1",
+  "poses": "DxcfHxcXFxcXFxcXFxcXFxcPDw8PBwcHBAQEBAQEBAQEBAQEBAQEBAQPFw9tubCosKCooIBCD4CBeoGAPxcfHxcPaHhhYVMqBAQPBwcGBAQEBAQEBAQEBAQEBAQE"
  },
  "bus-ride-1": {
   "text": "Mum and I get on the bus.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Mum and I get on the bus.\"",
-  "sha256": "092aace2a6b99cf8e7b38da91ded04555093ac24634f5440008fb3783b60977e",
-  "poses": "GHCYqJydnImQiFcEN5uwuHN2A32li4uUfWRjYUgEBD+iiXmSkZCIcEgAFHNUOxUPDxcXFxcPBwQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Mum and I get on the bus.",
+  "sha256": "9010ebfa7311af8415a54674540497844a98e3da5a91ac5c8ffe3834ecee9e17",
+  "poses": "UIiYmIKLkbCpoqCYmomJkpGReUgPiZlxiYmYqKiYcCKrrIx8emAPFxcXDwQEBAQEBAQEBAQE"
  },
  "bus-ride-2": {
   "text": "My bear wants a seat too.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"My bear wants a seat too.\"",
-  "sha256": "0d1bdba5c6b54bf23d8a1cc7b279446304d59e030965f65e4802f9be5350831e",
-  "poses": "OImGlYRbBJKyooN0c3JqamE4eImCeHAPFw9xFxcXD4iASAQEBA8PepGpkXA4EAAEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "My bear wants a seat too.",
+  "sha256": "9f5c13f7acf333520c7e7a5fd8c02d81b775b0c754e0b088fc9281962f12583e",
+  "poses": "aJGDg4KBGAQdurq0q6uheICooYhQDxdkeRcXFxeqsYkQBAQEFxdHsbmRcGhQSCgEBAQEBAQEBAQEBAQ="
  },
  "bus-ride-3": {
   "text": "“Where can Bear sit?” I ask.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“Where can Bear sit?” I ask.",
-  "sha256": "f1881cb5ba7809d910e513ea5b475f1e4ba6b391aa088fc454590e14e79ab947",
-  "poses": "BAQEBAQEBAQEBFCAkquVlZObk4uEfHxzQQQHB3mQkJB4EAAEcoJ5eXlxanFxUQ8PFxcXFxdbVSwFBA8PBwQEBAQEBAQEBAQEBAQEhIt5cXOEjJSCWgcPDw8EBwQEBAQ="
+  "sha256": "a7fd4fedbdf83aa124b866964f889081ae7373226023928aefad67512dfbb4bf",
+  "poses": "AWiQkJC5qpuUlIRzY2JRAgQEBAQEBCcXiqiwsICisqukpJyBFxcXFxdPo5OEe0MEBAQXDwcEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQElcPCs5qCcmpaUQ8XFw8EJwcEBAQEBAQEBAQEBAQ="
  },
  "bus-ride-4": {
   "text": "Mum points to my lap.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Mum points to my lap.",
-  "sha256": "058cc04b6bcdbec51c928bcd5f3700742ad0638aa66161195207e33a1709d19c",
-  "poses": "EGCQqKObk4KIgHAwBAQXD4mZiYlgABcXDwQXRaCgmpOEYVhhfH1tViYEBAQXBgQEBAQEBAQEBAQE"
+  "sha256": "4aa5c34bc3d905b79f64fd5a45349fe511584893dd2ba71e4684199f3f9fddf5",
+  "poses": "UKiwqquqkKCQeGAwBAQEFQyIqaCgkDEXFxcHF16gsLCZkHBwe3x1TSoABAQPBAQEBAQEBAQEBAQEBAQ="
  },
  "bus-ride-5": {
   "text": "“Right here, Bear!”",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "“Right here, Bear!”",
-  "sha256": "3fb841b05f4576e87dd0ea3039b6342d9e66bbad2d624ba1920b9affe36c493f",
-  "poses": "MGhwiJihu8XFtp2igkIHBwcHkaKioaqqo5l4KAGRopGKi4uMjINzWQ0EBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "Right here, Bear!",
+  "sha256": "217c853acfca8c696b0319ec66271bbec95e05e65a620378dabfdca7b0dae0de",
+  "poses": "GHCAqryjjJWWCwcHB2mSi5ObmoNzKQQEL6qknZ2UfFtDJAcEBAQEBAQEBAQE"
  },
  "lost-hat-1": {
   "text": "My hat is missing.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"My hat is missing.\"",
-  "sha256": "78366d916279583184e1dc5ad3d02f0f01e4ca36882536bce56527f818df1f38",
-  "poses": "UIKFfGMfF2R1ViMCB5GhPxeosKmQFxcPaUk6QEABBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "My hat is missing.",
+  "sha256": "7172d3fbe704e5d6cb2fa05e020e62eea5669d644039e7cc7c803d1f6180451c",
+  "poses": "SJihq7OqoYpWN5u1rKVtKgcPDwcCBAeQqIUXX6CwuJlPFxcPYVJIQEgEBAQEBAQEBAQEBAQE"
  },
  "lost-hat-2": {
   "text": "I look under the chair.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I look under the chair.",
-  "sha256": "1a75b105b8c3eda198fe787ab3bb595db1f883a7e3edb4c948f3d9344be024a1",
-  "poses": "Vp97gYCIiIh4iZJyGgQEBAQXDw8EBAQEBAQEjrOxuLi4g6GZmJCIMAeIaAQHDxcXD1GBe3JDQTohIAMHBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+  "sha256": "a73637cafcea04b989cd7f91ca72f88b7633f8537a5d1a55f36fbd1529c208f1",
+  "poses": "Tz9vorHAuJiAgbiwiAgEJwczBAclq7CgmHGgmZFYeKlQBxcXP5uGXVZUYFFYBAQEBAQEBAQEBAQE"
  },
  "lost-hat-3": {
   "text": "I see my hat on the bed.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I see my hat on the bed.\"",
-  "sha256": "fbd88affc29b7c441fbf9b7b8d750959a2793ff1e3095cdfa857a2a5817b2beb",
-  "poses": "b76dlIuBemE2DxcXFw+BmYl5eIB4cGhYKAQEBFiYqaycgnlaJxcXDxcfh5eOdSQTAAQEDw8HBAQEBAQEBAQEBJuyoaCgkFgQeXpqYlJRAA8EBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "I see my hat on the bed.",
+  "sha256": "f5f7aecff9cb8c83930fd25099301d02ddf98d74d251f0677b44d2f9286c96e3",
+  "poses": "X6uxkScXFxcXkaGgoJibm5t7VSdyiox7MBOMqbi4uKBYFYmBalpSEA8HBAQEBAQEBAQEBAQEBAQ="
  },
  "lost-hat-4": {
   "text": "Two long ears pop up.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Two long ears pop up.\"",
-  "sha256": "fb34f9a867bdf3ee87a48479c424985c2391b5ebe78e2063d9d648a43b6307d6",
-  "poses": "Dw8PkpKRmZCJgXlYYIKTk5OLgoCIeFEdBHGYmJiZmJGJeV4XDwQHNi+LnFoEDWNMVQQEBAYEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Two long ears pop up.",
+  "sha256": "911d65884e811577dae80287427aba64fb562a7e2ecd409d72219915bad5be57",
+  "poses": "BxcPibGpoZGJgIBwWFhQSICwqaqpoKCgqLCgeAkEBGGwmIiAgHmBcWheFxcXBwQEBAQENS+LrKKJAAAEi6SlZBkEBAQEBAQEBAQEBAQEBAQE"
  },
  "lost-hat-5": {
   "text": "A rabbit is hiding under my hat!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "A rabbit is hiding under my hat!",
-  "sha256": "72946cce9b0b2b0d5a153fa09edcd096c0afd0e144010c7e4c9e8e234cbcee73",
-  "poses": "YqKaiXBgWFhYgKKjm5OCI3laRCYEFxcPBwQEBAQEBAQPiYE3Fw8/Jx8vlZKaiJCZmKCQWgEEhZyJmIhqmZl4gJN9fHFMLy9eP0cfBgQEDw8HBAQEBAQ="
+  "sha256": "ce362285f00b25b039b88fbc7a0a0e3c9ab9889a24648e647aa383768a7a2707",
+  "poses": "NZSCeoqJaGCStq2TKEGagjkEBwcERpKJaxcXHxcXe62dk5IjkZiQgGArP5uxuLhtkKCgqKiYk5SSkYJcbmuGZi4HBAQHDwcEBAQEBAQEBAQE"
  },
  "town-1": {
   "text": "We build a town with blocks.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"We build a town with blocks.\"",
-  "sha256": "e27061da90f828e2b480ca1ad6fddead2f02d2bdd4123edf3fb42244270f918f",
-  "poses": "BFBokJCDmampoVhQBpmoqKGZkYmAQksBYlgEDw8XH1qEhHt6eXBwcGBwcEAHDwQEBFJgWFJcVFUeFwQEBBcPDxcXFw8PBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "We build a town with blocks.",
+  "sha256": "a63244706c673fad6ea1cde05be3771ad4221895ebbd0d7455f37f0b8e82f760",
+  "poses": "IJC4wamSkYKJWAQEBASpsbm4sLCYiIBYDw8DBHqQUAQHFw8nXZmTk5KJiJigoKCYgGgYAAQAiLCYDQcKBEJ4kZKLcz0XBwQnFxcXFxcPBwQEBAQEBAQEBAQEBAQ="
  },
  "town-2": {
   "text": "The red blocks make a school.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"The red blocks make a school.\"",
-  "sha256": "46fe56ba9df4f70d098edd6ea199d3e9f7072e8c825acef11318bc269c0733ec",
-  "poses": "MpGIeGirnIuMYGhQD4iZk4R0RAcEBBcPFxcPB3CZkok4a5EXFw8PeoFhMUloUAgEBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "The red blocks make a school.",
+  "sha256": "5a6a3ff2137a6eae326c7b57c7efbadf6675b6c7672940906fc73cdd84c6d73d",
+  "poses": "CEA5mKCYcKmqoZlAAAQEBARhoKqSYSIEBA8XFxdwsKqicBehqDcXHxcHcqihcGlgYEgABAQEBAQEBAQEBAQ="
  },
  "town-3": {
   "text": "The blue blocks make a shop.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"The blue blocks make a shop.\"",
-  "sha256": "35ea14b9a362987107e766a3a4eecd48e337123d1ba42cd719cf7511d61e7647",
-  "poses": "AHhQAA94iJCZUYCQEARJkJiSk4txMgQHDxcXFxcGqLChmXgEVJBtFxcPg4uDZAUEBAcEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "The blue blocks make a shop.",
+  "sha256": "2d44c0b64f3edb32b16db2500698b36ec8b887bc44813c4e6ba47f49dd847877",
+  "poses": "GGCgmGAQAAdUeHCZoZGJkIiIkIiASAQEBHCgkKGqq6yVVQQEBD8XFxcXFw8HBHCgqLGpCCehoCcfHxdstJyKpJULAQQHBwQEBAQEBAQEBAQEBAQE"
  },
  "town-4": {
   "text": "We need a park too!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"We need a park too!\"",
-  "sha256": "f5ba8aa4b86d446ab87f183da3fda30c1c97c73d51aa784c4ead7891e521f944",
-  "poses": "AFBoaJGjnJqpoaCgqKCYmZKamaGhiU1TXWgADCcnk6ykk3gCFwcEBAQEFw8PoaGBeWhQSDgBBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "We need a park too!",
+  "sha256": "44396369172bee0081c55bb59259ad68d5a0f926781ac313d4001051ce0559cb",
+  "poses": "BGiQqbGyqoFwkKGSkpKZmZhoQgElcRAEBx8Xi6ysrZtwBA8HBAcXD4mpmopoYEAoBAQEBAQEBAQEBAQE"
  },
  "town-5": {
   "text": "I bring a green towel.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I bring a green towel.\"",
-  "sha256": "7d683dff5a3a16d55969405c7a099c44cb2e42962582f6f60c8114ef2b5a871d",
-  "poses": "VrWDg4uCgoqAQAAEB1mBkoqLeoCQkFkBMYFoUCBbgICIkIiIiJCIiGgPFy9rdHNySTkxOjkYBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "I bring a green towel.",
+  "sha256": "bfcf02b5adf780312c170cf8b268df2f86662bd29f766b515385ae79d2f2591c",
+  "poses": "PpWSiEglgKixqqmpmKCQgVNZKCcSaXmQoKiwuLhfD3KIhIyDcXmBcWhgMAQEBAQEBAQEBAQ="
  },
  "windy-picnic-1": {
   "text": "We spread our blanket under a tree.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"We spread our blanket under a tree.\"",
-  "sha256": "2331f9f66aeca9622f8e78343b61b5bb1a6d0f20a7eca362c8fe49fe22663fce",
-  "poses": "eLmpghcXHxcEBAebpZRsW1Jkcw9VhIOKmpmAUCaAgKGroqiIDwd5e1MEDwUEaoiIiGiJeYJ7UQEPDx86e4RsSUFICgQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "We spread our blanket under a tree.",
+  "sha256": "3879ee1a80e72e60c766d5b2e79b99af039637160f06a86e7677ab604c739829",
+  "poses": "GJDIwJMXHx8PBARiu6Sck6JqClWcoqJ4YCpwgJmRkYggD4J7ehsKHJOqqJCSoaGpkAEXFx9qgnJZSzwsHAQEBAQEBAQEBAQEBAQEBAQ="
  },
  "windy-picnic-2": {
   "text": "The wind lifts one corner into the air.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "“The wind lifts one corner into the air.”",
-  "sha256": "8d586c4a035f7de132f11bd170d31ba271feb1e548990eab0e544d838adcf882",
-  "poses": "AEhRmamgmIBokLGzo5mgoKCYkIBPSgchcIiQmLKjiUEHDxcXFw8HUGBoiIiRk5KYmJCALkYWSKCgmZmQiHtsY1tROAIEBAQEBImgqKBsD4hwcZmJdExmWmtsbWM5O0lABgQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "The wind lifts one corner into the air.",
+  "sha256": "0d75ac37b86614419b4ac60ca0a5c3c60b93dcf050d3a351fdd68200d578b532",
+  "poses": "MIi5yaCQoLi5sbGgmJAPD3mIcIGSmWIPDxcXFw8EYKCjkqCgaAcHBnChoZmJkImKioplRIioqIgPcFhJmJCIiXlaS0FbSjIPBwQEBAQEBAQEBAQEBAQEBAQ="
  },
  "windy-picnic-3": {
   "text": "“Quick! Hold it down!” calls Sam.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“Quick! Hold it down!” calls Sam.",
-  "sha256": "264678c89aad8e91b60e8a5b286d213cbd091ab627ba00607c1e373d69aa02e4",
-  "poses": "PDsdkbGiewcEBA8PBwQEBAQEBAQEBAQHBx+ZuZlRe6JSAA+ZmqSbnJKZiHhYSCAEBAQEBAQEPheCm4t6VhcXFw+RinJSUVhIQCAEBAQEBAQ="
+  "sha256": "d03087590797178635648934d38d4f3bce017fed2edba9a3934f5c219497a025",
+  "poses": "EyRpm5OTPgQXBwcEBAQEBAQEBAQEBAQEBAQEBAQHF2LKuXmhoVAAP5OMjIqZoaCAcGAYAAQEBAQEBAQEBAQEBAQOJz6iq5KBRxcXF3yikpKTkoiIiGgABAQEBAQEBAQE"
  },
  "windy-picnic-4": {
   "text": "We put our shoes on the corners.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "We put our shoes on the corners.",
-  "sha256": "c36aa7bdec6a913232a444bc2533e50eaf7b89dabeb1e5439744a77ed8308d16",
-  "poses": "EFiAiYmQQAQEDRQtSJmaaQEHDw9CBARrk5ujopBuFxcXFxcPgoqKgZCQiIh0DxdDBHWKiJCQgBAHNi0UoJmZmIp9ZTsyMBcPDw8PDwcEBAQEBAQE"
+  "sha256": "f8e6c8aa893a27efc8c31a33f2ab11d8165fe423983eb4d99cf1812fb1163965",
+  "poses": "GHCgqaGAABcOmoqim5KighcXFw+am5qZmoEPZZuSkItgDAYEmrKZmaKqsZhsFxcXFxcPBAQEBAQEBAQEBAQE"
  },
  "windy-picnic-5": {
   "text": "Now the blanket stays still. Time for lunch!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Now the blanket stays still. Time for lunch!\"",
-  "sha256": "84a72ff462de11ec2de2c5fc7251e9ec0e8aa834c49d8d9fcf2f91a6d4b14f66",
-  "poses": "KHiYmJyWp52amnkTepE4B3ianJOSmFBjgmMBBxcXFw+ZmZF6YRcXFw8Hc4ODWjEwOBgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBA8XlY+OkZg0QpqJoqylnIqAUQ8PDwcEBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Now the blanket stays still. Time for lunch!",
+  "sha256": "d3e1008686f683596aac0f9e019d13adae26e07e518800c24e5acca733cea6bb",
+  "poses": "EJi5tLWsoZmRgAFqgEgAWZCakZigWAeQWAcXFw8PopuJkU8XFxcEF5ObY1thUEgABAQEBAQEBAQEBAQEBAQEBAQED3q0xbO4kBeqopGSpKytgGhKDw8XDwcHBAQEBAQEBAQEBAQEBAQ="
  },
  "night-market-1": {
   "text": "On our way home, we smell warm bread.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"On our way home, we smell warm bread.\"",
-  "sha256": "596ef068a8efd4d8dcb8d7afa8f8cf1a72548b2084c5d238980c1efe432259e6",
-  "poses": "BAQEBAQEBAQEBAQEBAQEnsS8rKOBo6uaqaGxm4uLgWlhmaKSioFwaHhwMAQEBARIkKCYFxcXF1igm5OampGAeFAEBAQEBABYcICIiJCQiIGAiIh4UAFBWmpzZE4cDQoHBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "On our way home, we smell warm bread.",
+  "sha256": "d74077f35f95d286b95c89451ae767ec0dc2e0378b6514d7e8788608abac16fa",
+  "poses": "NYqioKCioqGZiICampmZkZiBXXGblIN5gYiQgGg4BAQEBAQEBAQEBASAoLCwkxcfHxewuLCgqaCYiGhIWICQkJCQiIiAgIiAWBRxgoJzSUI5AAQHBAQEBAQEBAQEBAQEBAQE"
  },
  "night-market-2": {
   "text": "There is only one roll left at the bakery.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"There is only one roll left at the bakery.\"",
-  "sha256": "6a2b791ba7e089ef5adee727cf2a7e7f8c7a0002899c80e86de76ac0cd44ebe7",
-  "poses": "GFBJpLyklYyEfzdeq5ovF0UEVJOakYFpaXl7e4GIkJCYo6ykoKCYkJCxsamhmJBYcoyMcSoHBHxhAAd5OCGCcmIAFzlKSzsyKAMEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "There is only one roll left at the bakery.",
+  "sha256": "5ec8ae0d460748f530cf60f1201810e4294007bd50c705fb5490f87176eb1ad7",
+  "poses": "ACAXiZGakpKSkpGJcYgXFw8EBAWQqKioqLCwqKigoKiomJCgoKGgqLCoeHiYkZCIeGhgcXtrSw8HBGx6UARpOACJmplpBB9IgnJaWzlAKAQEBAQEBAQEBAQEBAQE"
  },
  "night-market-3": {
   "text": "“You can have it,” my brother says.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“You can have it,” my brother says.",
-  "sha256": "bd49e02d7ef2974961627261fb5c1313ff8b797cba42586a5495ffccf7bf0118",
-  "poses": "EFhwgJCQmJigoJiQgEAEDw8PYoSNi4mQiFQ/a2xrKDJDLBcEDw8HBAQEBAQEBAQEBAR4ioFgOAJicnJhIHFxaVIXFxcPWVpEQko5KAcPFxcPBwQEBAQEBAQEBAQ="
+  "sha256": "e5f5783c69ad5b07471c6c6212d98a0e38348b77fbd8bd385fda23b267b9b7fc",
+  "poses": "A4ioqbGwsLGhoKCIGAQPH6iwgjdepKSLUbJyOxoEBAQEBAQEBAQEBAQEBAQEEJC5tKqAMqGSkXB5gmgPFw95ioRycXBHFxcXDwcEBAQEBAQEBAQEBAQ="
  },
  "night-market-4": {
   "text": "I break the roll in half and give him a piece.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I break the roll in half and give him a piece.\"",
-  "sha256": "f8c16dbb8389e6b52b9da009997c41104a41bfd4ae80f53485abf77b730a06ba",
-  "poses": "N3x0dIKBCAQHcZKLknEBBwcEaqGIYGCZmZmZeGiAkJiARx8fa4OLi4pSDwcHBwcHGgQEgKigmFAPmZl4Bw8PcaiosLB5OlpQBAQvB3FaMikXDxcXFxcXDwcEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "I break the roll in half and give him a piece.",
+  "sha256": "82898200040b320cb20ffa54b17c986a2b5ed6eeec63c22bf1fd94c7bbd38be4",
+  "poses": "V6GRCAQeorGimgUPBweimXBwkLGpqaGgmJCJkJB5Jx9ynaWNe3EqBwcHBwcEBAQEBAQEkqiwqGAXublZFnGgmIhxMAQPHmhTPAcPFxcXDw8HBAQEBAQEBAQEBAQE"
  },
  "night-market-5": {
   "text": "We both have warm hands now.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"We both have warm hands now.\"",
-  "sha256": "8a608fc58f00d48553d3b484b741bad686444bd3fb1f44b889af21074436dcd7",
-  "poses": "UIigsbmQQAAEBLu0uqKZUQcHFxcXenpxUFBwgIiQkJiZmZmgqIg1F3mZkoqKeXhwFw8XaF1HRkwzODAYBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "We both have warm hands now.",
+  "sha256": "cb5ab109a8340279b6b14f38a9cb36672926cfb10bbeb071d522f22d8be91925",
+  "poses": "SJCwwLiweCAEqcqqqamZcgcPHxcXgpSDM0JQWHCQmKGhqKiouLiBRl2RioKCgXmAiE8XFweQg3x1VVRTUVgoAQQEBAQEBAQEBAQEBAQEBAQ="
  },
  "hide-1": {
   "text": "My puppy and I play hide-and-seek.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"My puppy and I play hide-and-seek.\"",
-  "sha256": "194c3a2e7301633801b93d68ddcf152635e478befbb5fd67f5a5eea24bb4499b",
-  "poses": "UJCTnJuaSAQHLzecpCkEWXl4gXFRSRoEBA+cmoBUBKa1rKykmplwBAcHUZqSg3RZJxcXHx+tvcW1nJuaaIJba5iwkRcXFw9yUkkZBAQHBwcEBAQEBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "My puppy and I play hide-and-seek.",
+  "sha256": "2a6eca9a3542799955789d35b09a98a149e7da45672808e821e03565356af550",
+  "poses": "SJiwq7y8q5qKaQQEBBcfg7yLBAQ6qquMjZx0XHWdsKCSk4WFjYuSiWAABw8inIRvbGJaVA8PH5yso5KCgmIXiYighBcfH367jWwLAQQPDw8EBAQEBAQEBAQEBAQE"
  },
  "hide-2": {
   "text": "I look under the table.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I look under the table.",
-  "sha256": "26b2555591bea3ab58dad67a5f91b4384d1b1da498bddc480a1a25f5a8612a70",
-  "poses": "H6aEioqBenlgeICJmZFgBB8EBARukpiYcHmJgVA5iVAEDw9EYlsKFTo6ETgwBAQEBAQEBAQE"
+  "sha256": "1ff5235408356a86499906fedfc0976f3671994d291df65dc0ac3e94889a79ad",
+  "poses": "V52Sq7KieICZurJJBA9jEjSquaiwgIuoiCypYQ8XiZCBeXAYM3FqalFQKAEEBAQEBAQEBAQEBAQEBAQ="
  },
  "hide-3": {
   "text": "I look beside the sofa.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I look beside the sofa.\"",
-  "sha256": "9a1a94d9541909b9f47fa194d52a807d6382e861c979a71db5954d0a7ff867ab",
-  "poses": "P4d8cXiAiJCBeWEEBA8HBAQEUYgXFxcXcpObmpGIgFhhfBcXFw+QgGhIBwdUUzoTBQQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "I look beside the sofa.",
+  "sha256": "0b8cdccac33b1e30658f9c7b6d197574b33e4973dae41442bb4d38fcd9212110",
+  "poses": "D5ShoJhwiamBBAQHBwcHBAQEBCWpdxcfHxd5mpqjoqmhmDAPBAQEBBagnBcXF6GgkFgHB3GSgXhgEQQEBAQEBAQEBAQE"
  },
  "hide-4": {
   "text": "A little tail wiggles behind the curtain.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "A little tail wiggles behind the curtain.",
-  "sha256": "3d1f9e4db50cb92f2eed63aa299b837c4a1b06663ab4b91c5bd19438adf4575e",
-  "poses": "V4R7aHB4eXp6XHNyaUIEBw8HDzdtbGtramJiYWlZSHCZmVhKkYiQiHUXBwR0YycPD2KSkpmZqLCooWgfJ3GblVUgYFhQUBgEBAQEBAQ="
+  "sha256": "c2eef047d9a222953915db04fd63c196e2521358c31c0482b1499ed261272ab9",
+  "poses": "dLm4qIigqamhkUoEDw8fP5qpoampkYFwaGBgmbGxSHuomImRFw8EiqpzXJGLiZCQkGgfJ0mjlIUgWHiAYGhoBAAABAQEBAQEBAQ="
  },
  "hide-5": {
   "text": "“Found you!” My puppy runs to me.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“Found you!” My puppy runs to me.",
-  "sha256": "cb2a0c99357ab1c5855a5e078ccd7d27db56a011feecfdcad13865030a013569",
-  "poses": "B2ePh42DcUcnm6SknJOCaSAEBAQEBAQEBAQEBARAmZuZOA1MkoEAeJCYmGiZo5KImJhPFxcPD4hwYGVLOjk5OQAEBAQEBAQEBAQE"
+  "sha256": "c960df4942d948ae76913404f808fbb38115befc51dd100d9a3699966599cb11",
+  "poses": "BweDq6usqrLAqA98m5yaiXhYIAQEBAQEBAQEBAQEBAQEBIihoHAEDidtvGoEkpuSiHCRrKyZkIgXFw8PdoBwYVNKQjEJBAQEBAQEBAQEBAQEBAQ="
  },
  "library-1": {
   "text": "Dad reads a dragon story to me at the library.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Dad reads a dragon story to me at the library.",
-  "sha256": "721d7be659910f94fd940948ba5546337fb597c6279df337258412e107cc05b1",
-  "poses": "g5qEhYZ/fm51W1qDAkl4YGiRkYmRkYlgDw8LkogwD2mZm4yEWg2IgGgXFw9HWVpMU1oAD0twaGJSUUE9VX1iBA+BeWlbU0sxFUFKU0RKQTkJBAQEBAQ="
+  "sha256": "845c31c036bb9eab0e05c5f934abfbf0a6ddb123a258f3856b7be69e98a01a8d",
+  "poses": "BAel29TEvK2ck3EOcYGZoaJ5HBdkqIgoFxdwgmRrm6EbmLCwoBcXFwdseXpzhHJpaAAXD4CIgGpiYWlYSAIEBAQEBAQEjKuSEAeCkniBk5STeQA5gXtic2phaYFwBQUEBAQEBAQEBAQEBAQ="
  },
  "library-2": {
   "text": "When the dragon opens its mouth, Dad takes a deep breath.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "When the dragon opens its mouth, Dad takes a deep breath.",
-  "sha256": "5d07c221b7cd20a812b1d7e51ee43f819898f952c8396572a676c8b6897e773b",
-  "poses": "CFB4obOjkaCgoJqiaAcXa5mrrKSaaIKaoJFcQ5qpkBAxmKCYZ1eJUQQXB4ianaSklGJZHwcHBwQEBAQEBAQEBAQEF6GEjZ2VgygADw95kkoHFxeaiHgYH5mRUgAABIKchmYXJwcHBwcEBAQEBAQEBAQE"
+  "sha256": "dfe7068941c748cb8fa853c7bc3ca913919803ed403a4cd01dc2b467c24191ad",
+  "poses": "GEigubKomKixiSAPD4mZk4uNcyBVoZGQkJBhAASSubGACAdomKCwiw+QaAcXD2mYgYSFi5mIcCkHBwcHBAQEBAQEBAQEBAQEBAQEkrmZmptQGAAPD2qRkUAPFw+YeAQEH6igeAgEBAQGmqukfFRODwcHBwcHBAQEBAQEBAQEBAQEBAQ="
  },
  "library-3": {
   "text": "I put a finger to my lips because a baby is asleep nearby.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I put a finger to my lips because a baby is asleep nearby.",
-  "sha256": "c14b485ce7ea86c1dc73ebb15e55ed2998030f37096812f891a17fc34c663ed6",
-  "poses": "RoR6gYBgBAcNeICBaTIHBwcHB4iQmJCIWFmCenFhAA8XD3CQoKihipKQgFhgaVpDAQQEDxcPDw8PBAQEBAR5oTgPD3mRZoGJWBgEBAQzW0JZeIh4MIGZaGhYQAEFgXkPD2kvFxcXFw9AiJBwSTAEBBdIcHBxcGlIWWpjY1MyIiQcBAQEBAQE"
+  "sha256": "4b141b9809a7280541db218cbba08a7f8e2f200907a3f0a31fe5c57eca0793e0",
+  "poses": "VrSisrKxsWAAD1KhoahoDw8PD5qRiHBqgnooDxeAwMCyqqGYkIGCe1QBBAQPFw8XDw8PBAQESqg5D5hvF6CgOAAEPsC5sKigWEGwmJiRag9tgRcXFxdroZBoCAQPMJBxgYlYUoKMfHViWkMTBAQEBAQEBAQEBAQEBAQE"
  },
  "library-4": {
   "text": "Dad leans closer and lets out a tiny roar in a whisper.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Dad leans closer and lets out a tiny roar in a whisper.",
-  "sha256": "bf9bfc79fcb063062e03db37167b055796260314c7c7c6d68311d5685b28d598",
-  "poses": "c6OkhIyFjFkkWXiImKCgqKh9DwcHBweBmZCIFxcPeXtzYkIPBAeCkJiQmpN4BxdGioqTgoqKMA8HFxeRkZmQkIh4YFBIQGCJkYF5eXp7e2JJMWmAcGhQWHFhFxcPBBZBSUAJBAQEBAQEBAQ="
+  "sha256": "5913780e17466583d08d61f81eb7a4eb145d384ff8800e9c726a08cde8c790ba",
+  "poses": "ACAPg6KilIuLgjx5mJhZqLCwsLCwoCcXBw8PDZGJeVEXFw9TZGVDSzkZBAQEBAQEBAQEBICwuMCpoVkDDw+CmpqZiZKSMAQPHxcnYaGoqKioqaCQMAqgsLCwuaqTk3p6eIB5UEBwaRcfFwcPQkMyOSkDBAQEBAQEBAQEBAQE"
  },
  "library-5": {
   "text": "I can feel the dragon’s warm breath on my ear!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I can feel the dragon’s warm breath on my ear!\"",
-  "sha256": "c0b594822afe6e98993920bf20e4c8b80ea4334ca464eb123270a3703d9dad22",
-  "poses": "Tx9PXQcHU5GQgAcHB3iRiZmJiUgriWEED2Jpc2x+dFFRmZigkBcvWGiAkJiQkYmYoHAYB1iRiXt0ZjceBwcHJGSSiIiKjHpiMFCQoKCYgmtcOTADBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "I can feel the dragon’s warm breath on my ear!",
+  "sha256": "25fad633b095c2fa80d7779eef29063bb8fc2ce06b8aae5305a56f3ccca7c7be",
+  "poses": "Lk1mb5WcolwEDweBoIgkBwcHB5mhiYiRiXF5eUEEB3lYBA8XD3iQinp7iXAfmJigkBcPBwgIAABgeIiYoKigqLjAqEiBurOji3JqOwcHBwcHBAQEBJmwsLCokpKSdDtSiJmRgmJSQQcEBAQEBAQEBAQEBAQE"
  },
  "seaside-1": {
   "text": "I want to bring the beach home for Gran.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I want to bring the beach home for Gran.\"",
-  "sha256": "fdc8afb1ccc7cd901b9aeea26b357ef04b800cc6f6f1290b5151557e4d402a1d",
-  "poses": "boSEe3pzbGpxeXBoaEg4WIiRkYpxMAAHDwcEDw9wYEgQAARRaXmSipGQkJCQkJBoAXFRAAQEBAQUmZmRgWkBAAcPFw8PBwcHBomqqaGYkJCgqKCIBwcPB0GIgIGBgXFAAAQGPFlJQGpqY2NSSjQjMkg4QDAQBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "I want to bring the beach home for Gran.",
+  "sha256": "414ca1dca9f425efb283c260e84a2c79c81a8680761a1f779ae395e95d443cff",
+  "poses": "P417hWo5BJucakkPF2ugeChSqLC4uLi4sJCIaBAABASisbG5iAcXFxcforKxoYhocFAPD5KSUAZMio1vX1dNZVNQaHA4BAQEBAQEBAQEBAQEBAQ="
  },
  "seaside-2": {
   "text": "A shell is pretty, but it cannot show her the waves.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "A shell is pretty, but it cannot show her the waves.",
-  "sha256": "c1cb3b7ce0bb012408940bc33230bc4963ff0ebefee659bf0a672659a520ea56",
-  "poses": "g7CMFxcXD4WWjYOBgoqCDw8EBw+JdQwyOyw6OBkEBAQEBAQEBGjCiZJUBA8PDxeRmKCam2QrDxcPmpmRaGiBilB5cEhxcmFaSkkYBwcPFw8HBAQEBAQE"
+  "sha256": "f31c1504e6cf6155703cb25a9db3a2891c94e55e708e00abdc3d3bb6af7f0e73",
+  "poses": "F5GpFxcfF4usm5uLa1JCMTEyAQQPsaIfDwQEFw6poWiKcWFYOQUEBAQEBARZompxRQMEFxcXqbCwqZJsBw8XFxe6wsG5gHCiqXhAqZh4kZqam4qBYR0HFxcXFw8EBAQEBAQEBAQEBAQEBAQ="
  },
  "seaside-3": {
   "text": "I draw a big blue wave and a little red crab.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I draw a big blue wave and a little red crab.\"",
-  "sha256": "33a6ffc13d7bdad0ba5ea3da3d1a4b62afd38d4f0e07f36c391f240c6f26e7d3",
-  "poses": "npVzdGqCcBcPUomSmpqRkYlxWzN7gWg4AAQEBomSgkAHPQQHaICYmJiQeGCZiYFxcXFxeXAZByQEU4iAcGhYWGBogICAkHiAeGiRg3RrUCkEJx8PbWdnb189PTAVBQQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "I draw a big blue wave and a little red crab.",
+  "sha256": "c4a453f56d7eec85deae542a71c69f524939a43fbf88fd45df4549d1543acf0e",
+  "poses": "fsWTlJudi3tze3lxIgQHD4KQkLGqkoNqYmpaWkEpBAQEibCAQAAEBAShoZlpKQgEBBOYkKihmKCggIC4ubKqqqGRiYB4UBoHBwQEBAQEBASEqaiIioB4cGBYcIipgImooJiYiEiSs5OTilMSBjcveqSVfH1tbUowIDADBAQEBAQEBAQEBAQE"
  },
  "seaside-4": {
   "text": "“What does a wave sound like?” Gran asks when I get home.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“What does a wave sound like?” Gran asks when I get home.",
-  "sha256": "0cdbf9159674e6f52f0ca041cbe712497be3f059e5c3c8c16cb4b338b7b97d0c",
-  "poses": "EGh4eHFtdRMEBAcnek8XF4GJgICAeIpziYiAgJBwNg8XFxeIcFlYSB4WOEQzLCoFBAcPBwQEBAQEBAQEBAQEBAQEBAQtibKspJybiHhmXp2Tm6SaZRcXBA8XDweQmJiRkYAfgYlyUGEjiJmQkJiYkIhYEAQEBAQEBAQEBAQEBAQ="
+  "sha256": "98e23d44cc0ad896792a23c3597712dbfaf792e12ec259fa14608c8f01628255",
+  "poses": "MXmDaz0EBAQHDw8EBAQPoKihoZqZoJiIZhcXFxcHBAQEBAeCoKiYmIiAaHiZkZGKgYCIgICAiIh4Hw8PFxcXkJiJgHhweGgyB2h6ckE7LTQWAwQEDwcHBAAEBAQEBAQEBAQEBAQAPam6q5J7cnCAaF4DpauainJqaWUXFwcPFxcXB3jAyMC5sZg+sqJzJFuYuLCxqKigqKiYWAAEBAQEBAQEBAQ="
  },
  "seaside-5": {
   "text": "We shake the paper together until it sounds like the sea.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"We shake the paper together until it sounds like the sea.\"",
-  "sha256": "e7513a312a3732426773aaed26e19b8c8810722b21144246a88c0227e967a044",
-  "poses": "WHiouauTeQ8XFxdfl5RpAAcHBweZQQcPeoFxMAd5gQcXgVAXkZGAKICJgXFoMAQEBAQEBAQEBASjsLCQFw+IiJCaag8XFxcPiYqKioqBgXhpFyd5kZBIAAQheB8XFxcPgIB4YDADBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "We shake the paper together until it sounds like the sea.",
+  "sha256": "c3bb89642b9417b082e334a6f49c70a9d5c8bcda22fd8892d4d7a2f80cd8122c",
+  "poses": "CJCoqam5ublrFxcXF5u0qZAQBAQPkSAEBCUXi7O5kASKu4EwDw+BcSeMe0sBYnNUXVEaBAQEBAQEBAQHFqC4Fw9qWnKCcREPFxcXkaqioamgoB8PipFgAAepjRcfF2+bk5OSgmNiWBAEBAQEBAQEBAQEBAQE"
  },
  "book-buddies-1": {
   "text": "I want to borrow a book about space from the library.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I want to borrow a book about space from the library.\"",
-  "sha256": "5e6a03165478d0dd0b5352e5305c3593f09ee15f8048df70d3e2dcf029cbbf34",
-  "poses": "N41+TQkyfGxQGA8XiYhoaaKakpKampGJeVINg3EwAAQyoYorBAQfLwcaBGWaYFqclIxrAg8XFxcPBHyck4RaQiIXFxcXDwcHipKQmJCJeXBwe4yEhYFoQXptVlU9RDscKRIEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "I want to borrow a book about space from the library.",
+  "sha256": "31021313c293d5d284ba09506c6154d9a659cc1f03251b9f4879c23961953d40",
+  "poses": "JqaEk6GgYFhoaWIyBAQEF3OZeDgEmZmRkampoaGQiFEEBIhwAAQEHJCoiAEEWphgI5GBeWEABw8XFw8EibmpiHAxFw8XFxcPBAQEBAd5scjIwKigmKCjo6JwDJGpgmlrYVhIKQQEBAQEBAQEBAQEBAQE"
  },
  "book-buddies-2": {
   "text": "My friend reaches for the same book, and there is only one copy.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "My friend reaches for the same book, and there is only one copy.",
-  "sha256": "7c9328e4681c1895651d889742d30615187f1aac0d3bb01d8e9caa083c0e7c6c",
-  "poses": "WJmrspEPDw8PDw9FtLWko5qJeHiAeC8EBAQEBAQEBARokJihopEEFxeKi3QPDwcHknh4qWsXFxcXD5uVi4qQkJiYSGqyo0QDBA8XBgQEBAQEBAQEBASUusDIubKysqqZHxcyBHqwuKigoKCgkJGIiHhoWHCRmpKKgJCYkCNXHzeMdQAEMllRMTEEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+  "sha256": "5c26fd4cd77d2de5d55ddbd5dc7f4efa7893dfab7e101361904703d4b2ec283d",
+  "poses": "MKCofJWLJwcHB6Sbqaiwc4FomLCwcA8PgZmQgxcXBweZiHiRTxcXP6GpsLCwiGGKgpJxAAQXBwcEBAQEBAQEBAQEPZCgqKiZkYGJi4IXF0xZmaigoKiYoJihmZigYDcng4x8ISNzWzohBwQEBAQEBAQEBAQEBAQE"
  },
  "book-buddies-3": {
   "text": "“Shall we share it?” I ask.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“Shall we share it?” I ask.",
-  "sha256": "1dde5fde761a80725213ecdd81a165f466dc8afc0a6ac0587768f4483672536f",
-  "poses": "Bw8PFxcXDx+Ci4ODiomAgHBYgJiIeB8PDxcPiZKKgnp6cmI6BAQPDwcEBAQEBAQEBAQEBBulo5KLi4yDgmErDxcXDwQHBAQEBAQ="
+  "sha256": "0ec4ae91458c268a2a713baa3741c7d27bfdf197d44efc41b2a8dd90991a6d9c",
+  "poses": "DxcPepu0o5KZgXCJkZGJkXkPDxcPD6rDvLScfFtZOQQEDwcGBAQEBAQEBAQEBAQEBAQEBEa7sqKTdFxTTB8PDxcXBwcHBAQEBAQEBAQEBAQ="
  },
  "book-buddies-4": {
   "text": "We read on the rug until we reach the moon.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"We read on the rug until we reach the moon.\"",
-  "sha256": "a0d6985ed76b38613be0d29a540aab79fee2b910b7559161de39019049d7ef64",
-  "poses": "QKGYkIB4aICZoaGZkZJiazQlipmZiJCQkYBgeJqbm5KSiHA0UQoEBHKQkGYPYXBgaWhZUWiBkXAHDxcPB6CoqJhxUUFAUFBgUAkEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "We read on the rug until we reach the moon.",
+  "sha256": "7e31657856ecdd5144a3ce1b49c8dd92f2b28a03279d1acdcf7a99f51858bf6d",
+  "poses": "AFBwmLCooKCYkKCoqKGhoaF4DxMEBARqmKCwqKioqKCYkJCZoZmTgoKCcVhADwQEBAQHBwcHBAQEBARikZiYaBcXB4CZmZFgeYGBgWhgmKCgcAQHFxcXDwQEkbCwqJGCcXFwYGBYaFgDBAQEBAQEBAQEBAQEBAQ="
  },
  "book-buddies-5": {
   "text": "Before we leave, we return the book together.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Before we leave, we return the book together.\"",
-  "sha256": "859cd99daafb424672fbe4d9bf42e9de1f7a42450c8e295573a3656c4d8e562b",
-  "poses": "dZKBJw8PBwcHoamhqbGqkpJpOFlbXFl4gICYkIiAaFhRSVApBwcHBAQEBAQEiLCooHComAgHFw8PepqakpKJiJCQkGgIcZFZAQ8fBA8PcBAvelo6GVM8GhMFBAQEBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Before we leave, we return the book together.",
+  "sha256": "e74d5866064ce0c01b4c08c2adae36c41c3c49ad303a68ac0961c3134fd394d9",
+  "poses": "BHFCBweZmZGBcZGKcIiIopqUg2pleIhgHQcHBAQEBAQEBAQEBAQEcLmxqbqADxeoqqKosKiYYAypkAAvBA8XcWAni1UFTF0yRAcEBAQEBAQEBAQEBAQE"
  },
  "alice-size-1": {
   "text": "The Caterpillar was the first to speak.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"The Caterpillar was the first to speak.\"",
-  "sha256": "848c69acc010dd829b500d909d38fa9e05af1baf42e0530a80bf189a1d15fe59",
-  "poses": "emgABA8PH1d1hIQ8i4tpAA8fcWpZWWNjdWxpeDgEBAQEBFiSiR8XDw2RSAcHBwcHm7uqkHgPDw8HDwcED1prFxcXFwQqiWpBDAQEDwcHBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "The Caterpillar was the first to speak.",
+  "sha256": "0dcfee30fb73be0402c61a5b6ef5448a2232b60a138155f2a7e78158d9e1fc38",
+  "poses": "BGipwYEBDxcPD22TinGBACU+kZmZkYmBeXJhSTAoWKnJrRcPB8CwFw8PDzfLtKqKFxcXFxcEF2aSFx8XBDqSakEHBAQPBwcEBAQEBAQEBAQEBAQE"
  },
  "alice-size-2": {
   "text": "“What size do you want to be?” it asked.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“What size do you want to be?” it asked.",
-  "sha256": "4e79abca66b9ead4131948bdd27decf07dd58740453b3cc534248a3dd86eaf70",
-  "poses": "KHCIinpjAwQPFxcXFxcXH3tsbHV9hHxqYmpra3FxPxcPDwQPkYiImKCQgHCImZJgKAQPPYBoAGmKinmBiYFpYVA4BQQEBAQEBAQEBASWsqJicmNrdHV0YjMPFxcXBwcHDwcHBAQEBAQEBAQE"
+  "sha256": "633d08b3ffb46ab0db38a49e7f86d7a8883ee2febd8f6435843435f9976276d9",
+  "poses": "GGCImKGamgIEFxcXFxcXurqxqKmhqqmMFxcXBQ+5yMjIuIhwiXJUIhAEF2JoKDlpWkNLSUoLBAQEBAQEBAQEZbmqUVxfVlZVREcXFxcHBw8HDwcEBAQEBAQEBAQE"
  },
  "alice-size-3": {
   "text": "“Oh, I’m not particular as to size,” Alice hastily replied; “only one doesn’t like changing so often, you know.”",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“Oh, I’m not particular as to size,” Alice hastily replied; “only one doesn’t like changing so often, you know.”",
-  "sha256": "a80c8d44cdbc56fbf4475d7f95c0b4826a59cd44e3d9d3ea3529ae7e9a615860",
-  "poses": "Y4NjkJh4IAQEB6eVmohwQoOFTQQPQ5EqDw9jUAcHiICAgWhpaWlpDw8PSg8XD3pzW1Y+NzMPFw8EBAQEBAQEBAQEBAedrJublHsPDyaJeg8PD0dwWHliWFhAAAcHYWtMNCUqQgIHBAQEBAQEBAQEBAQEBAQEBIKqoJiIgYKJiICQoaubkJiIiquJN3lpOGKEe2AgBxcPeZmhqJAPgXBoDw9deXF6jIViJQcHY0w5QCgEBAQEBGCBgIN2dIGASAIEBAQEBAQEBAQEBAQEBAQ="
+  "sha256": "a8d5b2091e68221966b34efbc2255e2fe9240551bf7a61893e0aeb36fdee8d01",
+  "poses": "ZYSMfGQ8Bo+EbEkhRFxbAQRZiSgEFw+RgQgPB5iIcYOEY2xUVm5+cycXBw9oFxcXP7Wsq7WubVRCUUEnDxcXFw8HBAQEBAQEY6uigXhrFxcHPFo7FxcHB2FAUVlIWVEADw9zfVVeVWNsKQ8EBAQEBAQEBAcHBwcHBwcGBAQEBbG5sLDBsKCZqYppOA+Rbh+BmVF4qLCwaAAEFxcPXaC4wNjYj5WgoJgXFxdxeUlaZFRCBwdZZFpwYGBIAAQEBAQBwODYwLCwwLiYSAQEBAQEBAQEBAQE"
  },
  "alice-riddle-1": {
   "text": "“Have you guessed the riddle yet?” the Hatter said, turning to Alice again.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“Have you guessed the riddle yet?” the Hatter said, turning to Alice again.",
-  "sha256": "6f2d11255b19cf413b7571615514b9e32d7ea8e6288ce957bed27fcbd5801b78",
-  "poses": "Bw9elIs4KoiYmGgIBAQHgop6ZCcXFxcXBA8ED5GaaUihupp6iZGIeFhxc3JiNQMEBA8PBAQEBAQEBAQEBAQEBARLmow/VYOUpHqBkXgPFxdHWk08KygHBAQEBAQEBAQPD0mqqqiwqLCoZWxrBE+LgYmRoZgfFw95UA9iUVpRSFBYAAQE"
+  "sha256": "57f5c8d064cf40bdd542093686fb063f4a4b728e91c2240d390cb014ef099afa",
+  "poses": "DzcnR5qqoJCgkZihoaCokEgPqZmRFxcXBw6hqXiQysF5uaGgkIGyimtbWyoEBAQEBAQEBAQEBAQEBAQEBAQEQHmqgk9ccpWMYaKigA8XF3u0pJKRiJBgBAQEBAQEDw86oKqooJiQQFeBdoWbm4qRgA8XD5Fgc4qCeIh4QAAEBAQEBAQEBAQE"
  },
  "alice-riddle-2": {
   "text": "“No, I give it up,” Alice replied: “what’s the answer?”",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“No, I give it up,” Alice replied: “what’s the answer?”",
-  "sha256": "ba9b9ac32cfe86bc38322feef047fa00ea5659d6ab22a48282b33fbe36163474",
-  "poses": "WICZq6ujg3JiUUhAAwQEBAQEBAQEBAQEBFWlm6KpqKBSibFwiaKMjW5WBAQEDgQEBAQEBAQEBAQEBAQElqyjmZqaZA8HkplABwdxk5OTjIOCgnhROAEEBAQEBAQEBAQEUHChuoMHFxcHB5iYkYF6c2FIFxdWhGVDYCIEBAQEBAQEBAQE"
+  "sha256": "a0c7e12e302f1cce6825ca226789bbfca894f613976e3779d900a53139332d4c",
+  "poses": "OIiooaGioZmBeWApBwQEBAQEBAQEF4SpkE2wqFCReYJ0XAkEBwQEBAQEBAQEBAQEBAQHJ8bNs5qKJxcPaIEIBxmKjHxrcXAvBwQEBAQEBAQEBAQEBAQEBAQEBHiYmIgCDxcPiamhoJl5UAcXD3NjUkkDBAQEBAQEBAQE"
  },
  "alice-riddle-3": {
   "text": "“I haven’t the slightest idea,” said the Hatter.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“I haven’t the slightest idea,” said the Hatter.",
-  "sha256": "74ac98f6d4f0926801eed687ba6d6f6fd26f0ff53b152191892a985b525f4795",
-  "poses": "T25lbn5+X216gXptLx8nHydtg4E7LWl5gHAoBAQEWVE/FxcXFxcXFw8HMCgxSkxdZYGCNIl5PxcXBydUU3F4gEgAD4CAgZp6e3psTSsjBgQEBAQEBAQEBAQHDxcXF2uKenlIEBZyak4vPmt9dTlTTEtKOAUEBAQEBAQEBAQ="
+  "sha256": "ba8a875acbe5a84913b1cd29a59cdcbb9fc23f2a55237ed2bdd6beaf4f5bce0b",
+  "poses": "Nj50fVdPHw8XFxcfJyeTmh5DkZg4BAQveG0XFxcXFw8fgIiQkYKSmn0XF3J9Fw8PeoOMcgIPeYJqa0pLCwEEBAQEBAQEBAQEBAQEBAQXF7HhmFCZeU9PbGtLQ2QqBAQEBAQEBAQEBAQE"
  },
  "alice-riddle-4": {
   "text": "“Nor I,” said the March Hare.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "“Nor I,” said the March Hare.",
-  "sha256": "e2bd212d96495212299fd7f12d26499c2c44e3b25b18c1dbd867232a7fe6fd59",
-  "poses": "EDhwiIGBiYmKkpKCjJWFfW1sbX2Me2lpQQ8XFxeTknlQKHmIgHl7jY1lGQ8XDw9pamJaY2pxYBkEBAQEBAQ="
+  "sha256": "ebae8bb4df743210fd58af1309cbe18bd296c53806a6e117b913ae074e398c3c",
+  "poses": "IHigsLCwuLCpk00ElaOjm4uLg3JiaVEwAwQEBAQEBAQEBAQEBAQEDxcXJ8G5eEBaqZiYkZODjGEHFw8PeYF5gnpyYmE6BwQEBAQEBAQEBAQEBAQEBAQ="
  },
  "black-beauty-1": {
   "text": "While I was young I lived upon my mother’s milk, as I could not eat grass.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "While I was young I lived upon my mother’s milk, as I could not eat grass.",
-  "sha256": "2b5674f2b2aaba748f5976a340f7957ec1a048f4ec1dc28fd859724992eb1a35",
-  "poses": "QJGjm5OTgXqEhJKhupoPL3ChmpOKgYCAgFAYBC5jgYiIiICAiJGRWCQPe3gIBxdZgYOCgIiIeWpoaGhyc2FJiXBUD1iIgGJBIgQEDwcEBAQEBAQEBAQEBAeQgi+ZmXgBHxeQgIiooJmio4I6UZGQQAQmB4qTfGRMPicPDw8PDwcEBAQEBAQEBAQE"
+  "sha256": "1f0571a0216d7a931a02633123bc9946146586fd38ab126ef8bd0944be246f58",
+  "poses": "WJGioqKbioGCjJOIiLChFxeoqZmTi3pwcHBwUAYEAAQEjLG4uMDIualoeD6SmAAnD4GrpJCgmIKCkJCQgoI1iJGIXw9okJGDe2IgBAQfBwQEBAQEBFySF0+SgQ4PD6ChOAKYo5uVVxxpeGobGAQvk6yeZ0VNLxcXFw8PDwQEBAQEBAQEBAQE"
  },
  "black-beauty-2": {
   "text": "In the daytime I ran by her side, and at night I lay down close by her.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"In the daytime I ran by her side, and at night I lay down close by her.\"",
-  "sha256": "343e15810bc10e4fc7b1400d3a0ba696d34cb3a75c0ffd4f3d70bd384f1fd168",
-  "poses": "PIiIiImKeBeCg3yFc2EEDxdyg4VsY2NpgJhwBAQEnYmJiXhYUFibk5KSkpGQoLCwOHqKk5yTiWlZiZmKFxcXD5udjIVkVExEKAcEBAQEBAQEBAQEBAQEBAeusbiicliYqKGjm5uPV1s6BA8HBAQEBAQEBAQEBAQElrLJyLiwsbKimpqBVKGUk5KJiChHJweSopF6DxcPBBp7Y21kSiY7RCwqKQMEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "In the daytime I ran by her side, and at night I lay down close by her.",
+  "sha256": "7026936c7aa2e05f429ebf083cc94c607e59a77cc27567328efa2cbc318a1f9a",
+  "poses": "aaiouLipmFAAD3l6c4JxUwcPBzuIkoqCgYGBgIBwWAIEBAQENldPd5moiHBwiJmZkpKSkpigqKCZoqGRgXl4gXgXFxcPknpzU0NCKzIRBwQEBAQEBAQEBAQEBAQEerCwa6J0AVigqJmRkZqRmJBwCAAEBAQEBAQEBAQEBAQEBFCxuLCwubC4mImqqrG4uHgdJ6HBeR8XFw8Eg3NeTz8+LjNCSSkDBAQEBAQEBAQEBAQEBAQ="
  },
  "black-beauty-3": {
   "text": "When it was hot we used to stand by the pond in the shade of the trees, and when it was cold we had a nice warm shed near the grove.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"When it was hot we used to stand by the pond in the shade of the trees, and when it was cold we had a nice warm shed near the grove.\"",
-  "sha256": "54c8eeff5a9c02ac638e356ea0f5d00f992a21f2ce7b40ad55cb9d9a177fd24a",
-  "poses": "AEA4SIKKmqCompJbBACJmU8XBw8HFxyEjXxaMgEEDxcHBAQEBAQEBAQEBAh4mZiQiJGhmHsXDwc3ghcXDw+EkoqKipCYaDmKcnJxQHEoHRYPi4yMeXBwWFdwaGhgNxcPB3JsbGJhWQwHQisHDw8eXFQ7PjIyKQ8PDwcEBAQEBAQEBAQEBAQEiqCooKKaoZJiMHqJFxcELw8HVJyTi3qCcVBQQAcHBAQEBAQEBAQEcKCpmHlEY3KMnJNydCN6iIBwcHB6g4yEYz8XFw8EUJCgoJiQmKCADxcXD3KGa2xyODIhBAQIgJCIiIFQYVEEFVFiRERFKzohEgcHBwcEBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "When it was hot we used to stand by the pond in the shade of the trees, and when it was cold we had a nice warm shed near the grove.",
+  "sha256": "7a62b3f8d14ae17d63ba632a6717afd1dae725e323dd7048639ff95278a9b27e",
+  "poses": "UKCwqKiTYlCamRcXDxcPi4uEcmlSGgQEDwcEBAQEBAQEBAQEQHCYoKCgmKCYdBcXFwcXoCcXFxcHD6qjmZmRoKBwB3J7g2AdiQgEDRcPoqqikomIiIiIS0EEKpGwsKCMFxcXF4mysqmZUpA5BweBQhcPD2l6c2JZU0pCSR8PFxcPBwQEBAQEBAQEBAQEBAQEBAQEBARpoLCosLm4sJlYUJgXFwc/H6LCuqmpkZiYgFUHBAQEBASguLCpkKCgsLiwqKGioaGgmF8XFxcPBDCImKCYmKCIFxcXF2KSi4ODYUAEBAQBkKCgkJGAMnlgF0R5cYJ6eWFhOQcHBwcEBAQEBAQEBAQEBAQE"
  },
  "talky-0": {
   "text": "I love picnics! What would you like?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I love picnics! What would you like?\"",
-  "sha256": "aabc92774a1606dcc9a9fb8174bcb7e50eaf94d5e4c763a58123a4157a2f303a",
-  "poses": "lqaFdXNqaGhoeIB4enmDe2EPBwQENZGiKA8HUE5NOgMHDxcXDw8HBAQEBAQEBAQEBAQEBAQEBBCAgKmZilFJqbAPkrGwkIBpJjVsg4IgBA8HBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "I love picnics! What would you like?",
+  "sha256": "946e59b2727dae60dda4d5a573cb22f9ca72e13664dcecca377472fc0b9fef09",
+  "poses": "Tz9XhZKZmJiYoJmbm5JRBwcEBxeRegIHF3BTVDQEBw8XFxcXDwcEBAQEBAQEBAQEBAQEBAQEBAQEBKLTaXmxSBeZwaGBpHVNTCwEBycHBAQEBAQEBAQEBAQEBAQ="
  },
  "talky-1": {
   "text": "Strawberries! Where should we sit?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Strawberries! Where should we sit?\"",
-  "sha256": "0d78ca5396b0388170f147107c1352f46caa379e036a142e9d70df8e748abb79",
-  "poses": "Jz8nFwQPg5SMjJSLBJS2xrefpZyampGBaWE4Hx8fJx8PBwQEBAQEBAQEBAQEBAQEBAQEQEiZspqjo5uimj8XFw8PkolZWGCZmZBfFxcXFw95USwKBAQHDwcEBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "Strawberries! Where should we sit?",
+  "sha256": "071d9da96691894dd4f85b5b38a7ce3f927647f37048fa7789c7241cb4b31d31",
+  "poses": "DxcXDwcPkKmpmpKKEASBqaCgkXl4eGEPFxcXDw8EBAQEBAQEBAQEBAQEgcG7oxcXD4GIQKDAoBcXFyepmZFBBAQEBAQEBAQEBAQE"
  },
  "talky-2": {
   "text": "An apple! Where should we sit?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"An apple! Where should we sit?\"",
-  "sha256": "7dbd2e64d87b7932763758ce50d6ce734612727008e3c3c16b520a6020b8046d",
-  "poses": "VpKhoJuLe3V1AQR6spJhShADBAQEBAQEBAQEBAQEBAQEUKHS06mCFxd+okIBmaE3Fw9Xg3NyhDwEDw8HBAQEBAQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "An apple! Where should we sit?",
+  "sha256": "6df7e228144b170ba04f1446be9fe8a31eeb44ed54707edb13463af3049f0e72",
+  "poses": "S6GgeCMEP3c/T0xMBARiwqqia1lgaDAEBAQEBAQEBAQEBAQEBAQEBAQEBAQooLC7wpEXFxeBeQ8EkLihFxcXF2qBiYFLAgQEBAQEBAQEBAQEBAQEBAQ="
  },
  "talky-3": {
   "text": "Under the tree! Can I have a bite?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"Under the tree! Can I have a bite?\"",
-  "sha256": "e60fb4962ed7dba886b18f5a0cb881db4d5c970082836cb4dfc822628ca3a78f",
-  "poses": "d4eHanCKejmVhQ8XF4u1p36DiYloIAQEBAQEBAQEBAQXorGhxM6UL1+jgKKyiFCCpJOUfHRLBBcPDwQEBAQEBAQEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "Under the tree! Can I have a bite?",
+  "sha256": "f244c92caeb04526374087ba3b1c7093adc6346f2556347e51a9a142a1a72de4",
+  "poses": "R62pqF6xkRShigcXFw+crJKBkaOReFhYCgQEBAQEBAQEBAQEBAQEBAQHD6GQnI1XL2Wbk1LKsECLnJSTg2IsBwQEBAQEBAQEBAQEBAQE"
  },
  "talky-4": {
   "text": "By the flowers! Can I have a bite?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"By the flowers! Can I have a bite?\"",
-  "sha256": "29728fdc5494cb1ce6883606417b46f91cd1c29d128e054b47af3e387365d881",
-  "poses": "BAAEBAQEgpuKgYKDhIaFlp6VlYx0gol7VUUFYGAbempQBwcHBwcHYGhgcIGFhYV9hHp5gYGJiouDkpKRchcXFxcPBAQEBAQEBAQEBAQHBzOZmKCbgWJKLgcPXKSUB6KqaCgEBINrWmpxWREEBA8PBwQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "By the flowers! Can I have a bite?",
+  "sha256": "1fef6d709ac14eac8949472bfd761a6267d95e7138159b70299c034ca8e5920a",
+  "poses": "BAQEBJvEvKuiUKqCDw8fiZuWjoaFm5qqmquknJuScB8XFxcXDwQEBAQEBAQEBA8PqKKWlGUPDzZrFx66qYAgPIp7eYGIgZBhAQQEBAQEBAQEBAQEBAQEBAQ="
  },
  "talky-5": {
   "text": "Thank you for sharing! What shall we play?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Thank you for sharing! What shall we play?",
-  "sha256": "929443d3603d17801c10c81d5085ccebd6e44f3a72c927898de7bc2274163166",
-  "poses": "aqqysKhwBwd5iXhoYFBIMAcHB4CBDw8PeXJrbGxjZFJRWEhAAAQEBAQEBAQEBARAaJmiaQ8XD4OUioiYkGgEBymCfGxrc2E5CgQEBAQ="
+  "sha256": "1e49b377615c6cca02c11a88185787c0af4e645f45b0c9fe74730ae6f72a8c39",
+  "poses": "R52qeR8HaopBB3qDFxcXi3VGRHqTjJqYgGhICAQEBAQEBAQEBAQEBICourMxDxcXH7O0qpCwuYAEDweatYZnVFozIgQEBAQEBAQEBAQEBAQE"
  },
  "talky-6": {
   "text": "That’s okay. I have bread. What shall we play?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "“That’s okay. I have bread. What shall we play?”",
-  "sha256": "246fdb916b2af9e17ce335cc353be016e4bf9f4d0b8bd33153f819b6f9dc6842",
-  "poses": "W4yCAg8Pk4paDy50fHRkUyIEBAQEBAQEBARvr6xtR5ubUgQEabuWXk5bCA8EBAQEBAQEBAQEBDChwkkHFxerqpCpmRgHF5OFU1GAYCgEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "That’s okay. I have bread. What shall we play?",
+  "sha256": "5aad112d33a4200fb799284fe76b244a9b24654e4b8301d9b62d60d46aa37e13",
+  "poses": "BFpjHwcXRZGYKB9hgXRcaXBoKAQEBAQEBAQEBAQEBAQEBAQEBAQlo6GhoqKimlACBASiqqKTgloABwQEBAQEBAQEBAQEBAUEBMrTiwcXF1aioqF4kZlwBA8HcZOFbmJRKQcEBAQEBAQEBAQEBAQ="
  },
  "talky-7": {
   "text": "I want strawberries.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I want strawberries.\"",
-  "sha256": "f3a2233ba412d6de9c81706003a6caec327e9853b34aa27371509e96b92d4de1",
-  "poses": "B5WMg5SUhHqCaGiQmZmZmYlgBAcEBAQEFxcXFw8HD4GEhIRrIGtLPSpDNDs5OA8PDw8PBwQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "I want strawberries.",
+  "sha256": "c7ae0d453da8e4fd84829eabf986411a1c79704c54a4d897f1a830346edb92af",
+  "poses": "F7WqqKiooJBYBw8XFw8HoaGpmFB5o6V1Q0M8FxcXFxcPBAQEBAQEBAQEBAQ="
  },
  "example-0": {
   "text": "I want strawberries.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I want strawberries.",
-  "sha256": "887526dc2f2aecf5f0128b467083e8b06ad24d46a9bbda25418458147b21415f",
-  "poses": "hpR6i5KKiHiIkZmainlYEA8XFxcXBw9xinuEhEkNe2JSQUJDMjkpDxcXFw8HBAQEBAQEBAQEBAQ="
+  "sha256": "1498415606712fac68f5ad97bf9b430751e38c20956f0f2d0a832551df4a4c66",
+  "poses": "B7asqZCQoaGQYBcfFxcPsbGpqYBIqZqMhHNqYUlJDxcXFxcHBAQEBAQEBAQEBAQ="
  },
  "example-1": {
   "text": "I want an apple.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I want an apple.",
-  "sha256": "a4a75ea43c96d51276db393a138a14d02f0813eedb65b90161cb33122ddd5ec9",
-  "poses": "fqWlpZyVjX11bGlgUGCAiImSioCIgA8PCgR7mqCoegRFe2JUKQRJclpBKAgEBAQEBAQEBAQE"
+  "sha256": "ed783db506d3b9c50a59e2d2cf3720cbfce73e5c91bae72ab0d695d5539710a6",
+  "poses": "RtaTk5GBgXh4mKCZkZCIWA8PBwQEF6qooZ6mi4A4DyN5elFAUDAEBAQEBAQEBAQEBAQEBAQ="
  },
  "example-2": {
   "text": "Under the tree.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Under the tree.",
-  "sha256": "6aa7b8fc6c28a628648d7a91dc2f00b3e5abf98ae420be43fb0e5b2abb078a50",
-  "poses": "J4+isLCoH1aMnZSMe2pBBAQEBXpqAQcPFw8HgJmSclo4QCgEBAQEBAQEBAQ="
+  "sha256": "943ba4b4fe90ca8dc29b3b566c60100fa8dbcb5a78b8c6883d879e69fb98dae6",
+  "poses": "hrqxqKioqHOiqpKSmnkWcokaBw8XJx+QgXpaSUlAIAQEBAQEBAQEBAQEBAQEBAQ="
  },
  "example-3": {
   "text": "By the flowers.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "By the flowers.",
-  "sha256": "0da5d78519c7160171fb2a3061db15354168fbec4c084f4afdacf5b0560d284c",
-  "poses": "fL2cpJKRWHNaBwcHeZuVjYVjWWlbTEpBDxcXFxcHBAQEBAQEBAQ="
+  "sha256": "9a68e1355a91483f9f63232e8b49a05ae2ecd71e8b8891f4089f0ffc75242ee0",
+  "poses": "ACgIgaOisrF4gYgPDwcEorOio5mZqaqDemlZDxcXFw8EBAQEBAQEBAQE"
  },
  "example-4": {
   "text": "Yes, here you go!",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Yes, here you go!",
-  "sha256": "fa4a97a25be9146b3318f8a436ef3f300f262341f4024b204b2c3a7dc97e63bc",
-  "poses": "QHihq52EYlMPFxcXFxcPBwQEBAQHeauysrGyozCUw5ybm4t5WBAEBAQEBAQE"
+  "sha256": "00c52fa3edd98d1e2e9a0299cedda92db92834fb6dc3244c6c7ada3c602f8979",
+  "poses": "EVGimpJ7WzQPFxcXFxcPBwQEBAQEBAQEBAQEBAQEBAQEBAQEBweStJx5mbGpKBfDvKyMc1lQIAAEBAQEBAQEBAQEBAQEBAQ="
  },
  "example-5": {
   "text": "No, it’s for me.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "No, it’s for me.",
-  "sha256": "2969e19f1ed6f4cdb9a4f5d030be5d634515f0fac5e20f1a748156d05c810520",
-  "poses": "SICYrLOzqqqhqJBwQAQEBAQEFKJAFxcPB4GhsKihm4l6aWBAEAQEBAQEBAQEBAQ="
+  "sha256": "3fa220e67623dfaf9280bcc1542edaa0a2355444b53a8f65feb105583678c837",
+  "poses": "BHigoJiTm5qbm5OLg4OCcVEhBAQEBAQEBAQEBAQEBARfmnkBDxcXFwcEUbKouLComoNrWmU9CzhgBQQEBAQEBAQEBAQEBAQ="
  },
  "example-6": {
   "text": "Yes, I can.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Yes, I can.",
-  "sha256": "b7b8d661f397b9abbcdb4c8e533d624149f08a865e29d4805be6947923e30070",
-  "poses": "YoqSah0HDw8XFw8PBwQEBAQEBAQEBAQEBAQEBBa2rK2colkADw8/oZmZkYmAeHhwOAAEBAQEBAQ="
+  "sha256": "6ffde05b5709e0054308c74f850064b784c5a6b63c0c38c1bbd2460cc800f414",
+  "poses": "WJChmpN7Lw8XFxcXDw8HBAQEBAQEnLKJAA8PmrWioqKwuJg4AQQEBAQEBAQEBAQ="
  },
  "example-7": {
   "text": "No, I can’t.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"No, I can’t.\"",
-  "sha256": "a1aacda52fb7f0aee9cbce8123ae5c394a5900fd7cf63d452d7fc3187d30f4e6",
-  "poses": "CGiIk5yjm4uCgXhgOEgIBAQEBAQEBAQEBFaNhJSRmUAHF2GZlISFTEMoAQQPDwcEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "No, I can’t.",
+  "sha256": "23eee44cabf2e52c0b7cde12118b5c6b45fb63fe0683d127c8974de19d368e8d",
+  "poses": "AHCgmaOzs6uTe3NaMQcEBAQEBAQEBAQEBEWLUQQnJ2mqsqmpiWBADw8HBAQEBAQEBAQEBAQ="
  },
  "example-8": {
   "text": "I like cats.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"I like cats.\"",
-  "sha256": "3806f361a3a25d6b27c065c08ef91ba48927fbd3b6ab7b6bda2fe774247ac525",
-  "poses": "X658fIRycXGBcIKKk5p5KAAHBwQEBAQEDw9mlYY/DgQEBAQPDw8PDwcEBAQE"
+  "model": "gpt-realtime-2.1",
+  "transcript": "I like cats.",
+  "sha256": "9f371c3185db41441925da142a8d8ef8dedbf52e854e5f100dd3e827745a200f",
+  "poses": "b6Wkq6KRkZCYoqKisahYBw8HBAQEBA8PD12VjmceBAcXFxcXFw8HBAQEBAQEBAQEBAQEBAQ="
  },
  "example-9": {
   "text": "I like dogs.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "I like dogs.",
-  "sha256": "cc68c5844bfde6cf4385a2667ffab983dcf74f4abe75e6c423ddac49995d221d",
-  "poses": "bqaVkpCRpINyGAcFBGOagXFpUDgPDxcXDwQEBAQEBAQEBAQ="
+  "sha256": "01f7f4454176d21d64ded13ed824eb1bd8e317019769d153650b6dda5b42e4de",
+  "poses": "LoyUm5qSioqKiZGQiHAgBAQEBARIkJCYqbHBwbihIAAPFwcEBAQEBAQED4uokYF6cUgoDw8PFxcXDw8EBAQEBAQEBAQEBAQEBAQ="
  },
  "example-10": {
   "text": "Water, please.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Water, please.",
-  "sha256": "2d2f1733cb6476c7967839d2d0f77b02cdcd583a7fff8256636b90c343f5497b",
-  "poses": "BGB5gZpaBA8XnJV1MwMEBAQEBAQEBAQEBAQfeaOKaGB4gGgPDw8PBAQ="
+  "sha256": "fd2aad2c7b37daa4e356d1127060634d525e524d4df7952d9b5cb7b2141eee6a",
+  "poses": "MHihscOjnJRaRDIbBAQEBAQEBAQEBAQEB4C5qpuDgmEXFxcXFwcEBAQEBAQEBAQE"
  },
  "example-11": {
   "text": "Milk, please.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Milk, please.",
-  "sha256": "6d49ecfa69f66fc3d57a1db3573b787d87e1aca67b1a5dfe4d97a66876e680ee",
-  "poses": "BHCgoaWLcyoEBA8HBwQEBAQEBAQEBB0HiJmZmZmRmIAPDw8XDw8HBAQEBAQEBAQEBAQEBAQE"
+  "sha256": "209cc7b85a3c4bf16f89dea9c9c1b17bc7f779568928250b46449689c9707a79",
+  "poses": "WLCoqqKiiTgABC8EBB8HF6i5qKiYkHgPFxcXFxcHBAQEBAQEBAQE"
  },
  "example-12": {
   "text": "Can you say it again?",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
+  "model": "gpt-realtime-2.1",
   "transcript": "Can you say it again?",
-  "sha256": "6327203bf3cf52203b8b1fd2c909121b3f704bd8b2c4493624a7cc3c40e87829",
-  "poses": "BwcPe4qLm5GQkJGQkYqRiXMXFxcXmquhoaCpeZF5MGupkYOMiIBQEAQEBAQEBAQE"
+  "sha256": "d2c73c4aa1dff4f680d0fecef65c5badf21bc26760d6fd6c46e42afc53eb1a4e",
+  "poses": "D0qosLCosKiYaR8XFxcPmpKSioqKkkuSkmAXo6qblIyCgJiIGAQEBAQEBAQEBAQE"
  },
  "example-13": {
   "text": "A hint, please.",
   "voice": "marin",
-  "model": "gpt-realtime-2.1-mini",
-  "transcript": "\"A hint, please.\"",
-  "sha256": "7e29d645707d70f5c4deb3945f4052a26fdd3f3b1ddffe0ba6b694e69901ddc5",
-  "poses": "B46UnJOBLw8vdHR5mGgoBBcXDwcEBAQEBAQEBwcHiKGZkYGAiIAPDxcXDwQEBAQEBAQEBAQ="
+  "model": "gpt-realtime-2.1",
+  "transcript": "A hint, please.",
+  "sha256": "31ed886ad73397584a342d245fd6c06192b0f3bcc4350857b528ede0a7b8eea9",
+  "poses": "m7mxdBcPoLnBmFAYBAQPDw8HBAQEBAQEBAQEBAQFHweouZmZiIiIYA8XFxcPDwQEBAQEBAQEBAQEBAQ="
+ },
+ "welcome-dino": {
+  "text": "안녕, 반가워! Hi!",
+  "voice": "sage",
+  "model": "gpt-realtime-2.1",
+  "transcript": "안녕, 반가워! Hi!",
+  "sha256": "414f45856bd54ba54c2a9021f2415a6fea6533be854d67c598d47faa36159da4",
+  "poses": "TkRKUFhYgJGCiouSkYl4aFgABAQEBAQEBAQEBAQEBEpDXUtAQB16nJybgoKLg3xrUhgEBAQEBAQEBAQEBAQEB0+m1d3Nva2lpYSDWkkCBAQEBAQEBAQEBAQ="
+ },
+ "welcome-robo": {
+  "text": "안녕, 반가워! Hi!",
+  "voice": "ash",
+  "model": "gpt-realtime-2.1",
+  "transcript": "안녕, 반가워! Hi!",
+  "sha256": "6e24eea84e05188f2dd2d6a4668961f5d1b251428c0f6e624fd6856b704391b3",
+  "poses": "XXV6gHiAoaqqoqKikYBwaEgABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAYPN4x5gIBQiqOjoqmhkpqimpJaHAYEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBxcvlLW9rKSdZEQ2FwcEBAQEBAQEBAQEBAQEBAQ="
+ },
+ "welcome-otter": {
+  "text": "안녕, 반가워! Hi!",
+  "voice": "coral",
+  "model": "gpt-realtime-2.1",
+  "transcript": "안녕, 반가워! Hi!",
+  "sha256": "cbabe22bd3d7f8c32d3bcb60d0f17bf3fa642d2d472017e420fbe354a4544000",
+  "poses": "Z3x4eJmqs6usrLSsnHJoWBAEBAQEBAQEOh9KWEBKmqKimpKam6OUeykEBAQEBAQEBAQEBAQEBAQEBAQEBwd0ra2djXxycWExBAQEBAQEBAQEBAQEBAQ="
+ },
+ "welcome-pup": {
+  "text": "안녕, 반가워! Hi!",
+  "voice": "cedar",
+  "model": "gpt-realtime-2.1",
+  "transcript": "안녕, 반가워! Hi!",
+  "sha256": "786dc4d203f16bd0cdeee6a1e269c5b6f10e3793b008c99e80a233c199f882a6",
+  "poses": "NXR4gZyjrJNxWDgIBAQEBAQEBAcXUmBoaaS0kpqiq5tSAQQEBAQEBAQEBzO1vaSESigQBAQEBAQEBAQEBAQEBAQE"
+ },
+ "welcome-fairy": {
+  "text": "안녕, 반가워! Hi!",
+  "voice": "shimmer",
+  "model": "gpt-realtime-2.1",
+  "transcript": "안녕, 반가워! Hi!",
+  "sha256": "842560b194ceedc57b7538d8c39845c6a9b082d6d516767e9e9143b946c981cf",
+  "poses": "D1uIkJiYqKigmZGRkJCIeFAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQpHXCIkJBBoaqqoZihkZKKeWA4BAQEBAQEBAQEBAQEBAcPipOKipqgoJCAWAQEBAQEBAQEBAQEBAQEBAQE"
+ },
+ "welcome-talky": {
+  "text": "안녕, 반가워! Hi!",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1",
+  "transcript": "안녕, 반가워! Hi!",
+  "sha256": "8984a22197a96a102e09ea8efc553e073359a75ae794d2a108d1db5e3247717a",
+  "poses": "N42QmJihmZuSkYhwOAQEBAQEBAQEBAQEBAQPF3OosKhsoqOaqpuEUzohBAQEBAQEBAQEBAQEBAQEBw+Ntp6Eg52Wa1pIAgQEBAQEBAQEBAQEBAQE"
+ },
+ "urgent-dino": {
+  "text": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "voice": "sage",
+  "model": "gpt-realtime-2.1",
+  "transcript": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "sha256": "b2dd35e09fce58c8bc817f96f69c5c39b5d678623ff0f54e1956dc06032f40e3",
+  "poses": "Fx8XF0gEFHBhQEhAOAgEFzwXHRsEBAcfY3lxYGBgUEhRUklISDgEIThAACdhaVlQWVRUOFNUQ0A6OjkxIkJBQDo6GQcyQUE5MAkRMTM8QyEHJTkkIgsHDwcBAgkDBAQEBAQEBAQEBAQEBAQ="
+ },
+ "private-dino": {
+  "text": "이름이나 주소는 말하지 않아도 돼.",
+  "voice": "sage",
+  "model": "gpt-realtime-2.1",
+  "transcript": "이름이나 주소는 말하지 않아도 돼.",
+  "sha256": "877b9f0cc4ff934fe10c1f76385215478ef898402b91e15829d442a42a9c0f95",
+  "poses": "BAQEBAQEBAQEBARBaYGJgaGZYIGJaIF8hGIHFxcXTxcfWWFSUFpbUjggCAQEBAQEHF5uXUxmXUkHFzd1VS41MENVQgdRYQMHGjIrIiIZBAQEBAQEBAQEBAQ="
+ },
+ "pause-dino": {
+  "text": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "voice": "sage",
+  "model": "gpt-realtime-2.1",
+  "transcript": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "sha256": "9df1fbcd1121c50da2b6a9c7b1ef5ba552eb93d7ca52181f9bb4657e0de8d14d",
+  "poses": "Dw8XFzJAUFAwBAQHWlxEPEpQUFBSFxcXFxcPYnJrc0kiYyw0Ag8PKyMUBwYEBAQEBAQEBAQEBAQEBAQXJzQ6AQQEYDxqaWFpWFhQSUI4MToqOyoZOTg4QBABQUJLVDwPFy9gcEAEB3JzSzQmLAcPDyEaCgYHBAQEBAQEBAQEBAQEBAQ="
+ },
+ "urgent-robo": {
+  "text": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "voice": "ash",
+  "model": "gpt-realtime-2.1",
+  "transcript": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "sha256": "edc4fe24eee1632d07486267b2069a3c8e4f77c3900edd4021b5f07d8a2c6c62",
+  "poses": "DxcXcjmJyLCgmGgPT3OCYAAED4Wju7OrmJiQoKqpmJB4WDgYAAgEWpqqeJG5saGQoaOjmqSbmoiIcS1KipGRgKmgkJGSiShHi5yUi4JoMAQHLGKDnKSkk0hVioRzcotbDxdReWlYIAMEBAQEBAQEBAQEBAQ="
+ },
+ "private-robo": {
+  "text": "이름이나 주소는 말하지 않아도 돼.",
+  "voice": "ash",
+  "model": "gpt-realtime-2.1",
+  "transcript": "이름이나 주소는 말하지 않아도 돼.",
+  "sha256": "fa2c400534a43cf8a3c1ed31e5383e6763a113e766efddd592331ffa85f45797",
+  "poses": "QoKqkbrRuJihoomaq6SktKyrglAYBAQEBAQEBA8XF3yolBcXkLGgkJqaiZCQiFhZk5ycfIuMgicXR4p1ZVxUSXN7axd5cQgPNHl6cntiJgcEBAQEBAQEBAQEBAQEBAQ="
+ },
+ "pause-robo": {
+  "text": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "voice": "ash",
+  "model": "gpt-realtime-2.1",
+  "transcript": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "sha256": "b26e60f49a3fbaec36ee5593c6d3c43bac274f657f223851aa5f5ab471889ae5",
+  "poses": "Dy8/VGt4iGgABC+yvLypmJiCFxcfFxcXqcLCuqpgaYt9Yg8XgoNjQxMEBAQEBAQEBAQEBAQEBAQEBAQHB06SmkgED0eRsqKysKigqLCwoaKammmBiXiIeEh5opukk4NFDw+akJhQBGyim3NsemonF1VqWjMFBAQEBAQEBAQEBAQ="
+ },
+ "urgent-otter": {
+  "text": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "voice": "coral",
+  "model": "gpt-realtime-2.1",
+  "transcript": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "sha256": "b317200238832033779ad1658c781dba60f78f2495ae529da38b34d0aa5f2c6b",
+  "poses": "FxcXP3kgL7GxmYiQiEgHFydMYywEBGBymrqqgXh4cHiJkZmJiHhgQBgABAJwiYEwisG5uLCyrJuRq6SRkHlpaGCAgHiAgWgAB3l5cVEaBAQEBAQEBAQEGHCAoKmyomAHaqihoWkHDyNZWVpaMQEEBAQEBAQEBAQEBAQ="
+ },
+ "private-otter": {
+  "text": "이름이나 주소는 말하지 않아도 돼.",
+  "voice": "coral",
+  "model": "gpt-realtime-2.1",
+  "transcript": "이름이나 주소는 말하지 않아도 돼.",
+  "sha256": "720dff0cefb9c3308c1812fba4f26441fca8c78cd61401d2cbfd2b5cd2720a5d",
+  "poses": "YJipWqmwoLGxmJGtrYoEDxdPeS8XgZmQaIqjknhoKEpbY2tyg4o5Fy+KZFVSUHGTehAPiIgwWWlSSjoyAwQEBAQEBAQEBAQEBAQE"
+ },
+ "pause-otter": {
+  "text": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "voice": "coral",
+  "model": "gpt-realtime-2.1",
+  "transcript": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "sha256": "951338bd25ca78cc5d1272c28c4e28bb69225e88b108cfa12c4986fb7ef01dec",
+  "poses": "D08/amtgaEgEJ6KsrKSTiYiQFxcXFyfRucrCqWhbnYRSCQ9pYmp0Y0oxAwQEBAQEBAQEBAQEBAQEBAQEBCdVmaIiBA9xmaqhmYiAgIiZmYiJenuKgVGAgHhoeGBgkYKDhIRsJw8fgqiomAgPucKzkoJ5IA9ecUExIQMEBAQEBAQEBAQEBAQ="
+ },
+ "urgent-pup": {
+  "text": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "voice": "cedar",
+  "model": "gpt-realtime-2.1",
+  "transcript": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "sha256": "3dce95a5ece46d94105cd67b5de3a778df55569a520ccaea74556faca6468e63",
+  "poses": "Bw9fkkGywbCoUCeKiigEFyeBi4x8UhoFBAQEBAQEBAQEGLGosMDJuKBweJBgcamxsLq0q5mimoF4enFhWHl4gHl5UGF5cWhgWGiCmpFQPHmBcCIPMmBZUVAwCAQEBAQEBAQEBAQEBAQ="
+ },
+ "private-pup": {
+  "text": "이름이나 주소는 말하지 않아도 돼.",
+  "voice": "cedar",
+  "model": "gpt-realtime-2.1",
+  "transcript": "이름이나 주소는 말하지 않아도 돼.",
+  "sha256": "2b14e12fbbf2dd257232e96b88d7c80e7ab2497f57123fa29b3043a7ca76ef07",
+  "poses": "QY6Uu7uoqZyKgqSstKtQDw96Zw+BmJiYqamQgFgoBAQEBAQEBAQEBAQEBARIWKyki6SliheFn450WXtyQHBQD1l7ZDkDAQQEBAQEBAQEBAQEBAQE"
+ },
+ "pause-pup": {
+  "text": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "voice": "cedar",
+  "model": "gpt-realtime-2.1",
+  "transcript": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "sha256": "decbdd422cbc7d2615ed5f2ab76a18134ff84f218a6af3e2344016697c50fc51",
+  "poses": "DxdPkoCAYAeau7qoqG8XFxcPicLLqliro2gPaWJaUko5KAMEBAQEBAQEBAQEBAcXc5JYAA9qqqGhoJCJmYCak5qRiXhwWHmbnIIvJ6moaARHo5uJkZpoD1VoQBkKAgQEBAQEBAQEBAQE"
+ },
+ "urgent-fairy": {
+  "text": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "voice": "shimmer",
+  "model": "gpt-realtime-2.1",
+  "transcript": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "sha256": "a509d5792418516d2866a6021bf8aec0b98ced3c4cba52aaf4b5b78db8645cde",
+  "poses": "BxcXiZkwD4iooZiYkJiYgAAPF2KKgQAEBEVDkZqioaCYmJCYoKGhoJCQkIA4aJCYYA+wubGhmKGamYiRmpmIgIGJmpFgmZGIkImJgCg8iIiAiYB4aEABBAQEBAh4mKCZmamQD2mokImJiGEPF3iQgIBoKAQEBAQEBAQEBAQEBAQEBAQ="
+ },
+ "private-fairy": {
+  "text": "이름이나 주소는 말하지 않아도 돼.",
+  "voice": "shimmer",
+  "model": "gpt-realtime-2.1",
+  "transcript": "이름이나 주소는 말하지 않아도 돼.",
+  "sha256": "3a2944e227c9b0d91703576f3bb1881ee4482dd15d61d397ab287c7ca7001d87",
+  "poses": "iMG5mcm5oKiwqZiYo5ykpJyTWAcXFx+IFxdXkJCIiJGaoqGgmICAWAAEBARweoJxcoOCcA8PkZNyYWBpeXgYQYiAEA8PaHFxcGhQCgQEBAQEBAQEBAQ="
+ },
+ "pause-fairy": {
+  "text": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "voice": "shimmer",
+  "model": "gpt-realtime-2.1",
+  "transcript": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "sha256": "3ab255beda90373057b36c0dd1b1e8534bc76f9685a0dbdfae233a1b54297b1a",
+  "poses": "Fw83iYCIgDgERKCpoamhoJCIiIhjFxcXF22yuaqpcJmrmmgXfZKKinhgMAEEBAQEBAQEBAQEBAQEBAQEBAQEBwd5imAEBEqgsamgkJiYmJCQmZqaiXiYkIiAWICRkpKSgXEXF3KosJgAD5GyqrK5UA8PgIiIgGAIBAQEBAQEBAQEBAQE"
+ },
+ "urgent-talky": {
+  "text": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1",
+  "transcript": "지금 곁에 있는 믿을 만한 어른에게 이야기해 줘.",
+  "sha256": "32b0e50022df7105c434dbdf0a9e06d6956a2bfb63eb53d68377078f8a46713e",
+  "poses": "BxcXepgpcamhoLCwoJhoBwcPiWkEBAQPbKGjqqiwsLCwoZmYqKigWGiQeRqRqKioqKGboKCZmpiYcWqCcXCYkKCQcUAHanFycnJhGgQEBARCgJiZmZmYUAeAeWlhGQ8PWFlQQBECBAQEBAQEBAQEBAQ="
+ },
+ "private-talky": {
+  "text": "이름이나 주소는 말하지 않아도 돼.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1",
+  "transcript": "이름이나 주소는 말하지 않아도 돼.",
+  "sha256": "99c8866fd9e36ed99d606a3f59a9aaf13a2a77138e51b917cff9735ea02202ef",
+  "poses": "IbKhusG4wLixsKikm5lIFxcPkS8PcJCAiJCZkJCQiGgQBAQEBChic2tyi4JxDw+hm4x7eIGCgSxwgAIPSnFxcWlCBAQEBAQEBAQEBAQEBAQ="
+ },
+ "pause-talky": {
+  "text": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "voice": "marin",
+  "model": "gpt-realtime-2.1",
+  "transcript": "잠깐 쉬어 가자. 곁에 있는 어른과 함께해 줘.",
+  "sha256": "883a2869e5ae233148e36167e6a9a614caddf2407d556ece9aa5f62e5277264c",
+  "poses": "BwdqqLCwWAQXiaqrqri4sJg4BAQHDxcXF0+6uqN6BGqhiA8XcYl6cVABBAQEBAQEBAQEBAQEBAQEBAQEBAc2kXEEBB+gqaCoqLCooKCgmophiIiAiFhwoZqampFrJx9pgIhwBw+CkZCQaAcPYniBeXA4AAQEBAQEBAQEBAQEBAQ="
  }
 }

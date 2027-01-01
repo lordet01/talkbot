@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {Mic} from '../public/mic.js';
 import {sessionFor} from '../realtime.mjs';
 import {begin} from '../lesson.mjs';
-import {friends,TALKY,deviceVoice,voiceDirection} from '../public/friends.js';
+import {friends,TALKY,readingInput,voiceDirection} from '../public/friends.js';
 
 // No microphone, sockets or timers outside this fixture. The data channel is
 // ordered, but model completion and playout are independent state transitions.
@@ -68,14 +69,11 @@ async function fixture(t,manual=false,buddy=TALKY,filtered=false){
  function tick(ms){clock+=ms;t.mock.timers.tick(ms)}
  return {dc,sent,track,processor,events,apiCalls,emit,create,audio,done,transcript,hear,tick};
 }
-test('device fallback prefers one installed bilingual voice and respects the requested language',()=>{
- const local=(name,lang)=>({name,lang,localService:true});
- const list=[local('K','ko-KR'),local('E','en-AU'),local('Jamie','en_US'),local('Jamie','ko-KR'),{name:'E',lang:'ko-KR',localService:false}];
- for(const buddy of friends.keys()){
-  assert.equal(deviceVoice(list,buddy,'ko-KR').name,'Jamie');
-  assert.equal(deviceVoice([...list].reverse(),buddy,'en-AU').name,'Jamie');
-  assert.equal(deviceVoice(list.slice(0,2),buddy,'ko-KR').name,'K');
-  assert.equal(deviceVoice(list.slice(0,1),buddy,'en-AU'),undefined);
+test('production playback never invokes a device voice or legacy character sound',()=>{
+ for(const path of ['live','friends','mic']){
+  const code=readFileSync(new URL('../public/'+path+'.js',import.meta.url),'utf8');
+  assert.doesNotMatch(code,/speechSynthesis|SpeechSynthesisUtterance|deviceVoice|speakLocally/);
+  if(path==='live')assert.doesNotMatch(code,/friendMedia\(/);
  }
 });
 test('each teacher has a distinct preset independent of the chosen language',()=>{
@@ -224,7 +222,8 @@ test('narration reuses the current voice without conversation input or history, 
  const {type,response}=sent[0];
  assert.equal(type,'response.create');
  assert.equal(response.conversation,'none');
- assert.deepEqual(response.input,[]);
+ assert.deepEqual(response.input,readingInput(text));
+ assert.deepEqual(response.reasoning,{effort:'minimal'});
  assert.equal(response.audio,undefined);
  assert.equal(response.voice,undefined);
  assert.equal(response.metadata.worksheet,'1');
@@ -671,4 +670,80 @@ test('a new topic in Korean follows the preceding language while English practic
  Mic.remember('How are you?','');
  Mic.remember('I like birds','정말?');
  assert.equal(hear('phrase').language,undefined);
+});
+
+test('only a single fresh nearby utterance can contribute tone, with one text retry before playout',async t=>{
+ const {processor,emit,sent,events,tick,create,audio,done}=await fixture(t,false,TALKY,true);
+ const child='우리 강아지가 잠들었어.';
+ function speak(item_id,active=true){
+  tick(1300);
+  emit('input_audio_buffer.speech_started',{item_id});
+  for(let i=0;i<12;i++){
+   tick(20);
+   processor.port.onmessage({data:{db:active?-18:-61,limit:-40,active}});
+  }
+  tick(510);
+  emit('input_audio_buffer.speech_stopped',{item_id});
+  emit('conversation.item.input_audio_transcription.completed',{item_id,transcript:child,logprobs:[{token:child,logprob:-.01}]});
+ }
+ const reply=(voiceItem,text=child)=>{
+  Mic.reply(null,1,'',false,'',undefined,'teacher',{child:text,teacher:'토키도 옆에 있을게.',voiceItem});
+  return sent.at(-1);
+ };
+ speak('far',false);
+ assert.ok(sent.some(x=>x.item_id==='far'&&x.type==='conversation.item.delete'));
+ speak('near');
+ const turn=events.find(e=>e.transcript===child);
+ assert.equal(turn.voiceItem,'near');
+ const request=reply(turn.voiceItem);
+ assert.equal(request.response.conversation,'none');
+ assert.deepEqual(request.response.input.at(-1),{type:'item_reference',id:'near'});
+ assert.match(request.response.instructions,/억양을 들으며/);
+ assert.ok(!JSON.stringify(Mic.recent).includes('near'));
+ emit('error',{error:{event_id:request.event_id,code:'invalid_item_reference'}});
+ const retry=sent.at(-1);
+ assert.deepEqual(retry.response.input,request.response.input.slice(0,1));
+ assert.doesNotMatch(retry.response.instructions,/억양을 들으며/);
+ create('a');audio('started','a');done('a');audio('stopped','a');
+ assert.equal(reply('near').response.input.length,1);
+ create('b');done('b');
+ speak('corrected');
+ assert.equal(reply('corrected','우리 강아지가 놀고 있어.').response.input.length,1);
+ create('c');done('c');
+ speak('game');
+ assert.ok(Mic.gamePause(true));Mic.gamePause(false);
+ assert.equal(reply('game').response.input.length,1);
+});
+
+test('a computed exercise is read separately and a two-digit reply is still accepted',async t=>{
+ const {hear,events,sent,create,audio,done,tick}=await fixture(t);
+ const text='4 더하기 7. 정답이 뭘까?';
+ const task=Mic.narrate(text,false,null,null,false,true);
+ assert.deepEqual(sent.at(-1).response.input,readingInput(text));
+ assert.equal(sent.at(-1).response.conversation,'none');
+ create('equation');audio('started','equation');done('equation');audio('stopped','equation');
+ assert.equal(await task,true);
+ tick(550); // Outside the loudspeaker echo tail.
+ hear('answer','11');
+ assert.ok(events.some(e=>e.transcript==='11'));
+});
+
+test('close speech during playback can interrupt, but mixed audio never conditions the reply',async t=>{
+ const {processor,emit,sent,events,tick,create,audio,done}=await fixture(t,false,TALKY,true);
+ const task=Mic.narrate('나는 기차를 타고 갈게.');
+ create('teacher');audio('started','teacher');
+ emit('input_audio_buffer.speech_started',{item_id:'overlap'});
+ for(let i=0;i<12;i++){
+  tick(20);processor.port.onmessage({data:{db:-17,limit:-37,active:true}});
+ }
+ tick(510);
+ emit('input_audio_buffer.speech_stopped',{item_id:'overlap'});
+ emit('conversation.item.input_audio_transcription.completed',{item_id:'overlap',transcript:'난 버스가 좋아.'});
+ const turn=events.find(e=>e.itemIds?.includes('overlap'));
+ assert.ok(turn);assert.equal(turn.voiceItem,undefined);
+ Mic.reply(null,1,'',false,'',undefined,'teacher',{child:turn.transcript,teacher:'나는 기차를 타고 갈게.',voiceItem:'overlap'});
+ assert.equal(await task,false);
+ assert.ok(sent.some(x=>x.type==='output_audio_buffer.clear'));
+ assert.equal(sent.at(-1).response.input.length,1);
+ done('teacher','cancelled');
 });

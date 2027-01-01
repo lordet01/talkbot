@@ -186,7 +186,9 @@ test('voice follows the Google session without a second prompt, a client flag ca
  assert.equal(live.status,200);assert.equal(live.body.sdp,'v=0\r\n');
  assert.equal(calls[0].url,'https://api.openai.com/v1/realtime/calls');
  const configSent=JSON.parse(calls[0].options.body.get('session'));
- assert.equal(configSent.model,'gpt-realtime-2.1-mini');
+ assert.equal(configSent.model,'gpt-realtime-2.1');
+ assert.equal(configSent.reasoning.effort,'low');
+ assert.deepEqual(configSent.output_modalities,['audio']);
  const input=configSent.audio.input;
  assert.equal(input.turn_detection.interrupt_response,false);
  assert.equal(input.turn_detection.create_response,false);

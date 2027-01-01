@@ -21,11 +21,7 @@ for(const [w,h] of [[390,844],[1024,768],[320,568],[740,375]]){
  p.on('pageerror',e=>{console.log('page',e);errors.push(e.message)});
  p.on('response',r=>{if(r.status()>=400)console.log(r.url(),r.status())});
  await p.addInitScript(()=>{
-  window.spoken=[];
-  class Utterance {constructor(text){this.text=text}}
-  Object.defineProperty(window,'SpeechSynthesisUtterance',{value:Utterance});
-  let timer;
-  Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[],cancel:()=>clearTimeout(timer),speak(u){window.spoken.push(u.text);u.onstart?.({charIndex:0});timer=setTimeout(()=>u.onend?.(),110)}}});
+  Object.defineProperty(window,'speechSynthesis',{get(){throw Error('Unexpected device voice')}});
  });
  await p.goto(new URL('/#developer',url).href,{waitUntil:'domcontentloaded'});
  const click=async(action)=>{
@@ -46,7 +42,7 @@ for(const [w,h] of [[390,844],[1024,768],[320,568],[740,375]]){
  await click('study:hub');await click('study:shelf');await snap('shelf');
  await click('reader:red-ball');await snap('read');await click('study:continuous');
  await p.locator('.studio.check').waitFor();await snap('check');
- assert.equal(await p.evaluate(()=>window.spoken.at(-1)),'Who stops the ball?');
+ assert.match(await p.locator('.studio.check').innerText(),/Who stops the ball\?/i);
  await p.getByRole('button',{name:'a cat',exact:true}).click();
  await p.locator('.studio.feedback').waitFor();await click('study:talk');await snap('bridge');
  assert.match(await p.locator('#talk').innerText(),/Can you roll a ball/i);

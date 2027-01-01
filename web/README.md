@@ -79,8 +79,8 @@
 - `public/head.js`는 WebGL로 캐릭터별 머리와 목의 회전을 계산한다. 움직이는 동안에만 눈과 입을 머리 표면에 합성한다. WebGL을 쓸 수 없는 환경에서는 눈과 입으로만 반응한다.
 - `public/face.js`는 여섯 친구의 눈꺼풀과 입을 각각 작은 캔버스에 그린다. 캐릭터 원화의 512픽셀 타일을 기준으로 위치를 잡고 대사 영역이 바뀌어도 그림과 함께 이동한다.
 - WebRTC에서는 상대방의 수신 오디오만 Web Audio로 분석한다. 음량으로 입을 벌리는 정도를, 주파수 특성으로 입을 둥글게 모으거나 가로로 펴는 정도를 추정한다. 음소별 발음 시범 용도로는 적합하지 않다. 오디오 분석을 사용할 수 없는 브라우저는 수신 음량 정보가 있으면 이를 사용한다. 두 방식 모두 지원하지 않으면 입은 쉬는 상태로 유지된다.
-- 녹음 대사는 재생 시각에 맞춰 초당 30개 표본을 보간한다. 음원 변경 후 저장소 루트에서 FFmpeg가 설치된 환경으로 `node web/ops/clip-poses.mjs`를 실행해 `web/public/poses.js`를 갱신한다. 배포 서버에는 FFmpeg가 필요 없다.
-- 기기 내 산수 읽기는 원시 파형을 제공하지 않는다. 음성 합성 시작, 일시 정지, 종료와 지원되는 단어 경계 이벤트를 기준으로 움직임을 추정한다.
+- 녹음 대사는 재생 시각에 맞춰 초당 30개 입 모양 표본을 보간한다. `node web/ops/record-talky.mjs --check`로 대사, 화자, 모델과 파일을 검사한다. 새로 녹음할 때만 FFmpeg와 유료 API가 필요하다.
+- 첫 화면에는 아이 이름을 표시하고, 음성은 이름이 들어 있지 않은 캐릭터별 인사 녹음을 재생한다. 자동 재생이 막히면 대화 시작 후 실시간으로 인사한다. 기기 합성 음성을 쓰지 않는다.
 
 ## 대화 기록과 내보내기
 
@@ -106,9 +106,9 @@
 ## 대화 중 사칙연산
 
 - 여섯 친구 모두 계산을 물었을 때만 같은 계산기(`public/arithmetic.js`)를 사용한다. “바우야, 4 더하기 7은 10이야?”에도 식을 직접 계산해 `4 + 7 = 11`을 보여 준다. “곱셈 문제 내 줘”라고 하면 한 문제를 내고 답을 들은 뒤 완성된 식을 보여 준다. 일반 언어 퀴즈에는 산수를 섞지 않는다.
-- 글 입력은 서버에서, 음성은 실시간 전사를 받은 브라우저에서 처리한다. 계산 발화는 대화 모델에 응답 생성을 요청하지 않고 해당 음성 항목을 대화 맥락에서 삭제한다. 서버도 전달받은 식을 다시 계산한다. 외부 음성 인식은 계속 사용하며 숫자 인식이 틀릴 수 있다. 화면에서 인식문과 식을 비교하고 필요하면 식을 직접 써서 다시 물어볼 수 있다.
+- 식은 실시간 전사를 받은 브라우저에서 계산하고 서버가 검산한다. 원래 음성 항목은 대화 맥락에서 지운다. 외부 음성 인식이 숫자를 잘못 들을 수 있다.
 - 식은 사칙연산, 괄호, 음수, 소수와 연산 순서를 지원한다. 분자와 분모를 안전한 정수 범위에서 계산하며 짧은 유한소수로 나타낼 수 없는 결과는 기약분수로 표시한다. 0으로 나누거나 식이 불분명하거나 처리 범위를 넘으면 수치 답을 내지 않는다. 긴 숫자열에는 기존 개인정보 검사가 우선한다. 문장제 풀이 기능은 포함하지 않는다.
-- 화면, 대화 기록, 다시 듣기에 같은 계산 결과를 사용한다. 기기의 음성 합성으로 식 전체를 읽는 동안에는 마이크를 잠시 끈다. 기기와 설치 언어에 따라 음색이 다르거나 읽기가 지원되지 않을 수 있다.
+- 화면, 대화 기록과 다시 듣기에 같은 계산 결과를 쓴다. 계산기가 만든 문장은 현재 캐릭터가 독립된 음성 응답으로 읽는다. 식을 푸는 일은 모델에 맡기지 않는다.
 
 ## 주변 소리가 있는 곳에서
 
@@ -121,11 +121,11 @@
 
 ## 구성과 데이터
 
-- 웹 화면은 `public/live.js`와 `public/live.css`가 렌더링한다. `../sites/talkbot-mini/dist`의 기본 마크업, 그림, 폰트, 녹음 31개와 명령어 해석기를 공유한다. 오프라인 앱의 `app.js`는 HTTP로 제공하지 않는다.
+- 웹 화면은 `public/live.js`와 `public/live.css`가 렌더링한다. `../sites/talkbot-mini/dist`의 기본 마크업, 그림, 폰트와 명령어 해석기를 공유한다. 오프라인 앱의 `app.js`는 HTTP로 제공하지 않는다.
 - `server.mjs`는 화면과 동일 출처의 POST API를 제공한다. `auth.mjs`는 Google 또는 Firebase 토큰의 서명, 발급처, 대상, 수명과 로그인 제공자를 검사한다. 서버 세션 쿠키는 외부 HTTPS에서 HttpOnly, Secure, SameSite=Lax로 발급한다.
 - `lesson.mjs`와 `topics.mjs`는 소풍, 기차, 공원, 동물 등 생활 표현과 목표 언어로 다시 말하기를 처리한다. 개발자 도구의 **글 대화 테스트**에서 입력한 다른 질문은 llama.cpp의 Qwen3.5 4B 모델이 최근 여섯 메시지와 함께 처리한다. AI 답과 번역은 오역이나 부정확한 표현이 있을 수 있다. 자동 필터는 아동 안전성 검증을 대신하지 않는다.
 - 로그인만으로는 마이크를 켜지 않는다. 사용자가 대화를 시작하면 `public/mic.js`에서 WebRTC 연결을 요청한다. `realtime.mjs`는 보호자 로그인 세션을 확인하고 브라우저의 SDP 제안을 OpenAI `/v1/realtime/calls`로 교환한다. 브라우저에는 SDP 응답과 토키데이의 호출 식별자만 전달한다. 음성은 브라우저와 OpenAI 사이에서 직접 오간다. 인식이 끝나면 입력을 검사한 뒤에 자막을 표시하고 답변을 요청한다. 이 과정에서 음성 인식 대기 시간이 추가된다.
-- 실시간 모델은 `gpt-realtime-2.1-mini`이고 추론 강도는 minimal이다. 발화 종료 감지는 520ms의 무음을 사용한다. 자동 응답과 자동 끼어들기는 끄고 검사를 통과한 발화에만 응답한다. 음성 대화는 GPU, Whisper와 Qwen을 거치지 않는다. 언어를 바꿀 때는 연결을 유지하고 친구를 바꿀 때는 음색을 바꾸기 위해 새로 연결한다.
+- `gpt-realtime-2.1`을 사용한다. 대화는 low, 정해진 대사 낭독은 minimal로 설정한다. 550ms 무음 이후 발화 검사를 거쳐 응답한다. 한국어 자유 대화에서는 선명한 한 번의 발화만 현재 음성을 함께 참조한다. 겹친 소리나 보정한 전사는 원음을 참조하지 않는다. 언어를 바꿀 때는 연결을 유지하고 친구를 바꿀 때는 새로 연결한다.
 - 연결당 10분까지, 90초간 대화가 없으면 클라이언트가 연결을 닫는다. 서버 프로세스당 동시 3건 이하, 시간당 최대 30회 개설 제한을 적용한다. 인증된 모든 보호자 계정에 열려 있다. 이 제한은 금액 상한이나 보호자 신원 확인을 보장하지 않는다.
 - 음성과 문맥은 OpenAI로 전송된다. 보호자가 저장을 켜면 앱 서버의 SQLite에 프로필별로 대화 텍스트를 보관한다. 음성 파일은 보관하지 않는다. 앱 서버의 일시적인 문맥은 종료하거나 15분간 미사용 시 만료된다. OpenAI의 데이터 보관 설정은 별도다. [미성년자 대상 API 안내](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance)에 따라 아동 개인정보를 보내기 전에 프로젝트의 Zero Data Retention 적용을 확인해야 한다. 현재는 보호자 체험용이다.
 - 로그인 전 임시 세션은 2시간이고 서버 재시작 시 초기화된다. 보호자 로그인은 기기별 쿠키와 서버 세션에 400일 동안 유지한다. 마지막 갱신에서 하루 이상 지난 뒤 다시 접속하면 유효기간을 연장한다. 유효한 이전 버전의 세션도 같은 방식으로 갱신한다. 직접 로그아웃하거나 브라우저가 쿠키를 지우면 다시 로그인한다. 공용 기기에서는 사용 후 **설정 → 보호자 계정 → 로그아웃**을 누른다. SQLite에는 해시 처리한 계정 식별자와 세션, 만료 시각, 프로필별 별명과 아바타 번호, 친구와 언어, 답변 횟수, 저장 설정과 저장을 허용한 프로필의 대화 기록을 보관한다. 학습 기록 삭제 시 모든 기기의 토키데이 로그인 세션을 종료한다. Google 또는 Firebase 계정 자체를 삭제하지 않는다.
@@ -191,4 +191,4 @@ Firebase 전용 프로젝트 `talkyday`(고정 ID `dorani-talkbot-7fa3`)의 Goog
 4. 서버 `~/works/dorani`에서 `sh web/ops/switch-domain.sh`를 실행한다. 새 주소의 HTTPS 상태 확인 후 기존 앱 이미지와 DB를 유지한 채 앱을 재시작한다. 첫 화면, 익명 세션과 이전 주소의 리디렉션을 검증한다. 검증에 실패하면 이전 주소로 앱 설정을 복원한다.
 5. 새 주소에서 Google 재로그인과 기존 프로필 조회를 확인한다. 안내 문서에는 고정 주소를 사용한다.
 
-[Firebase Google 로그인](https://firebase.google.com/docs/auth/web/google-signin) · [ID 토큰 검증](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) · [대화 모델](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) · [Realtime 연결](https://developers.openai.com/api/reference/resources/realtime/subresources/calls/methods/create/) · [Realtime 음성 모델](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)
+[Firebase Google 로그인](https://firebase.google.com/docs/auth/web/google-signin) · [ID 토큰 검증](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) · [대화 모델](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) · [Realtime 연결](https://developers.openai.com/api/reference/resources/realtime/subresources/calls/methods/create/) · [Realtime 음성 모델](https://developers.openai.com/api/docs/models/gpt-realtime-2.1)

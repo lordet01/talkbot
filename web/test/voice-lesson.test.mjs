@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {lessonIntent,nextOffer,needsConfirmation} from '../public/voice-lesson.js';
+import {friends,homeGreeting,careMessages,TALKY} from '../public/friends.js';
 import {books} from '../public/readers.js';
 import {lessonEvent} from '../english.mjs';
 import {begin,view} from '../lesson.mjs';
@@ -90,18 +91,23 @@ test('every book page and opening line matches the live teacher model, voice, wo
  const dir=new URL('../public/story-audio/',import.meta.url);
  const files=JSON.parse(readFileSync(new URL('index.json',dir),'utf8'));
  const session=sessionFor(begin());
- function check(id,text){
+ function check(id,text,buddy=TALKY){
   const recorded=files[id];
-  assert.equal(recorded.voice,session.audio.output.voice);
+  assert.equal(recorded.voice,sessionFor(begin({buddy})).audio.output.voice);
   assert.equal(recorded.model,session.model);
   assert.equal(text,recorded.text);
-  const normal=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+  const normal=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}0-9]/gu,'');
   assert.equal(normal(text),normal(recorded.transcript));
   const data=readFileSync(new URL(id+'.m4a',dir));
   assert.equal(createHash('sha256').update(data).digest('hex'),recorded.sha256);
   assert.match(data.toString('ascii',4,8),/ftyp/);
   assert.ok(recorded.poses.length>12);
  }
+ for(const [buddy,f] of friends.entries()){
+  check('welcome-'+f.id,homeGreeting,buddy);
+  for(const [key,text] of Object.entries(careMessages))check(key+'-'+f.id,text,buddy);
+ }
+ for(let i=0;i<14;i++)check('example-'+i,files['example-'+i].text);
  for(const book of books)book.pages.forEach((p,i)=>check(book.id+'-'+(i+1),p.en));
  for(const [i,last] of [null,'berries','apple','tree','flowers','yes','no','repeat'].entries()){
   const s={...begin(),step:i>4?3:i>2?2:i?1:0,last};

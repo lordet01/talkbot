@@ -25,7 +25,9 @@ export function speechCurve(){
  const curve=new Float32Array(4097);
  for(let i=0;i<curve.length;i++){
   const x=i/2048-1;
-  curve[i]=.93*Math.tanh(2*x/.93);
+  // Keep ordinary vowels linear. Soften just the loud peaks.
+  const level=2*Math.abs(x);
+  curve[i]=Math.sign(x)*(level<=.5?level:.5+.429*Math.tanh((level-.5)/.429));
  }
  return curve;
 }

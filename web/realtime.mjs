@@ -5,15 +5,16 @@ import {view} from './lesson.mjs';
 import {teacherPlan} from './tutor.mjs';
 import {welcoming,tutorDirection,transcriptionPrompt,recognitionInput} from './public/landing.js';
 
+export const realtimeModel='gpt-realtime-2.1';
 const endpoint='https://api.openai.com/v1/realtime/calls';
 const langs=['Korean','English','Japanese','Mandarin Chinese'];
 export function sessionFor(state){
  const {name,role,voice}=friends[state.buddy];
  const context=JSON.stringify({previous:state.history.slice(-4),lastQuestion:state.reply?.math?null:view(state).text});
  return {
-  type:'realtime',model:'gpt-realtime-2.1-mini',output_modalities:['audio'],
+  type:'realtime',model:realtimeModel,output_modalities:['audio'],
   include:['item.input_audio_transcription.logprobs'],
-  reasoning:{effort:'minimal'},max_output_tokens:256,
+  reasoning:{effort:'low'},max_output_tokens:384,
   instructions:[
    teacherPlan(state),
    'You are '+name+', '+role+', a playful AI language teacher for young children. Teach listening and speaking through everyday conversation in character.',
@@ -21,7 +22,7 @@ export function sessionFor(state){
    state.buddy===TALKY?'When speaking English, use clear, gentle Australian English with a natural Sydney accent. Keep vowels clear, never caricature the accent. Reuse one familiar word in a fresh situation when it fits. Let the child do the talking. Your English name is Talky.':'',
    'Only address the nearby learner. Ignore other speakers, TV, music, room noise and echoes of yourself. If no clear speech is directed at you, stay silent. Never complete a background conversation. Never invent a learner answer or an unrelated word.',
    'Use only Korean, English, Japanese or Mandarin. A short answer refers to your last question. Answer what the learner asked before introducing anything new.',
-   'Give ONE brief turn, then wait. Ask at most one easy follow-up. Never lecture, drill or score.',
+   'Take one brief turn, then listen. Respond directly, with no preamble, spoken planning or scoring. Vary the opening and natural emphasis with the situation.',
    'Acknowledge even a partial answer and build on the same topic. Follow a new topic when the learner starts it.',
    'The app offers visual quizzes. Never invent cards or choices. Only join a specific activity when the child asks for it or accepts an offer. After a quiz, follow the child’s current idea.',
    'The app alone handles arithmetic. Do not invent a math problem, solve it or judge a numerical answer. If needed ask for a clear expression with both numbers and the operation.',

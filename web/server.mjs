@@ -1,7 +1,7 @@
 import {adjustSupport,initialSupport,observations} from './public/coaching.js';
-import {friends,isFriend,TALKY} from './public/friends.js';
+import {friends,isFriend,TALKY,homeGreeting} from './public/friends.js';
 import {followUp} from './public/worksheet.js';
-import { calls } from './realtime.mjs';
+import { calls,realtimeModel } from './realtime.mjs';
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -21,11 +21,12 @@ import { stages } from './tutor.mjs';
 const dist=new URL('../sites/talkbot-mini/dist/',import.meta.url);
 const client=new URL('./public/',import.meta.url);
 const narration=JSON.parse(readFileSync(new URL('story-audio/index.json',client),'utf8'));
-function clipFor(name,text){
+function clipFor(name,text,buddy=TALKY){
  const clip=narration[name];
- return clip?.text===text&&clip.voice===friends[TALKY].voice?
+ return clip?.model===realtimeModel&&clip.text===text&&clip.voice===friends[buddy].voice?
   {url:'/story-audio/'+name+'.m4a',poses:clip.poses}:undefined;
 }
+const welcomes=friends.map((f,i)=>clipFor('welcome-'+f.id,homeGreeting,i));
 const recordings=Object.entries(narration).filter(([name])=>/^example-\d+$/.test(name))
  .sort(([a],[b])=>Number(a.split('-')[1])-Number(b.split('-')[1]))
  .map(([name,c])=>({text:c.text,...clipFor(name,c.text)}));
@@ -212,7 +213,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
  }
  function profile(u){
   return {loggedIn:!!u.learner,loginRequired,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
-      ...registry(u),memory:users.memory.read(u.learner),interests:u.learner?users.interests.read(u.learner):null,
+      ...registry(u),welcomes:u.learner?welcomes:undefined,memory:users.memory.read(u.learner),interests:u.learner?users.interests.read(u.learner):null,
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
  }

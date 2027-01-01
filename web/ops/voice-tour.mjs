@@ -83,7 +83,7 @@ try{
   assert.ok((await enabled.json()).enabled);
  }
  await page.addInitScript(coached=>{
-  window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];window.directions=[];window.readings=[];
+  window.greetings=[];window.voiceLog=[];window.clicks=0;window.practiceQuestions=[];window.directions=[];window.readings=[];
   document.addEventListener('click',()=>window.clicks++);
   // A steady tone is correctly learned as background. Give the simulated
   // VAD a short foreground burst followed by its end-of-speech delay.
@@ -110,7 +110,8 @@ try{
   const play=HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play=function(){
    if(this.src.includes('/story-audio/')){
-    window.voiceLog.push(this.src.split('/').pop());
+    const name=this.src.split('/').pop();
+    if(name.startsWith('welcome-'))window.greetings.push(name);else window.voiceLog.push(name);
     this.playbackRate=coached&&this.src.endsWith('example-4.m4a')?1:3;
    }
    return play.call(this);
@@ -205,13 +206,8 @@ try{
   loads++;
   return route.fulfill({response:res,body:(await res.text()).replaceAll('vTest1',version)});
  });
- if(familySetup||preschool)await page.addInitScript(()=>{
-  window.greetings=[];
-  Object.defineProperty(window,'speechSynthesis',{value:{
-   getVoices:()=>['ko-KR','en-AU'].map(lang=>({name:'Local',lang,localService:true})),
-   speak(u){window.greetings.push(u.text);u.onstart?.({charIndex:0});setTimeout(()=>u.onend?.(),50)},cancel(){}
-  }});
-  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+ await page.addInitScript(()=>{
+  Object.defineProperty(window,'speechSynthesis',{get(){throw Error('Unexpected device voice')}});
  });
  await page.goto((published?'https://talkyday.xyz':origin)+(familySetup?'/#welcome':'/'),{timeout:45000});
  if(published)console.log('Public UI',await page.locator('meta[name=talkyday-release]').getAttribute('content'));
@@ -276,8 +272,8 @@ try{
   }
   const home=page.locator('.home-view.named');
   await home.filter({hasText:'안녕, 이준아!'}).waitFor();
-  await page.waitForFunction(()=>window.greetings.length===2);
-  assert.deepEqual(await page.evaluate(()=>window.greetings),['안녕, 이준아!','Hi, Yijun!']);
+  await page.waitForFunction(()=>window.greetings.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.greetings),['welcome-talky.m4a']);
   assert.equal(await page.evaluate(()=>window.micStarts),0);
   const state=async()=> (await page.request.post(origin+'/api/session',{headers,data:{}})).json();
   const next=await state();
@@ -291,13 +287,13 @@ try{
   await home.filter({hasText:'안녕, 서아야!'}).waitFor();
   assert.deepEqual((await state()).interests.topics,['dinosaur']);
   await page.reload();
-  await page.waitForFunction(()=>window.greetings.length===2);
-  assert.deepEqual(await page.evaluate(()=>window.greetings),['안녕, 서아야!','Hi, Sophie!']);
+  await page.waitForFunction(()=>window.greetings.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.greetings),['welcome-talky.m4a']);
   assert.equal(await page.evaluate(()=>window.micStarts),0);
   assert.equal(await form.count(),0);
   assert.deepEqual(failures,[]);
   await capture('hello-back');
-  console.log('Family setup, per-child interests, preferred child and local bilingual welcome verified');
+  console.log('Family setup, per-child interests, preferred child and recorded bilingual welcome verified');
  }
  if(buildInfo){
   const version=await page.locator('meta[name=talkyday-release]').getAttribute('content');
@@ -324,8 +320,8 @@ try{
   console.log('Settings footer verified',version,expected,'KST');
  }else{
  if(preschool){
-  await page.waitForFunction(()=>window.greetings.length===2);
-  assert.deepEqual(await page.evaluate(()=>window.greetings),['안녕, 이준아!','Hi, Yijun!']);
+  await page.waitForFunction(()=>window.greetings.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.greetings),['welcome-talky.m4a']);
  }
  if(contextPlay){
   assert.ok(preschool);
@@ -908,6 +904,8 @@ try{
    const first=buddy===TALKY?await page.evaluate(()=>readings.at(-1)):await hear(f.name+' 불러 줘');
    assert.ok(first.includes(profile),f.name);
    const session=sessions.at(-1);
+   assert.equal(session.model,'gpt-realtime-2.1');
+   assert.equal(session.reasoning.effort,'low');
    assert.equal(session.audio.output.voice,f.voice);
    assert.ok(session.instructions.includes(profile));
    for(const [command,expected] of [['영어로만 이야기해 줘',/[A-Za-z]/],['한국어로 말해 줘',/[가-힣]/]]){
