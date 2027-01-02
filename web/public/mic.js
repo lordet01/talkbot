@@ -82,6 +82,7 @@ export const Mic=(()=>{
   clearTimeout(page.timer);
   if(page.id)c.pageIds.add(page.id);
   if(page.started&&!page.stopped){
+   c.meter.playing?.(false);
    c.speaking=false;c.ended=performance.now();
   }
   page.resolve(ok);
@@ -113,7 +114,7 @@ export const Mic=(()=>{
   if(c?.dc?.readyState!=='open'||c.game||c.held||typeof text!=='string'||!text.trim()||foreignScript(text))return false;
   c.queuedText=null;c.freshVoice=null;c.queue=null;interrupt(c);
   if(!c.pending)c.responseCreated=false;
-  if(c.speaking){c.speaking=false;c.ended=performance.now()}
+  if(c.speaking){c.meter.playing?.(false);c.speaking=false;c.ended=performance.now()}
   c.expectNumber=expectNumber;
   idle(c);
   const first=readPage(c,text,slow,onPlayout,onSpeech,guided);
@@ -160,15 +161,18 @@ export const Mic=(()=>{
    case 'output_audio_buffer.started':
     if(page.started)return true;
     release(c);
+    c.meter.playing?.(true);resetWord(c);
     page.started=true;c.speaking=true;page.onPlayout?.();
     c.notify(e);
     break;
    case 'output_audio_buffer.stopped':
     if(!page.started||page.stopped)return true;
+    c.meter.playing?.(false);
     page.stopped=true;c.speaking=false;c.ended=performance.now();
     c.notify(e);
     break;
    case 'output_audio_buffer.cleared':
+    c.meter.playing?.(false);
     page.stopped=true;c.speaking=false;c.ended=performance.now();
     cancelPage(c);c.notify(e);return true;
    case 'response.output_audio_transcript.delta':case 'response.output_audio_transcript.done':
@@ -192,6 +196,10 @@ export const Mic=(()=>{
  function speak(c){
   if(!c.queue)return;
   c.pending=true;c.responseCreated=false;
+  // Match delayed response.created events even after cancellation timed
+  // out and the next turn has already been sent on this same channel.
+  c.responseTurn=String(++c.voiceSeq);
+  c.queue.response.metadata={...c.queue.response.metadata,turn:c.responseTurn};
   // Pair a completed tutor response with the accepted learner turn, even
   // when it had to wait for cancellation. Keep this ID off the model prompt.
   c.activeAnswer=c.queuedAnswer;c.queuedAnswer=undefined;
@@ -350,7 +358,7 @@ export const Mic=(()=>{
    guide
   ].join(' ')};
   else c.queue.response={instructions:[
-   base,guide||'',difficulty||'',
+   base,guide||'',difficulty||'',turn?.hint||'',
    'Stay in character as the young learner’s language teacher. Respond ONLY in '+language+'.',
    'Prefer inviting a small personal choice over an exam question. Let a single word be enough. Never mention the learner level, assessment, hint system or speed.',
    'Give ONE tiny conversational turn. MAXIMUM 8 WORDS. Focus on the last clear learner idea in context. Ignore background voices. If unclear, ask for a repeat.',
@@ -376,7 +384,7 @@ export const Mic=(()=>{
    c.cancelWait=setTimeout(()=>{
     if(c!==current||!c.cancelling)return;
     c.responseCreated=false;c.pending=false;c.cancelling=false;
-    if(!c.page&&c.speaking){c.speaking=false;c.ended=performance.now()}
+    if(!c.page&&c.speaking){c.meter.playing?.(false);c.speaking=false;c.ended=performance.now()}
     speak(c);
    },4000);
   }
@@ -521,14 +529,15 @@ export const Mic=(()=>{
    if(e.type==='input_audio_buffer.committed'&&e.item_id)discard(c,e.item_id);
    return;
   }
-  if(e.type.startsWith('output_audio_buffer.')){
-   const playing=e.type==='output_audio_buffer.started';
-   c.meter.playing?.(playing);
-   if(playing)resetWord(c);
-  }
+
   if(e.type.startsWith('response.')||e.type.startsWith('output_audio_buffer.')){
    if(pageEvent(c,e))return;
    if(e.type==='response.created'){
+    const turn=e.response?.metadata?.turn;
+    if(turn&&turn!==c.responseTurn){
+     if(e.response.id)send(c,{type:'response.cancel',response_id:e.response.id});
+     return;
+    }
     if(!c.pending||c.responseCreated)return;
     c.referenced=null;c.responseCreated=true;
     c.responseId=e.response?.id;
@@ -582,13 +591,14 @@ export const Mic=(()=>{
     c.welcome=e.response?.metadata?.welcome==='1';break;
    case 'output_audio_buffer.started':
     release(c);
+    c.meter.playing?.(true);resetWord(c);
     c.speaking=true;
     if(c.blocked)interrupt(c);
     break;
    case 'output_audio_buffer.cleared':case 'output_audio_buffer.stopped':
-    c.speaking=false;c.ended=now;break;
+    c.meter.playing?.(false);c.speaking=false;c.ended=now;break;
    case 'response.output_audio_transcript.delta':case 'response.output_audio_transcript.done':{
-    if(c.cancelling||c.blocked)return;
+    if(!c.pending||c.cancelling||c.blocked)return;
     c.echo=(e.transcript||c.echo+e.delta).slice(0,800);
     // Stop an unsolicited lecture or an unsupported script instead of
     // treating it as a completed answer and replaying it on every retry.
@@ -631,6 +641,7 @@ export const Mic=(()=>{
     if(['response_cancel_not_active','output_audio_buffer_clear_failed','item_delete_invalid_item_id'].includes(e.error?.code))return;
     return fail(c,'REALTIME');
    case 'response.done':{
+    if(!c.pending)return;
     const cancelled=c.cancelling||c.blocked;
     clearTimeout(c.cancelWait);
     if(cancelled&&c.page)c.responseCreated=false;

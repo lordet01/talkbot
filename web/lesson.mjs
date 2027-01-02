@@ -5,7 +5,7 @@ import voice from '../sites/talkbot-mini/dist/speech.js';
 import { topicFor, topicLine } from './topics.mjs';
 import {foreignScript,asksToRepeat} from './public/speech-gate.js';
 import {guideFor} from './public/guide.js';
-import {advanceThread,pauseScene,sceneHint} from './public/play-context.js';
+import {advanceThread,pauseScene,sceneHint,switchScene} from './public/play-context.js';
 import {picnicContext,picnicDrift,englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,offTrack,requestsEnglish,resting,spokenPrompt,tutorCommand,tutorDirection,vocabulary} from './public/landing.js';
 import {bounces} from './public/play-ideas.js';
 import {teacherPlan,supportive,recover,followIdea} from './tutor.mjs';
@@ -124,9 +124,11 @@ export async function turn(s,raw,generate) {
  const recent=s.history.flatMap((item,i)=>item.role==='user'?
   [{child:item.content,teacher:s.history[i-1]?.role==='assistant'?s.history[i-1].content:''}]:[]);
  const warm=s.welcome&&landingTurn(view(s),text,cmd,recent,s.thread,s.memory);
+ const continuation=s.welcome&&switchScene(s.thread,cmd);
  if(warm)s.thread=advanceThread(s.thread,warm);
- else if(['restart','switch','stop','friend'].includes(action))s.thread={};
+ else if(!continuation&&['restart','switch','stop','friend'].includes(action))s.thread={};
  if(warm){
+   if(warm.silent)return {action:'quietWait'};
    if(warm.replay)return {action:action==='slow'?'slow':'play'};
    if(warm.free)return teacherChat(s,text,generate,warm.story);
    const line=warm.line;
@@ -136,12 +138,16 @@ export async function turn(s,raw,generate) {
    // Retain the same 14 local exchanges as the microphone for story
    // recall. The model still receives only the six most recent messages.
    s.history=[...s.history,{role:'user',content:text},{role:'assistant',content:line.text}].slice(-28);
-   return warm.credit?{action:'answer',count:true}:{action:'welcome'};
+   return warm.credit?{action:'answer',count:true}:{action:'welcome',skipBookmark:!!(warm.assist||warm.resume)};
  }
  if(cmd?.buddy!=null)s.buddy=cmd.buddy;
  if(action==='friend')s.buddy=(s.buddy+1)%friends.length;
  if(action==='switch'||action==='friend'){
    if(cmd.lang!=null)s.immersion=cmd.lang===1&&!cmd.guided;
+   if(continuation){
+     Object.assign(s,{lang:cmd.lang??s.lang,reply:continuation,history:[],step:3,pending:null,topic:null,last:null});
+     return {action:'switch'};
+   }
    if(cmd.guided){
      Object.assign(s,begin({buddy:s.buddy,welcome:true}),{reply:landingLine(cmd.stage||'together')});
      return {action:'switch'};
@@ -348,7 +354,7 @@ async function converse(s,text,generate){
  if(!before.math&&history.at(-1)?.content!==before.text)history.push({role:'assistant',content:before.text});
  const drill=s.lang===1&&before.study;
  const directive=drill?' For this reading follow-up only, the text must end in a single question mark. Ask about the last thing the learner mentioned. Example: child "I like cats." text "Cats! What do cats eat?" Use their newest idea, never an unrelated colour question. Do not add facts.':'';
- const messages=[{role:'system',content:prompt(s)+' '+teacherPlan(s)+directive},...history,{role:'user',content:text}];
+ const messages=[{role:'system',content:prompt(s)+' '+teacherPlan(s)+directive+' '+sceneHint(s.thread)},...history,{role:'user',content:text}];
  const beginner=s.lang===1&&before.study&&s.english?.level===0;
  // A short confirmation does not name its subject. Only reuse the immediately
  // preceding question for these replies, and only through the authored bank.

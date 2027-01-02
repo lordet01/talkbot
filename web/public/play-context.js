@@ -1,3 +1,5 @@
+import {advance,describe} from './turn-state.js';
+import {continueScene,personalStory,helpBeat,leadBeat} from './turn-policy.js';
 import {pictureArt} from './picture-art.js';
 
 // The spoken and text routes share these small, replayable scenes. Only
@@ -29,7 +31,7 @@ const scenes={
   help:'내가 먼저 문을 열게. 딸깍!'
  },
  dino:{
-  label:'공룡 기사',card:'dinosaur',role:'공룡이 운전하고 선생님은 손님',
+  label:'공룡 기사',card:'dinosaur',role:'공룡이 운전하고 아이와 선생님은 손님',
   lines:['공룡 기사님이 운전대를 잡았네! 부릉부릉.','공룡 기사님, 저도 탈게요!','공룡 기사님이 꼬리로 문을 톡 닫았어.'],
   help:'내가 손님 할게. 공룡 기사님, 안녕하세요!'
  },
@@ -57,7 +59,7 @@ const scenes={
 const roles={
  whistle:'네가 칙칙, 내가 폭폭이야!',engine:'내가 칙칙, 네가 폭폭이야!',
  passenger:'네 기차에 강아지가 손님으로 탔지!',driver:'네가 기사님, 나는 손님이야!',
- dino:'공룡이 기사님이고 나는 손님이야!',bus:'아기 공룡이 버스를 타러 왔어.',
+ dino:'공룡이 기사님이고 우린 손님이야!',bus:'아기 공룡이 버스를 타러 왔어.',
  puppy:'내가 강아지야. 넌 이야기를 들려주고 있었지!',
  teacher:'네가 선생님이고 나는 학생이야!',mum:'엄마가 선생님이고 나는 학생이야!',
  ball:'우린 공을 굴리고 멈추는 놀이 중이야.'
@@ -200,25 +202,49 @@ export function invitesPlay(subject){
  return /^(?:토끼|토깽이?|강아지|멍멍이?|댕댕이?|고양이|야옹|냥이|공룡|티라노(?:사우루스)?|트리케라톱스|브라키오사우루스|기차|기관차|칙칙폭폭|자동차|소방차|경찰차|붕붕|부릉부릉|공|축구|사과|바나나|딸기|인사)(?:놀이|이야기|얘기|소리|장난감)?(?:가|이|도|은|는|을|를|랑|하고|로)?(?:다|진짜|정말|아주|너무|엄청|많이|제일|더|같이|정말로){0,4}(?:야|이야|이다|얌|네|다|예요|이에요|좋아(?:해|해요|요|해여)?|좋앙|좋다|최고야|주세요|줘|타자|탈래|타고싶어|달려|먹고싶어|먹자|하고싶어|할래|하자|해줘|해보자|놀자|놀래|놀고싶어|귀여워|귀엽다|보고싶어)?(?:요)?$/.test(item)||
   /^(?:쫑긋|깡충|깡총|부릉|야옹|멍멍){1,3}$/.test(item)||/^(?:토끼)?(?:귀가길어|긴귀|귀가크다|귀길다)$/.test(item);
 }
-export function sceneHint(thread){
- return thread?.talkOnly?'아이가 자기 얘기를 하는 중. 놀이를 권하지 말고, 할 말을 못 찾으면 일상 이야기 한 문장을 먼저 들려줘.':
-  thread?.gap>2?'':sceneOf(thread?.scene)?.role||'';
+export const sceneHint=thread=>describe(thread,sceneOf);
+export const advanceThread=(thread={},result)=>advance(thread,result,sceneOf);
+
+// Only resume an actual in-call action. Replaying a reminder is not a
+// second independent choice and cannot advance a stored bookmark.
+export function resumeScene(thread){
+ const last=thread.scene||thread.held;
+ if(!sceneOf(last))return;
+ const line=contextLine(last.stage,last.topic);
+ if(!line)return;
+ const beat=last.stage.slice(4);
+ const detail=beat==='0'?roles[last.topic]:['open','roof'].includes(beat)?
+   '공룡 손님이 타고 있었지.':beat==='narrow'?'공룡이 아직 못 탔어. 지붕을 열어 보자.':line.text;
+ return {...line,text:beat==='0'?detail:roles[last.topic]+' '+detail};
 }
-export function advanceThread(thread={},result){
- if(!result||result.replay)return thread;
- const act=result.line?.landing;
- const fresh=sceneOf(act);
- if(fresh){
-  // Remember the last real action under a greeting, cue or short detour.
-  const keep=thread.scene?.topic===act.topic&&/^act-(?:roles|greet|listen|wait|help|wave|echo|cars|how|.*Word)$/.test(act.stage);
-  return {scene:keep?thread.scene:act};
+// Same activity, new presentation language. A declined activity or
+// suspended scene must not be revived by a language switch.
+export function switchScene(thread,command){
+ const scene=thread?.scene;
+ if(!sceneOf(scene)||command?.picnic||command?.stage||!['switch','friend'].includes(command?.action))return;
+ if(command.lang!=null&&![0,1].includes(command.lang))return;
+ if(command.lang!==1||command.guided)return resumeScene(thread);
+ const english={
+  driver:'You drive. I’m your passenger!',bus:'Here comes the dinosaur bus!',dino:'Our dinosaur is driving!',
+  engine:'I’ll say choo. You say choo!',whistle:'You go first. I’ll make the next sound!',
+  passenger:'The puppy is on your train!',puppy:'Woof! Let’s keep reading.',
+  teacher:'I’m your student!',mum:'I’m the student!',ball:'Here comes the ball!'
+ };
+ return {text:english[scene.topic],ko:'',examples:[],landing:{stage:'englishChat',topic:'hello'}};
+}
+
+export function touchRecap(landing){
+ const scene=sceneOf(landing);
+ if(!scene)return;
+ const beat=landing.stage.slice(4);
+ if(scene.card==='train'){
+  const place=beat==='2'?'터널을 통과했네!':'다리를 건넜네!';
+  return place+' 기차는 영어로 train!';
  }
- if(result.free){
-  // A role is valid until a new scene, opt-out, restart or explicit
-  // change. After two open turns don't auto-advance on a bare 'yes'.
-  return {...thread,gap:Math.min(3,(thread.gap||0)+1)};
- }
- return {talkOnly:act?.topic==='chatOnly'||thread.talkOnly&&act?.stage==='aside'};
+ if(scene.card==='dinosaur')return beat==='roof'?'지붕을 열어서 공룡이 탔네!':
+  beat==='stop'?'버스가 딱 멈췄네. Stop!':'버스가 출발했네. Go!';
+ if(scene.card==='ball')return beat==='catch'?'공이 딱 멈췄어. Stop!':'공이 다시 굴러가네!';
+ if(scene.card==='dog')return scene.lines[Number(beat)];
 }
 
 export function contextTurn(active,raw,cmd,request,thread={},memory){
@@ -229,10 +255,11 @@ export function contextTurn(active,raw,cmd,request,thread={},memory){
  const scene=sceneOf(last),key=last?.topic;
  const current=last?.stage.slice(4);
  const beat=key&&thread.scene?.topic===key?thread.scene.stage.slice(4):current;
- const train=scene?.card==='train'||topic==='train'||/^(?:redTrain|blueTrain)$/.test(topic);
- const dog=scene?.card==='dog'||['dog','barkBack','dogSeen','bark','together'].includes(topic);
+ const train=scene?.card==='train'||!thread.personal&&topic==='train'||/^(?:redTrain|blueTrain)$/.test(topic);
+ const dog=scene?.card==='dog'||!thread.personal&&['dog','barkBack','dogSeen','bark','together'].includes(topic);
  const bus=scene?.card==='dinosaur';
- const role=focus.replace(/^(?:이제|이번에는|그럼|오늘은)/,'');
+ const role=focus.replace(/^(?:이제|이번에는|그럼|오늘은)/,'')
+  .replace(/^(?:내가|나는|난)(?:기사님?|손님|칙칙|폭폭)(?:이)?아니야(?:나는|내가|난)?(?=기사|손님|칙칙|폭폭)/,'내가');
  const quit=skip.test(focus.replace(/^(?:나|난|나는|그거|이제|그냥|지금은)+/,''));
  if(/^(?:(?:우리|나|난|나는|오늘은|이제|그냥|지금은|지금)|(?:게임|퀴즈|놀이)(?:은|는|를)?(?:안하고|말고|없이))*(?:얘기|이야기|대화)만(?:하고싶어|할래|해|하자)(?:요)?$/.test(t))return say('chatOnly');
  if(/^(?:잠깐만?|잠시만)(?:엄마|아빠)(?:한테|에게)?보여(?:줄래|주고올게|줄게)$/.test(t))
@@ -259,16 +286,29 @@ export function contextTurn(active,raw,cmd,request,thread={},memory){
  if(/^(?:강아지말고)?진짜동물(?:얘기|이야기)(?:하자|해줘)$/.test(t))return say('animals');
  if(/^(?:나|난|나는)?(?:이거|이건|그거|그건|이놀이|이게임|기차(?:놀이)?[는은]?|우리)?(?:이미|어제|매일|맨날|저번에|아까|또)(?:도|이미)?(?:했어|했잖아|했는데|한거야|하잖아)$/.test(t))
   return train||t.includes('기차')?say('skipTrain'):say('different');
+ if(continueScene(t,thread,sceneOf)||askBack.test(t)&&t.startsWith('아까')&&thread.held)
+  return {line:resumeScene(thread),credit:false,resume:true};
+ if((scene||thread.held||thread.activity)&&personalStory(t))return {...free(),detour:true};
+ if(thread.personal&&!request&&(affirmative.test(t)||unsure.test(t)))return free();
  if(askBack.test(t)){
   if(t.startsWith('아까')&&!scene)return say('noRecall');
   if(scene&&t.startsWith('아까'))return call(key,'roles');
   if(!memory?.enabled||!sceneTitle(memory.key)||t.startsWith('어제')&&memory.age!==1)return say('noRecall');
-  return {line:resumeLine(memory),credit:false};
+  return {line:resumeLine(memory),credit:false,resume:true};
  }
- if(thread.talkOnly&&request==='lead'&&!/(?:놀|게임|퀴즈)/.test(t))return {free:true,story:true};
+ if(thread.talkOnly&&request&&!/(?:놀|게임|퀴즈)/.test(t))return {free:true,story:true};
  if(request==='lead'&&['start','returning','meet','again','called','wave','who'].includes(stage)&&memory?.enabled&&sceneTitle(memory.key))
-  return {line:resumeLine(memory,true),credit:false};
+  return {line:resumeLine(memory,true),credit:false,resume:true};
  if(/^(?:또|또다시)기차(?:놀이)?(?:야|해|하자고)$/.test(t)||train&&/^(?:기차(?:놀이)?[는은]?|이거|그거)(?:이미|어제|아까|전에)(?:해봤어|했었어|했잖아)$/.test(t))return say('skipTrain');
+ if(scene&&request==='lead'){
+  return {...call(key,leadBeat(scene,key,beat)),assist:true};
+ }
+ if(/^(?:내가|나는|난)(?:바로)?(?:칙칙|폭폭|기사님?|손님)$/.test(role)){
+  if(role.endsWith('칙칙'))return call('whistle');
+  if(role.endsWith('폭폭'))return call('engine');
+  if(bus&&role.endsWith('손님'))return call('dino');
+  if(bus&&/기사님?$/.test(role))return call('driver');
+ }
  if(/^엄마가(?:토키|선생님)(?:이야|야|할래|할거야)$/.test(role))return call('mum');
  const exchange=role.match(/^(?:(?:내가|나는|난|나)(?:먼저)?)(칙칙|폭폭)(?:이고|하고|은|을|할게|이야)?(?:그리고)?(?:토키가|토키는|너는|네가|너가|니가|넌)(칙칙|폭폭)(?:이야|해|해줘|하면돼)?$/);
  if(exchange)return exchange[1]===exchange[2]?free():call(exchange[1]==='칙칙'?'whistle':'engine');
@@ -313,6 +353,11 @@ export function contextTurn(active,raw,cmd,request,thread={},memory){
  if(dog&&/^(?:멍멍멍|왈왈왈)$/.test(t)&&!scene)return say('barkBack');
  if(dog&&focus!==t&&/^(?:난|나는|나)?토끼(?:가|를)?좋아(?:해)?$/.test(focus))return say('rabbit');
  if(scene){
+  if(train&&thread.color&&/^(?:아까|우리|내|그|기차|는|가|무슨|어떤)*색깔?(?:이었지|이야|이지|였지|이었어|이었더라)$/.test(t)){
+   const result=call(key,thread.color);
+   result.line.text=thread.color==='blue'?'우리 기차는 파란색이야!':'우리 기차는 빨간색이야!';
+   return {...result,resume:true};
+  }
   if(/^(?:우리|지금|아까|나는|난|내가|넌|너는|토키는|근데|그래서)*(?:누가|뭐|누구|무슨역할|운전은누가|누가운전|기사님?은누구|누가기사님?|누가칙칙|누가폭폭)(?:하기로했지|할차례야|였지|야|지|이야|야했지|하기로했어|였어|해|할거야|했지|하는거야)$/.test(t)||/^(?:역할|아까역할)(?:이)?(?:뭐였지|기억나)$/.test(t))return call(key,'roles');
   if(/^(?:안녕|안뇽|hello|hi)(?:토키야?|talky)?$/.test(t))return call(key,'greet');
   if(scene.card&&/^(?:이거|그거|이건|그건)?영어로(?:뭐야|뭐지|뭐라고해|알려줘)$/.test(t))
@@ -333,11 +378,15 @@ export function contextTurn(active,raw,cmd,request,thread={},memory){
    return call(key,beat==='2'?3:beat==='3'&&scene.lines[4]?4:2);
   }
   if(stage==='chat'&&(affirmative.test(t)||unsure.test(t)))return free();
+  if(unsure.test(t)&&['help','wave','wait','tunnel'].includes(current)){
+   if(current==='wait')return {silent:true};
+   return call(key,current==='tunnel'?'wave':helpBeat(current));
+  }
   if(unsure.test(t)||affirmative.test(t)){
    if(beat==='narrow')return call(key,'roof');
    if(beat==='2'&&key==='driver')return call(key,'narrow');
    if(beat==='greet'||beat==='roles')return call(key,1);
-   if(unsure.test(t))return call(key,current==='help'?'wave':current==='wave'?'wait':'help');
+   if(unsure.test(t))return call(key,helpBeat(current));
    if(['open','roof','stop','listenStop'].includes(beat))return call(key,'go');
    if(['go','listenGo'].includes(beat))return call(key,'ride');
    if(beat==='ride')return call(key,'turn');
@@ -356,6 +405,7 @@ export function contextTurn(active,raw,cmd,request,thread={},memory){
   if(topic==='barkBack')return call('puppy',1);
   return free();
  }
+ if(thread.held&&thread.personal&&!request&&stage==='chat'&&!/영어|놀이하자|싫|안할래/.test(t))return free();
  if(!request&&!/영어|무슨색|이름|기억|뭐였|했더라|좋아한다고/.test(t)&&
     (storyInput(focus)||scene&&/^(?:근데|그래서|그리고|얘|쟤|아까|그게|걔|그거)/.test(raw)))return free();
 }

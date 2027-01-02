@@ -1,4 +1,4 @@
-import {advanceThread,pauseScene,sceneHint,sceneOf,sceneAction,contextLine,pictureScene} from './play-context.js';
+import {advanceThread,pauseScene,sceneHint,switchScene,touchRecap,sceneOf,sceneAction,contextLine,pictureScene} from './play-context.js';
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {ideaRequest,playingIdea,nextWelcome} from './play-ideas.js';
 import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,firstPlay,modelCurrentPlay,repairQuestion,resting,spokenPrompt,tutorCommand} from './landing.js';
@@ -272,7 +272,7 @@ document.addEventListener('fullscreenchange',()=>{if(panel==='displaySettings')r
 
 let study=null,unit=null,rev=null,guide='';
 let proposal=null,paused=false,recap=null,story=null,narrator=null,clarified=null;
-let thread={},sceneGameState=null,markSeq=0;
+let thread={},sceneGameState=null,markSeq=0,voiceTurn=0;
 let profile=null,line=null,heard='',problem='',busy=false,lock=false,sending=0,ready=null;
 const journal=makeHistory({api,profile:()=>profile,state:s,names:buddies,langs:languages,esc:t=>esc(t),btn,icon,toast,
  login:()=>openPanel('account'),expired:refreshAccount});
@@ -657,15 +657,15 @@ function readyToAnswer(){
   // An invitation is not an English exercise. Give a non-reader one
   // spoken way in, without starting a timer loop or submitting an answer.
   const hint=openingHint(line);
-  if(!hint||unit||proposal||book.round||picnicGame||
+  if(!hint||thread.talkOnly||thread.personal||unit||proposal||book.round||picnicGame||
      !s.auto||s.manual||!Mic.listening||line.invited)return;
   const owner=line,call=Mic.id;
   cancelWait();
   cancelWait=waitForAnswer({
-   level:0,active:()=>line===owner&&Mic.id===call&&Mic.listening&&!owner.invited&&
+   level:0,opening:true,active:()=>line===owner&&Mic.id===call&&Mic.listening&&!owner.invited&&
     !unit&&!proposal&&!book.round&&!picnicGame&&!panel&&!journal.open&&!document.hidden&&
     !s.home&&!paused&&!busy&&!playing&&!thinking&&!Mic.speaking&&document.activeElement!==byId('words'),
-   pending:()=>Mic.receiving||Mic.pending,reveal:()=>{},
+   pending:()=>Mic.receiving||Mic.pending,reveal:()=>face.react('curious'),
    speak:()=>{
     owner.invited=true;
     if(owner.landing?.stage==='idea'){
@@ -816,7 +816,7 @@ function welcomeVoice(word,e,cmd){
   if(cmd.action==='switch'&&playingIdea(line.landing?.stage))Mic.remember(word,line.text);
   const lang=cmd.lang??s.lang;
   const stage=cmd.picnic?'picnic':cmd.guided?(cmd.stage||'together'):cmd.lang===1?'englishChat':cmd.lang===0?'korean':null;
-  const next=stage==='englishChat'?englishConversation(line.landing,s.buddy):stage?landingLine(stage,undefined,s.buddy):entryLine(lang,s.buddy);
+  const next=switchScene(thread,cmd)||(stage==='englishChat'?englishConversation(line.landing,s.buddy):stage?landingLine(stage,undefined,s.buddy):entryLine(lang,s.buddy));
   setLine({...next,lang,immersion:cmd.lang===1&&!cmd.guided,buddy:s.buddy,clip:null,phase:cmd.picnic?'picnic':'chat'});
   draw();sayTeacher(line.text,false,false,'prompt');progress(false,null,'',undefined,next.landing||{stage});return true;
  }
@@ -825,14 +825,8 @@ function welcomeVoice(word,e,cmd){
  if(!result)return false;
  proposal=null;recap=null;paused=false;
  stopAudio();guide='';spokenLine='';thinking=false;
- if(e.uncertainStart&&result.free&&!cmd){
-  const demo=modelCurrentPlay(line);
-  if(demo){
-   // The raw item must never enter model context, history, progress
-   // or the play counter. Do not offer an extra automatic hint.
-   Mic.localAnswer(e.itemIds,false);
-   demonstratePlayCue(demo);return true;
-  }
+ if(result.silent){
+  Mic.localAnswer(e.itemIds,false);face.react('gentle');draw();return true;
  }
  if(result.replay){
   Mic.localAnswer(e.itemIds,false);
@@ -852,10 +846,10 @@ function welcomeVoice(word,e,cmd){
  draw();face.react(line.landing?.stage==='rest'||line.landing?.stage==='easy'?'gentle':cueFor(word,line.text)||'joy');
  const next=line.landing;
  const answerId=result.credit?e.itemIds[0]:undefined;
- const spoken=line,call=Mic.id;
+ const spoken=line,call=Mic.id,turn=voiceTurn;
  sayTeacher(line.text,false,false,'guided').then(ok=>{
-  if(ok&&call===Mic.id&&line===spoken){
-   progress(!!answerId,null,spoken.text,answerId,next,undefined,e.local||e.uncertainStart?null:'voice');
+  if(ok&&call===Mic.id&&line===spoken&&turn===voiceTurn){
+   progress(!!answerId,null,spoken.text,answerId,next,undefined,e.local||e.uncertainStart||result.assist||result.resume?null:'voice');
    if(!e.local)offerBoard(spoken,call);
   }
  });
@@ -937,6 +931,7 @@ async function askPicnic(prefix=''){
 }
 async function startPicnic(id){
  if(!profile?.loggedIn||!Mic.listening||busy)return;
+ thread={};
  cancelWait();clearTimeout(picnicTimer);stopAudio();proposal=null;recap=null;unit=null;guide='';
  picnicAgain=false;picnicResult=null;picnicPaused=false;book=new Workbook();
  Mic.subject(null);
@@ -1115,9 +1110,12 @@ function finishSceneTouch(resume){
  if(!sceneGameState)return;
  clearTimeout(sceneGameState.timer);
  sceneGameState=null;
- if(resume){
-  Mic.gamePause(false);
-  draw();
+ if(resume&&Mic.gamePause(false)){
+  const recapText=touchRecap(line.landing);
+  if(recapText&&!panel&&!document.hidden&&!s.home&&Mic.listening&&!Mic.receiving){
+   setLine({...line,text:recapText,invited:true});
+   draw();sayTeacher(recapText,false,false,'guided');
+  }else draw();
  }
 }
 function touchScene(){
@@ -1322,6 +1320,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, .sample, .sample-more, .sample-help, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
+ voiceTurn++;
  finishSceneTouch(false);
  cancelPrizeReturn();demonstrated='';
  boardEffects.close();
@@ -1380,7 +1379,7 @@ async function progress(completed=false,math=null,answer=spokenLine,answerId,lan
   const bookmark=source&&owner.memory?.enabled?{version:owner.memory.version,source,seq:++markSeq}:undefined;
   const r=await api('realtime/progress',{id,answerId,bookmark,landing,chatStage,immersion:s.immersion,tag:owner.historyTag,buddy:s.buddy,lang:s.lang,completed,calculation,reply:(completed||chatStage)&&!math?answer:''});
   if(profile===owner&&id===Mic.id&&r.memory&&bookmark?.seq===markSeq&&owner.memory?.version===r.memory.version)owner.memory=r.memory;
-  if(profile===owner){owner.turns=r.turns;updateBadge(r.growth)}
+  if(profile===owner&&Mic.id===id&&r.turns>=owner.turns){owner.turns=r.turns;updateBadge(r.growth)}
  }catch(e){if(Mic.id===id&&e.message==='SESSION'){stopVoice();toast('다시 로그인해 주세요.')}}
 }
 // A single proposal may wait for a reply. Silence never starts a lesson.
@@ -1530,12 +1529,14 @@ async function handleLessonVoice(word,e,cmd){
 
 async function voiceEvent(e){
  if((puzzle||sceneGameState)&&e.type!=='closed')return;
- if(e.type==='conversation.item.input_audio_transcription.completed'||e.type==='attention'&&e.active)clearTimeout(boardTimer);
+ if(e.type==='conversation.item.input_audio_transcription.completed'||e.type==='attention'&&e.active){
+  clearTimeout(boardTimer);cancelWait();
+ }
  if(profileSaving&&e.type==='conversation.item.input_audio_transcription.completed')return;
  if(e.type.startsWith('response.')&&(unit||book.round||picnicGame||e.worksheet))return;
  switch(e.type){
   case 'attention':
-   if(e.active)voiceCue=null;
+   if(e.active){voiceCue=null;voiceTurn++}
    face.attention(e.active);return;
   case 'remote-audio':face.attach(e.stream,e.receiver);return;
   case 'closed':
@@ -1614,6 +1615,7 @@ async function voiceEvent(e){
    }
    break;
   case 'conversation.item.input_audio_transcription.completed':{
+    voiceTurn++;
     const word=e.transcript.trim().slice(0,200);
     if(e.local){
      // A low-confidence echo can only model the word in context.
@@ -1643,7 +1645,27 @@ async function voiceEvent(e){
     problem='';
     const cmd=tutorCommand(word,DoraniVoice.command(word),s.immersion,line.landing?.stage);
     if(cmd?.action==='stop'){await action('home');return}
-    if(cmd?.action==='switch'||cmd?.action==='friend'||cmd?.action==='restart')thread={};
+    // An unsure first word must not change roles, switch profiles, start a
+    // game or enter the journal. Keep stop, safety and arithmetic handling.
+    if(e.uncertainStart&&!safetyRisk(word)&&!supportive(word)&&cmd?.action!=='quiet'&&
+       !arithmetic(word,s.lang,line.math)&&!line.math){
+     // A garbled ordinal with an exact, unique picture label is already
+     // validated by gameInput. Only allow that assisted choice here.
+     const choice=picnicGame&&gameInput(picnicGame,word);
+     if(choice?.assisted)return handlePicnic(choice,{...e,local:true});
+     Mic.localAnswer(e.itemIds,false);
+     const focus=proposal||unit||line.landing||line;
+     if(clarified!==focus){
+      clarified=focus;
+      const demo=!unit&&!proposal&&!book.round&&!picnicGame&&!paused&&welcoming(s)&&modelCurrentPlay(line);
+      if(demo){demonstratePlayCue(demo);return}
+      problem='잘 못 들었어. 한 번만 더 말해 줄래?';paint();
+      if(!paused&&(!picnicGame||!picnicPaused))sayTeacher(problem);
+     }
+     return;
+    }
+    if(cmd?.action==='restart'||safetyRisk(word)||supportive(word)||
+       (cmd?.action==='switch'||cmd?.action==='friend')&&!switchScene(thread,cmd))thread={};
     if(cmd?.action==='quiet'&&!unit&&!book.round&&!picnicGame&&!proposal){
      const pausedScene=pauseScene(line.landing,word);
      if(pausedScene)setLine({...line,...pausedScene});
@@ -1796,7 +1818,7 @@ async function voiceEvent(e){
      if(cmd.buddy!==undefined||cmd.action==='friend')s.buddy=profile.buddy=cmd.buddy??(s.buddy+1)%buddies.length;
      toast(current()[1]+' · '+languages[s.lang][2]);
      if(old!==s.buddy&&!switching){
-       if(line.landing||line.phase==='picnic')setLine({...(s.immersion?landingLine('englishChat'):entryLine(s.lang,s.buddy)),lang:s.lang,buddy:s.buddy,phase:'chat',clip:null});
+       if(line.landing||line.phase==='picnic')setLine({...(switchScene(thread,{...cmd,lang:s.lang,guided:!s.immersion})||(s.immersion?landingLine('englishChat'):entryLine(s.lang,s.buddy))),lang:s.lang,buddy:s.buddy,phase:'chat',clip:null});
        switching=true;
        const prev=Mic.id;
        await progress();
@@ -1818,7 +1840,7 @@ async function voiceEvent(e){
      thinking=true;
      const answerId=practiceEnglish&&(!cmd||cmd.action==='greet')&&!e.uncertainNumber?e.itemIds[0]:undefined;
      const mode=welcoming(s)?'teacher':'';
-     const currentTurn={child:word,voiceItem:e.voiceItem,teacher:line.text};
+     const currentTurn={child:word,voiceItem:e.voiceItem,teacher:line.text,hint:sceneHint(thread)};
      if(finished&&inviteBook){
        recap={call:Mic.id,after:'picnicPractice'};
        Mic.reply(null,1,context,true,'',answerId,mode,currentTurn);
@@ -2135,6 +2157,7 @@ async function send(value,setting=false,observed=false){
   if(data.memory&&profile.memory?.version===data.memory.version)profile.memory=data.memory;
   profile.turns=data.turns;updateBadge(data.growth);
   if(['restart','safety','care','switch'].includes(data.action))thread={};
+  if(sceneOf(line.landing))thread=advanceThread(thread,{line});
   if(['restart','safety'].includes(data.action))book=new Workbook();
   if(['next','undo','calculation'].includes(data.action))book.leave();
   if(!line.landing&&['answer','fallback','repeat'].includes(data.action))book.notice(value,line.text,line.phase!=='repeat');
@@ -2142,6 +2165,7 @@ async function send(value,setting=false,observed=false){
   switch(data.action){
    case 'hint':case 'example':s.hint=1;break;
    case 'hide':break;
+   case 'quietWait':replay=false;break;
    case 'quiet':stopVoice();break;
    case 'show':s.caption=0;break;
    case 'sound':s.caption=line.clip===null?1:2;replay=true;break;

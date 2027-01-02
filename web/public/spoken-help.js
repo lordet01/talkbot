@@ -178,9 +178,10 @@ export function spokenHelp(p){
 
 // Start after actual playout, never on the first transcript fragment. A hint
 // is an invitation, not a countdown. A pending utterance has priority.
-export function waitForAnswer({level,active,pending,reveal,speak}){
+export function waitForAnswer({level,active,pending,reveal,speak,opening=false}){
  let closed=false,shown=false,visual,timer;
- const delay=[5500,7000,9500,12000][level]??7000;
+ const delay=opening?10000:([5500,7000,9500,12000][level]??7000);
+ const visualDelay=opening?6000:8200;
  function cancel(){
   closed=true;
   clearTimeout(visual);clearTimeout(timer);
@@ -199,8 +200,8 @@ export function waitForAnswer({level,active,pending,reveal,speak}){
   show();
   speak();
  }
- if(!speak||delay>8200){
-  visual=setTimeout(()=>{if(!closed&&active()&&!pending())show()},8200);
+ if(!speak||delay>visualDelay){
+  visual=setTimeout(()=>{if(!closed&&active()&&!pending())show()},visualDelay);
  }
  if(speak)timer=setTimeout(()=>tick(12),delay);
  return cancel;

@@ -65,6 +65,8 @@ export function ideaRequest(text){
  // Begin a scene only on a whole request. A named subject, a translation
  // or something the child is already telling us gets its own answer.
  if(/^(?:나)?심심한데(?:우리)?뭐해(?:요)?$/.test(raw))return 'lead';
+ if(/^(?:나|난|나도)?(?:뭐|모|머)(?:하꼬|하까|할까나|하고놀지|할지)(?:나도)?(?:몰라|몰랑|모르게써|모르겠어|모르겠는데)?$/.test(t)||
+    /^(?:생각이안나|생각안나|할말이안떠올라|맘대로|마음대로|너맘대로|너마음대로|알아서놀아줘|아무거나해줘|아무거나하자|토키가먼저해봐)$/.test(t))return 'lead';
  if(topicPrompt.test(t)||
     /^(?:(?:무슨|어떤)?(?:얘기|이야기)(?:를|하나만?|좀)?(?:해|해줘|해주세요|해줄래|해줄거야|해주실래|할거야)|주제(?:는|가)?(?:뭐야|뭐예요|뭘까|뭐지)|(?:무슨|어떤)?주제(?:를)?(?:하나|좀)?(?:정해줘|골라줘|추천해줘)|(?:네가|너가|니가|토키가|선생님이)?먼저(?:얘기|이야기)해)(?:요)?$/.test(t))return 'story';
  if(/^(?:(?:나는|나|난|나도)?(?:지금)?(?:심심|할말(?:이)?없는데|아무거나(?:하자|괜찮아|할래))|(?:머|모|뭐)(?:하지|하징|하까|하고놀아|하구놀까|해야될지몰라|해야할지모르겠어)|(?:재밌는|재미있는)(?:거해줘|게뭐가있어)|뭐(?:재밌는|재미있는)거없어|(?:나랑)?놀아주라)(?:요)?$/.test(t))return 'lead';
@@ -97,10 +99,13 @@ export const bounces=text=>/^(?:좋아|그럼|그래|응|그렇구나|알겠어)
 const owners=new Map(Object.entries(plays).flatMap(([key,lines])=>lines.map(s=>[s,key])));
 for(const [key,line] of Object.entries(stories))owners.set(line,key);
 const rotation=['train','dinosaur','cat','robot','dog','car','bunny','music','rocket','ball'];
-export function pickIdea(line,recent,request,subject){
+export function pickIdea(line,recent,request,subject,thread={}){
  // Count distinct activities, not turns. A demo or follow-up shouldn't
  // push the previous activity out of this small window.
- const used=new Set();
+ // Stable IDs also cover story variants, interrupted lines and paraphrases.
+ const used=new Set(thread.offers);
+ const avoid=new Set(thread.avoid);
+ const available=k=>!used.has(k)&&!avoid.has(k);
  if(playingIdea(line.landing?.stage))used.add(line.landing.topic);
  for(const sentence of [line.text,...recent.map(t=>t.teacher).reverse()]){
   const id=owners.get(sentence)||(typeof sentence==='string'&&owners.get(sentence.replace(/^안녕! /,'')));
@@ -108,12 +113,13 @@ export function pickIdea(line,recent,request,subject){
   if(used.size>=7)break;
  }
  const key=subject==='rabbit'?'bunny':subject;
- if(request==='lead'&&line.landing?.stage==='returning'&&!hasPlay(key)&&!used.has('cat'))return 'cat';
+ if(request==='lead'&&line.landing?.stage==='returning'&&!hasPlay(key)&&available('cat'))return 'cat';
  const follow=request==='lead'||request==='story'&&Object.prototype.hasOwnProperty.call(stories,key);
- if(follow&&hasPlay(key)&&!used.has(key))return key;
+ if(follow&&hasPlay(key)&&available(key))return key;
  if(request==='story'){
-  const scene=Object.keys(stories).find(k=>k!==key&&!used.has(k));
+  const scene=Object.keys(stories).find(k=>k!==key&&available(k));
   if(scene)return scene;
  }
- return rotation.find(k=>k!==key&&!used.has(k));
+ return rotation.find(k=>k!==key&&available(k))||
+  rotation.find(k=>k!==key&&!avoid.has(k))||'music';
 }

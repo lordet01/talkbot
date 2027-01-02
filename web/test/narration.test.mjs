@@ -751,3 +751,18 @@ test('close speech during playback can interrupt, but mixed audio never conditio
  assert.equal(sent.at(-1).response.input.length,1);
  done('teacher','cancelled');
 });
+
+test('a late response after the cancel timeout cannot steal the new turn, caption, or credit',async t=>{
+ const {sent,events,create,done,transcript,tick}=await fixture(t);
+ Mic.reply(null,1,'',false,'','first');
+ const old=sent.at(-1).response.metadata;
+ Mic.reply(null,1,'',false,'','second');
+ tick(4100);
+ const fresh=sent.at(-1).response.metadata;
+ assert.notEqual(old.turn,fresh.turn);
+ create('old',old);transcript('old','stale');done('old');
+ create('new',fresh);transcript('new','current');done('new');done('new');
+ assert.ok(sent.some(x=>x.type==='response.cancel'&&x.response_id==='old'));
+ assert.deepEqual(events.filter(e=>e.transcript).map(e=>e.transcript),['current']);
+ assert.deepEqual(events.filter(e=>e.answerId).map(e=>e.answerId),['second']);
+});

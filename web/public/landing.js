@@ -572,7 +572,8 @@ export function landingTurn(line,text,cmd,recent=[],thread={},memory){
     if(stage==='idea'&&/^(?:나|난|나는)?(?:몰라|몰랑|모르게써|모르께써|몰루)(?:요)?$/.test(input)){
      next.line.text=active.topic==='train'?'내가 둘 다 해 볼게. 칙칙, 폭폭! 손만 흔들어도 돼.':
       '듣기만 해도 돼. '+next.line.text;
-    }else if(stage==='demo'&&help)next.line.text='같이 해 볼게. '+next.line.text;
+    }else if(stage==='demo'&&help)next.line.text=active.topic==='train'?
+      '기차가 쏙! 손으로 터널만 만들어도 돼.':'같이 해 볼게. '+next.line.text;
     if(shy)next.line.text='듣기만 해도 돼. '+next.line.text;
     return next;
    }
@@ -586,7 +587,7 @@ export function landingTurn(line,text,cmd,recent=[],thread={},memory){
    if(cue==='greeting')return show('meet',friend);
    if(cue==='who'||cue==='gesture')return show(cue,friend);
    if(['story','play','lead','another'].includes(cue)){
-    const key=pickIdea(line,recent,cue==='play'?'lead':cue,arrival?'':active.topic);
+    const key=pickIdea(line,recent,cue==='play'?'lead':cue,arrival?'':active.topic,thread);
     const next=ideaLine('idea',key,cue==='story');
     if(asked)next.text='안녕! '+next.text;
     return {line:next,credit:false};
@@ -595,7 +596,7 @@ export function landingTurn(line,text,cmd,recent=[],thread={},memory){
   // A fragment at the door can mean “you start”. Never guess the
   // subject of a longer utterance or act on words from a declined game.
   if(social&&!request&&/^(?:(?:어+|음+)?(?:그냥|저기|저기요|모르게써|모르께써|뭐|글쎄|그냥그래)|이제뭐)$/.test(input))
-   return show('idea',pickIdea(line,recent,'lead',arrival?'':active.topic));
+   return show('idea',pickIdea(line,recent,'lead',arrival?'':active.topic,thread));
   if(arrival&&/^(?:너|이게|이건)?(?:뭐야|모야)$/.test(input))return show('who','hello');
   if(arrival&&/^(?:나|난|좀|조금|나좀)?(?:부끄러워|쑥스러워)(?:요)?$/.test(input))
    return show('watch',line.buddy===TALKY?'bunny':'hello');
@@ -620,7 +621,7 @@ export function landingTurn(line,text,cmd,recent=[],thread={},memory){
    if(stage!=='stickerWord'&&(mimic||yes.test(input)||englishYes.test(input)||hearWord.test(input)||input===key))
     return show('stickerWord');
    if(help||choose||yes.test(input)||englishYes.test(input)||mimic)
-    return show('idea',pickIdea(line,recent,'another',key));
+    return show('idea',pickIdea(line,recent,'another',key,thread));
   }
   // An unsure child can watch another action without agreeing to English.
   // Never route a stop, a specific question or an exercise answer here.
@@ -670,7 +671,7 @@ export function landingTurn(line,text,cmd,recent=[],thread={},memory){
   const last=recent.at(-1)?.child||'';
   const subject=stage==='chat'?vocabulary(last)?.[1]:active?.topic;
   const avoid=['dislike','rest','quiet','played','practised','phrase','play'].includes(stage)||refuse.test(normal(last));
-  const key=pickIdea(line,recent,avoid?'another':request||'lead',subject);
+  const key=pickIdea(line,recent,avoid?'another':request||'lead',subject,thread);
   return {line:ideaLine('idea',key,request==='story'),credit:false};
  }
  const topic=Object.prototype.hasOwnProperty.call(topics,active?.topic)?active.topic:'hello';

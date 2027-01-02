@@ -383,6 +383,9 @@ try{
   assert.deepEqual(await tracks(),[false,false]);
   await press('scene-back');
   assert.deepEqual(await tracks(),[true,true]);
+  await page.waitForFunction(n=>voiceLog.length===n+1,before);
+  assert.match(await page.evaluate(()=>voiceLog.at(-1)),/버스.*출발.*Go/);
+  await page.locator('#voice-status').filter({hasText:'듣고 있어'}).waitFor({timeout:4000});
   await speak('스톱!',/Stop!.*버스.*섰어/);
   assert.equal((await growth()).total,score);
   assert.equal(await page.evaluate(()=>micStarts),1);
