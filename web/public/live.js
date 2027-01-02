@@ -1,3 +1,4 @@
+import {plays,moveRoom,newRoom,playMenu,roomView,panelOf} from './playroom.js';
 import {advanceThread,pauseScene,sceneHint,switchScene,touchRecap,sceneOf,sceneAction,contextLine,pictureScene} from './play-context.js';
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {ideaRequest,playingIdea,nextWelcome} from './play-ideas.js';
@@ -129,7 +130,7 @@ function friends(){
 }
 const invite='같이 놀자!';
 function invitation(){
- return icon('twinkle','spark left-spark')+icon('happy-mic','happy-mic')+'<span>'+invite+'</span>'+icon('twinkle','spark right-spark');
+ return icon('twinkle','spark left-spark')+icon('happy-mic','happy-mic')+'<span>'+invite+'</span><small>보호자 음성</small>'+icon('twinkle','spark right-spark');
 }
 // Only a stopped/failed call needs a resume action. Normal conversation
 // shows a passive status, and the existing "그만" stops the entire call.
@@ -146,7 +147,7 @@ let greetingJob=null,greetedChild=null;
 function cancelGreeting(){greetingJob?.finish()}
 function greetHome(){
  const child=activeChild(),clip=profile?.welcomes?.[s.buddy];
- if(!clip?.url||!childGreeting(child)||!s.auto||panel||!s.home||document.hidden||
+ if(room.step!=='home'||!clip?.url||!childGreeting(child)||!s.auto||panel||!s.home||document.hidden||
     Mic.active||child.id===greetedChild)return;
  if(greetingJob)return greetingJob.done;
  let resolve,timer;
@@ -168,14 +169,45 @@ function greetHome(){
  return job.done;
 }
 
+// Room progress is transient. No profile writes, recording or lesson credit.
+let room=newRoom(),roomOwner=null,roomSound=null,spokenGame=null;
+function silenceRoom(){
+ if(!roomSound)return;
+ roomSound.pause();
+ roomSound=null;
+}
+function hearRoom(){
+ const clip=panelOf(room)?.clip;
+ if(!clip||!s.home||panel||document.hidden||Mic.active)return;
+ silenceRoom();
+ const take=roomSound=new Audio('/story-audio/'+clip+'.m4a');
+ take.play().catch(()=>{if(roomSound===take)toast('영어 듣기를 다시 눌러 줘.')});
+}
+function enterRoom(key){
+ if(lock||!s.home||panel||needsAccount()||Mic.active)return;
+ if(key==='hear')return hearRoom();
+ const next=moveRoom(room,key);
+ if(next===room)return;
+ const keyboard=document.activeElement?.matches(':focus-visible');
+ cancelGreeting();silenceRoom();room=next;draw();
+ if(keyboard)talk.querySelector('.room-options button,.room-rack button')?.focus({preventScroll:true});
+ if(s.auto&&['ask','story'].includes(room.step))hearRoom();
+}
 function home(){
  if(needsAccount())return welcomeAccount();
+ if(room.step!=='home'){
+  const related=room.step==='story'&&panelOf(room).last&&profile.loggedIn&&s.lang<=1;
+  const voice=btn(related?'room-voice':'start',icon('mic')+(related?'말로 이어 놀기':'음성 대화'),'room-voice',
+   captionLabel(related?'보호자와 말로 이어 놀기':'보호자 음성 대화 시작'));
+  return roomView(room,btn,icon,voice);
+ }
  const b=current();
  const child=activeChild(),hello=childGreeting(child);
  const title=hello?accent(esc(hello.ko),esc(child.name)):b[3].replace(b[1],accent(b[1],b[1]));
  return `<div class="home-view${hello?' named':''}">
   <div class="greeting"><h1 class="title">${title}</h1><p class="subheading"${hello?' lang="en"':''}>${hello?esc(hello.en):b[4]}</p></div>
-  <div class="call-row">${btn('start',invitation(),'main-btn start-button invite', 'aria-label="같이 놀자! 이야기 시작"')}</div>
+  ${playMenu(room,btn,icon)}
+  <div class="call-row">${btn('start',invitation(),'main-btn start-button invite', 'aria-label="같이 놀자! 보호자 음성 대화 시작"')}</div>
  </div>`;
 }
 let panel='',returnTo=null;
@@ -234,9 +266,10 @@ let tablet=false;
 // Rotate the scene without recreating the microphone, animated face or lesson.
 function layoutScene(){
  const width=tablet?1024:innerWidth,height=tablet?768:innerHeight;
- const landscape=width>height&&!!talk.querySelector('.voice-scene,.start-button');
+ const playHome=stage.classList.contains('play-home');
+ const landscape=!playHome&&width>height&&!!talk.querySelector('.voice-scene,.start-button');
  stage.classList.toggle('landscape-chat',landscape);
- const pad=!landscape&&width>=680&&height>=500;
+ const pad=!playHome&&!landscape&&width>=680&&height>=500;
  if(pad)stage.dataset.layout=width>height?'side':'stack';
  else delete stage.dataset.layout;
  if(!CSS.supports('height','100dvh')&&!tablet&&(pad||landscape))stage.style.setProperty('--vh',height/100+'px');
@@ -1330,6 +1363,11 @@ function conversation(){
  </div>`;
 }
 function draw(){
+ if(roomOwner!==profile){silenceRoom();room=newRoom();roomOwner=profile}
+ const playHome=s.home&&!needsAccount();
+ stage.classList.toggle('play-home',playHome);
+ stage.classList.toggle('in-room',playHome&&room.step!=='home');
+ talk.setAttribute('aria-label',playHome?'토키와 놀이 고르기':'친구와 이야기하기');
  preparePrompt();
  stage.querySelector('.top>.picnic-strip')?.remove();
  drawHeader();drawBuddy();
@@ -1341,7 +1379,7 @@ function draw(){
  layoutScene();
  if(!window.ResizeObserver)frameFace();
  if(!s.home&&oldWords&&byId('words'))byId('words').value=oldWords;
- byId('announcement').textContent=puzzle?talk.querySelector('.touch-question').innerText:s.home?(talk.querySelector(".greeting")?.innerText||current()[3]):proposal?proposal.text:unit?unit.en||'오늘의 영어':picnicGame?gameView(picnicGame)?.prompt:book.round?book.prompt(s.lang):line.text;
+ byId('announcement').textContent=puzzle?talk.querySelector('.touch-question').innerText:s.home?(talk.querySelector(".greeting,.room-copy,.shelf h1")?.innerText||current()[3]):proposal?proposal.text:unit?unit.en||'오늘의 영어':picnicGame?gameView(picnicGame)?.prompt:book.round?book.prompt(s.lang):line.text;
  updatePlayer();paint();allowThinking();
 }
 function paint(){
@@ -1370,7 +1408,7 @@ function paint(){
  document.querySelectorAll('#write button, .suggest, .sample, .sample-more, .sample-help, [data-do="continue"], .try-game, .quiz .captions, .quiz .hint').forEach(el=>el.disabled=busy);
 }
 function stopVoice(){
- voiceTurn++;
+ spokenGame=null;voiceTurn++;
  finishSceneTouch(false);
  cancelPrizeReturn();demonstrated='';
  boardEffects.close();
@@ -1413,7 +1451,7 @@ function playCare(card){
  audio.play().catch(()=>{if(seq===playSeq)stopAudio()});
 }
 function stopAudio(){
- cancelGreeting();
+ silenceRoom();cancelGreeting();
  clearTimeout(boardTimer);cancelWait();
  endSample();
  if(narrator){narrator=null;Mic.localAnswer([],false)}
@@ -1610,6 +1648,10 @@ async function voiceEvent(e){
     sayTeacher('여기서 잠깐 쉬어 갈까? 계속할지는 보호자와 정해 줘.'+(picnicGame?' 이어서 하려면 계속이라고 말해 줘.':''));
    },1000);
    beforeSpeech=null;problem='';s.hint=0;
+   if(spokenGame&&spokenGame.line===line&&!panel&&!document.hidden){
+    const game=spokenGame.id;spokenGame=null;
+    return startPicnic(game);
+   }
    if(returningToLine===line){
     returningToLine=null;draw();if(prompt)prompt.at=performance.now();break;
    }
@@ -2011,6 +2053,7 @@ audio.addEventListener('ended',()=>{
 });
 
 function resetView(){
+ room=moveRoom(room,'home');
  thread={};markSeq=0;
  greetedChild=null;
  forgetBoard();
@@ -2547,11 +2590,17 @@ async function action(name,value){
   case 'text-lab':
    if(panel!=='developer'||!s.home)return;
    shut();textLab=true;return start();
+  case 'room':return enterRoom(value);
+  case 'room-voice':
   case 'start':{
    if(lock||!s.home||panel)return;
+   const game=name==='room-voice'&&room.step==='story'&&panelOf(room).last?plays[room.topic].game:null;
    textLab=false;
-   cancelGreeting();await start(true);
-   if(!s.home&&!panel&&!document.hidden)await startVoice();
+   silenceRoom();cancelGreeting();await start(true);
+   if(!s.home&&!panel&&!document.hidden){
+    if(game&&profile.loggedIn&&s.lang<=1)spokenGame={id:game,line};
+    await startVoice();
+   }
    return;
   }
   case 'home':{
@@ -2718,7 +2767,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&profileSaving){resumeMic=false;return}
- if(e.key==='Escape'){if(panel)dismissPanel();else if(journal.open)journal.toggle();else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
+ if(e.key==='Escape'){if(panel)dismissPanel();else if(journal.open)journal.toggle();else if(s.home&&room.step!=='home')enterRoom('home');else if(tablet)toggleTablet();else{stopVoice();stopAudio()}return}
  if(e.key!=='Tab'||!panel)return;
  const els=dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),summary,iframe'),first=els[0],last=els[els.length-1];
  if(e.shiftKey&&[first,dialog].includes(document.activeElement)){e.preventDefault();last.focus()}
@@ -2758,7 +2807,7 @@ function openEntry(){
  else{
   const owner=profile,welcome=greetHome();
   if(install.recommend())Promise.resolve(welcome).then(()=>{
-   if(profile===owner&&s.home&&!panel&&!lock&&!document.hidden&&!journal.open)openPanel('install');
+   if(profile===owner&&s.home&&room.step==='home'&&!panel&&!lock&&!document.hidden&&!journal.open)openPanel('install');
   });
  }
 }

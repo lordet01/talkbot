@@ -8,6 +8,7 @@ import {makeApp} from '../server.mjs';
 import {books} from '../public/readers.js';
 import {friends,TALKY,voiceDirection} from '../public/friends.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const playroom=process.argv.includes('--playroom');
 const touch=process.argv.includes('--touch');
 const ideas=process.argv.includes('--ideas');
 const teacher=process.argv.includes('--teacher');
@@ -187,7 +188,7 @@ try{
  // Optional live UI test. Only anonymous GET/HEAD assets leave loopback.
  // No live authentication, production writes, child records or voice API.
  if(published){
-  assert.ok(contextPlay||touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic||firstPlay||cafeReplay||quietLoop);
+  assert.ok(playroom||contextPlay||touch||rapport||voices||interests||compact||buildInfo||ideas||teacher||transitions||picnic||firstPlay||cafeReplay||quietLoop);
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.origin!=='https://talkyday.xyz')return route.abort();
@@ -232,7 +233,58 @@ try{
  }
  await wait('[data-do=start]');
  assert.equal(await page.evaluate(()=>window.micStarts),0);
- if(familySetup){
+ if(playroom){
+  const pick=key=>press('room:'+key);
+  const check=async label=>{
+   if(process.env.BUILD_OUT)await page.screenshot({path:process.env.BUILD_OUT+'/'+label+'.png',animations:'disabled'});
+   const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll('#talk button')).filter(b=>{
+    const r=b.getBoundingClientRect();
+    return r.width&& (r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1||r.top<0||r.height<43);
+   }).map(b=>[b.textContent,b.getBoundingClientRect().bottom]));
+   assert.deepEqual(overflow,[],label);
+  };
+  for(const [width,height] of [[390,844],[1024,768],[768,1024],[320,568],[844,390]]){
+   await page.setViewportSize({width,height});
+   await check('home-'+width);
+   assert.ok(await page.locator('#portrait').evaluate(el=>el.clientWidth>100&&el.clientHeight>100));
+   if(width===390)await checkHangul(page,'playroom-home');
+   await pick('rain');await check('rain-'+width);
+   await pick('bounce');await wait('.park-bob');
+   await pick('umbrella');await pick('dress');await check('dress-'+width);
+   await pick('green');await wait('.park-picture.green');
+   await pick('read');await pick('next');await check('ears-'+width);
+   if(width===390){
+    await checkHangul(page,'playroom-story');
+    await pick('home');await pick('rain');await wait('.room-label:text("2 / 3")');
+   }
+   await pick('prev');await pick('next');await pick('next');
+   await wait('.park-picture.green');await check('end-'+width);
+   await pick('home');
+  }
+  await page.setViewportSize({width:390,height:844});
+  for(const [topic,miss,answer] of [['ball','blue','red'],['train','cat','dog']]){
+   await pick(topic);await check(topic);
+   await pick(miss);await pick(answer);await pick('dress');await pick('pink');await pick('read');
+   await pick('next');await check(topic+'-story');await pick('next');
+   await pick('again');await wait('.park-picture.pink');await pick('home');
+  }
+  await pick('dress');await pick('yellow');await pick('home');
+  await pick('rain');await wait('[data-do="room:umbrella"]');
+  await pick('shelf');await check('shelf');await pick('rain');await pick('hear');
+  await pick('next');await pick('next');
+  assert.ok(await page.evaluate(()=>voiceLog.includes('lost-hat-5.m4a')));
+  assert.equal(await page.evaluate(()=>micStarts),0);
+  assert.equal(sessions.length,0);
+  await press('room-voice');await wait('.picnic-game');
+  assert.match(await page.locator('.picnic-game').innerText(),/우산/);
+  await press('home');await wait('[data-do=start]');
+  await press('start');await wait('.voice-state');
+  await page.waitForFunction(()=>micStarts===2);
+  await press('home');await wait('[data-do=start]');
+  assert.equal(await page.evaluate(()=>micStops),2);
+  assert.deepEqual(failures,[]);
+  console.log('Three touch plays, wardrobe, recorded stories, five layouts, related and ordinary voice calls passed.');
+ }else if(familySetup){
   const form=page.locator('#family-form');
   await form.waitFor();
   const capture=async name=>{
@@ -319,7 +371,7 @@ try{
   assert.equal(await page.evaluate(()=>window.micStarts),0);
   assert.deepEqual(failures,[]);
   console.log('Settings footer verified',version,expected,'KST');
- }else{
+ }else if(!playroom){
  if(preschool){
   await page.waitForFunction(()=>window.greetings.length===1);
   assert.deepEqual(await page.evaluate(()=>window.greetings),['welcome-talky.m4a']);
