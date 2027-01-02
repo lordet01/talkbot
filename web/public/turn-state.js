@@ -9,9 +9,12 @@ export function advance(thread,result,sceneOf){
  const fresh=sceneOf(act);
  const prior=thread.scene||thread.held;
  const next={offers:thread.offers||[],avoid:thread.avoid||[]};
+ if(thread.storyMuted||result.muteStory||Object.hasOwn(result,'eraseStory'))next.storyMuted=true;
+ if(result.storyItem)next.storyItem=result.storyItem;
  if(thread.recalled||result.past)next.recalled=true;
  if(thread.noRecall||Object.hasOwn(result,'forget'))next.noRecall=true;
  if(result.dismiss)next.avoid=[...new Set([...next.avoid,result.dismiss])];
+ if(result.storyItem)return {...next,held:prior,color:thread.color,personal:true,talkOnly:thread.talkOnly};
  if(result.detour){
   return {...next,held:prior,color:thread.color,personal:true,talkOnly:thread.talkOnly};
  }

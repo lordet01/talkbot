@@ -1,5 +1,6 @@
 // A conversation-local invitation. The lesson stays English, but listening to
 // a model, speaking Korean or declining an invitation is never an English turn.
+import {storyTurn} from './story-memory.js';
 import {contextLine,contextTurn,invitesPlay} from './play-context.js';
 import {asksForHelp,bounces,handsOver,ideaLine,ideaRequest,leadDirection,pickIdea,playingIdea,undecided} from './play-ideas.js';
 import {themes,isTheme} from './interests.js';
@@ -548,6 +549,8 @@ export function landingTurn(line,text,cmd,recent=[],thread={},memory){
  // A request for a suggestion is not assent to a pending lesson. The last
  // child turn can refresh a free-chat subject, never a disowned one.
  const request=ideaRequest(text);
+ const story=(!cmd||['greet','next'].includes(cmd.action))&&storyTurn(line,text,request,thread,memory?.stories);
+ if(story)return story;
  const context=contextTurn(active,t,cmd,request,thread,memory);
  if(context?.demo)return {line:ideaLine('demo',context.demo),credit:false};
  if(context)return context;

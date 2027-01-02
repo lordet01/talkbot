@@ -17,7 +17,8 @@ const firstPlay=process.argv.includes('--first-play');
 const cafeReplay=process.argv.includes('--cafe-replay');
 const noisyStart=process.argv.includes('--noisy-start');
 const longMemory=process.argv.includes('--long-memory');
-const contextPlay=longMemory||process.argv.includes('--context');
+const storyMemory=process.argv.includes('--story-memory');
+const contextPlay=storyMemory||longMemory||process.argv.includes('--context');
 const quietLoop=noisyStart||process.argv.includes('--quiet-loop');
 const published=process.argv.includes('--published');
 const familySetup=process.argv.includes('--family');
@@ -26,13 +27,14 @@ const upgrade=process.argv.includes('--upgrade');
 const interests=process.argv.includes('--interests');
 const voices=process.argv.includes('--voices');
 const sessions=[];
-const origin='http://127.0.0.1:34926';
+const port=storyMemory?34927:34926;
+const origin='http://127.0.0.1:'+port;
 const env={PUBLIC_ORIGIN:origin,APP_RELEASE:upgrade?'vTest1':'',GOOGLE_CLIENT_ID:'123-test.apps.googleusercontent.com',OPENAI_API_KEY:'fixture'};
 if(buildInfo)Object.assign(env,{APP_RELEASE:'vExample1',APP_BUILT_AT:'2026-12-31T15:03:21Z'});
 const api=makeApp({env,verify:async()=> 'guardian-test',transport:async (url,options)=>{
  if(options.body)sessions.push(JSON.parse(options.body.get('session')));
  return new Response('v=0\r\n',{headers:{location:url+'/fixture'}});
-}}).listen(34926,'127.0.0.1');
+}}).listen(port,'127.0.0.1');
 await once(api,'listening');
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--disable-audio-input']});
 const android=process.argv.includes('--android');
@@ -379,9 +381,11 @@ try{
  if(contextPlay){
   assert.ok(preschool);
   await press('settings');
-  const choice=longMemory?'play-memory:multi':'play-memory:on';
+  const choice=storyMemory?'story-memory:on':longMemory?'play-memory:multi':'play-memory:on';
   await press(choice);
-  await wait('[data-do="'+choice+'"][aria-pressed="true"]');await press('close');
+  if(storyMemory)await wait('[data-do="story-memory:off"]');
+  else await wait('[data-do="'+choice+'"][aria-pressed="true"]');
+  await press('close');
  }
  const beforeStart=await page.evaluate(()=>window.clicks);
  await press('start');
@@ -412,6 +416,33 @@ try{
    assert.match(reply,expected);
    await page.locator('#voice-status').filter({hasText:'듣고 있어'}).waitFor({timeout:4000});
   };
+  if(storyMemory){
+   await speak('나 공룡 좋아해.',/공룡.*좋아/);
+   await speak('오늘 기차 탔어.',/기차.*탔/);
+   await press('home');await wait('[data-do=start]');
+   await press('settings');
+   await page.locator('[data-do="forget-story:like-dinosaur"]').waitFor({timeout:4000});
+   await wait('[data-do="forget-story:ride-train"]');
+   assert.equal(await page.locator('[data-do^="forget-story:"]').count(),2);
+   const clock=Date.now;
+   Date.now=()=>clock()+86400000;
+   await press('close');await press('start');
+   await page.locator('#voice-status').filter({hasText:'듣고 있어'}).waitFor({timeout:6000});
+   assert.doesNotMatch(await page.evaluate(()=>voiceLog.at(-1)),/기차|공룡/);
+   await speak('뭐 할까?',/어제.*기차.*탔/);
+   await speak('영어로 뭐야?',/train/i);
+   await speak('내가 뭐 좋아해?',/공룡.*좋아/);
+   await speak('나 이제 공룡 안 좋아해.',/멈출게/);
+   await press('home');await wait('[data-do=start]');
+   await press('settings');
+   await wait('[data-do="forget-story:ride-train"]');
+   assert.equal(await page.locator('[data-do^="forget-story:"]').count(),1);
+   await press('forget-story:ride-train');
+   await page.locator('[data-do="forget-story:ride-train"]').waitFor({state:'detached'});
+   await press('story-memory:off');await wait('[data-do="story-memory:on"]');
+   assert.deepEqual(failures,[]);
+   console.log('Independent free conversation consent, next-day voice recall, correction and erasure verified.');
+  }else{
   await speak('오늘은 뭘 할까? ',/기차/);
   await speak('아니 내가 칙칙 할래.',/네가 칙칙/);
   await speak('응.',/네가 먼저/);
@@ -477,6 +508,7 @@ try{
   assert.equal(await page.locator('.play-strip').count(),0);
   assert.deepEqual(failures,[]);
   console.log('Role continuity, both muted tracks, pause, resume, scoped bookmark and opt-out verified.');
+  }
   }
  }else if(quietLoop){
   assert.ok(preschool);

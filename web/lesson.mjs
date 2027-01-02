@@ -123,7 +123,7 @@ export async function turn(s,raw,generate) {
  }
  const recent=s.history.flatMap((item,i)=>item.role==='user'?
   [{child:item.content,teacher:s.history[i-1]?.role==='assistant'?s.history[i-1].content:''}]:[]);
- const warm=s.welcome&&landingTurn(view(s),text,cmd,recent,s.thread,s.memory);
+ const warm=s.welcome&&landingTurn(view(s),text,cmd,recent,s.thread,s.stories?.enabled?{...s.memory,stories:s.stories}:s.memory);
  const continuation=s.welcome&&switchScene(s.thread,cmd);
  if(warm)s.thread=advanceThread(s.thread,warm);
  else if(!continuation&&['restart','switch','stop','friend'].includes(action))s.thread={};
@@ -138,6 +138,8 @@ export async function turn(s,raw,generate) {
    // Retain the same 14 local exchanges as the microphone for story
    // recall. The model still receives only the six most recent messages.
    s.history=[...s.history,{role:'user',content:text},{role:'assistant',content:line.text}].slice(-28);
+   if(warm.note||warm.recall||warm.muteStory||Object.hasOwn(warm,'eraseStory'))
+    return {action:'welcome',skipBookmark:true,note:warm.note,recall:warm.recall,eraseStory:warm.eraseStory};
    if(warm.dismiss||Object.hasOwn(warm,'forget'))return {action:'welcome',dismiss:warm.dismiss,forget:warm.forget,skipBookmark:!warm.dismiss};
    return warm.credit?{action:'answer',count:true}:{action:'welcome',skipBookmark:!!(warm.assist||warm.resume)};
  }

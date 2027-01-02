@@ -306,7 +306,7 @@ document.addEventListener('fullscreenchange',()=>{if(panel==='displaySettings')r
 
 let study=null,unit=null,rev=null,guide='';
 let proposal=null,paused=false,recap=null,story=null,narrator=null,clarified=null;
-let thread={},sceneGameState=null,markSeq=0,voiceTurn=0;
+let thread={},sceneGameState=null,markSeq=0,storySeq=0,voiceTurn=0;
 let profile=null,line=null,heard='',problem='',busy=false,lock=false,sending=0,ready=null;
 const journal=makeHistory({api,profile:()=>profile,state:s,names:buddies,langs:languages,esc:t=>esc(t),btn,icon,toast,
  login:()=>openPanel('account'),expired:refreshAccount});
@@ -409,7 +409,7 @@ async function request(path,data){
  if(path!=='session'&&profile?.historyTag)data={tag:profile.historyTag,...data};
 
  const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),path==='play-memory'&&data.action==='read'?1400:21000);
+ const timer=setTimeout(()=>controller.abort(),path==='story-recall'||['story-memory','play-memory'].includes(path)&&data.action==='read'?1400:21000);
  try{
    const r=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Dorani':'web'},signal:controller.signal,
        body:JSON.stringify(data),keepalive:path==='realtime/close'||path==='history/append'});
@@ -841,7 +841,7 @@ function demonstratePlayCue(demo){
  draw();sayTeacher(line.text,false,false,'prompt');
 }
 function memoryView(){
- const m=profile?.memory;
+ const m=profile?.stories?.enabled?{...profile.memory,stories:profile.stories}:profile?.memory;
  return m?.mode==='multi'?{...m,preferred:profile.interests?.topics||[]}:m;
 }
 // Revalidate only before a cross-call reference, never on every word.
@@ -866,12 +866,44 @@ async function refreshMemory(owner){
   return false;
  }
 }
+async function refreshStories(owner){
+ const prior=owner.stories;
+ if(!prior)return;
+ try{
+  const {stories}=await api('story-memory',{action:'read',tag:owner.historyTag});
+  if(profile!==owner||owner.stories!==prior)return;
+  if(prior.version!==stories.version&&thread.storyItem)thread={storyMuted:true};
+  owner.stories=stories;
+  if(panel==='settings'&&JSON.stringify(stories)!==JSON.stringify(prior))renderPanel();
+ }catch(err){if(profile===owner&&err.message==='SESSION')refreshAccount()}
+}
 async function recallVoice(word,e,cmd){
  const owner=profile,call=Mic.id,turn=voiceTurn,was=line;
- if(!owner.memory?.enabled||unit||book.round||!welcoming(s)||busy)return false;
+ if(!owner.memory?.enabled&&!owner.stories?.enabled||unit||book.round||!welcoming(s)||busy)return false;
  const r=landingTurn(line,word,cmd,Mic.recent,thread,memoryView());
- if(!r?.past&&!Object.hasOwn(r||{},'forget')&&!(r?.resume&&/지난번/.test(r.line?.text)))return false;
  const current=()=>owner===profile&&call===Mic.id&&turn===voiceTurn&&was===line&&!document.hidden&&!panel&&!s.home;
+ if(r?.unavailable)return welcomeVoice(word,e,cmd,memoryView(),r);
+ if(r?.recall||r?.eraseStory){
+  const {version,revision,items}=owner.stories;
+  let ok=false;
+  try{
+   const base={version,revision,tag:owner.historyTag};
+   const res=r.recall?await api('story-recall',{...base,id:call,item:r.recall.id,auto:r.recall.auto,
+    told:items.find(x=>x.id===r.recall.id)?.told}):
+    e.voiceItem?await api('story-memory',{...base,action:'remove',id:r.eraseStory}):null;
+   if(!current())return true;
+   if(res&&owner.stories.version===version){
+    owner.stories=res.stories;ok=res.ok;
+    if(r.eraseStory)notifyTabs();
+   }
+  }catch(err){if(err.message==='SESSION'&&owner===profile)refreshAccount()}
+  if(!current())return true;
+  if(ok||r.eraseStory)return welcomeVoice(word,e,cmd,memoryView(),r);
+  // An offline, superseded or already used suggestion must not be narrated.
+  const fallback=r.recall.auto?null:{resume:true,muteStory:true,line:{text:'그건 잘 모르겠어. 지금 네 얘기를 듣고 있어.',ko:'',examples:[],landing:{stage:'chat',topic:'hello'}}};
+  return welcomeVoice(word,e,cmd,null,fallback);
+ }
+ if(!owner.memory?.enabled||!r?.past&&!Object.hasOwn(r||{},'forget')&&!(r?.resume&&/지난번/.test(r.line?.text)))return false;
  const fresh=await refreshMemory(owner);
  if(!current())return true;
  if(!fresh&&Object.hasOwn(r,'forget')){
@@ -887,9 +919,9 @@ async function recallVoice(word,e,cmd){
   }catch{if(owner===profile)await refreshMemory(owner)}
   if(!current())return true;
  }
- return welcomeVoice(word,e,cmd,fresh?memoryView():null);
+ return welcomeVoice(word,e,cmd,fresh?owner.memory:null);
 }
-function welcomeVoice(word,e,cmd,memory=memoryView()){
+function welcomeVoice(word,e,cmd,memory=memoryView(),checked=null){
  if(unit||book.round||busy||arithmetic(word,s.lang,line.math)||studyCommand(word,null)||
     /퀴즈|그림\s*찾|문제\s*내|quiz/i.test(word))return false;
  if(proposal&&lessonIntent(word,null,proposal)&&ideaRequest(word)!=='lead')return false;
@@ -904,7 +936,7 @@ function welcomeVoice(word,e,cmd,memory=memoryView()){
   draw();sayTeacher(line.text,false,false,'prompt');progress(false,null,'',undefined,next.landing||{stage});return true;
  }
  if(!welcoming(s))return false;
- const result=landingTurn(line,word,cmd,Mic.recent,thread,memory);
+ const result=checked||landingTurn(line,word,cmd,Mic.recent,thread,memory);
  if(!result)return false;
  proposal=null;recap=null;paused=false;
  stopAudio();guide='';spokenLine='';thinking=false;
@@ -928,10 +960,17 @@ function welcomeVoice(word,e,cmd,memory=memoryView()){
  setLine({...result.line,buddy:s.buddy,lang:result.line.samples?.length||result.credit?1:s.lang,clip:null,phase:'chat'});
  draw();face.react(line.landing?.stage==='rest'||line.landing?.stage==='easy'?'gentle':cueFor(word,line.text)||'joy');
  const next=line.landing;
+ const story=result.note&&e.voiceItem&&!e.local&&!e.uncertainStart&&!e.uncertainNumber&&
+  !prompt?.assisted&&!unit&&!book.round&&!picnicGame&&profile.stories?.enabled?
+  {...result.note,version:profile.stories.version,seq:++storySeq}:undefined;
  const answerId=result.credit?e.itemIds[0]:undefined;
  const spoken=line,call=Mic.id,turn=voiceTurn;
  sayTeacher(line.text,false,false,'guided').then(ok=>{
   if(ok&&call===Mic.id&&line===spoken&&turn===voiceTurn){
+   if(result.storyItem||result.muteStory||result.unavailable||Object.hasOwn(result,'eraseStory')){
+    progress(false,null,spoken.text,undefined,undefined,'chat',undefined,undefined,story);
+    return;
+   }
    progress(!!answerId,null,spoken.text,answerId,next,undefined,e.local||e.uncertainStart||result.assist||result.resume&&!result.dismiss?null:'voice',result.dismiss?{dismiss:result.dismiss}:{event:eventFor(next,word,'voice')});
    if(!e.local)offerBoard(spoken,call);
   }
@@ -1459,7 +1498,7 @@ function stopAudio(){
  playSeq++;audio.pause();face.clip(null);playing='';updatePlayer();paint();
 }
 let thinking=false,spokenLine='',switching=false,beforeSpeech=null,voiceCue=null;
-async function progress(completed=false,math=null,answer=spokenLine,answerId,landing,chatStage,source,proof){
+async function progress(completed=false,math=null,answer=spokenLine,answerId,landing,chatStage,source,proof,story){
  const id=Mic.id,owner=profile;
  if(!id)return;
  try{
@@ -1467,7 +1506,9 @@ async function progress(completed=false,math=null,answer=spokenLine,answerId,lan
   const multi=owner.memory?.mode==='multi';
   const bookmark=source&&owner.memory?.enabled&&(!multi||proof?.event||proof?.dismiss)?
    {version:owner.memory.version,source,seq:++markSeq,...(multi?{schema:1,revision:owner.memory.revision,...proof}:{})}:undefined;
-  const r=await api('realtime/progress',{id,answerId,bookmark,landing,chatStage,immersion:s.immersion,tag:owner.historyTag,buddy:s.buddy,lang:s.lang,completed,calculation,reply:(completed||chatStage)&&!math?answer:''});
+  const r=await api('realtime/progress',{id,answerId,bookmark,story,landing,chatStage,immersion:s.immersion,tag:owner.historyTag,buddy:s.buddy,lang:s.lang,completed,calculation,reply:(completed||chatStage)&&!math?answer:''});
+  if(profile===owner&&id===Mic.id&&r.stories&&owner.stories?.version===r.stories.version&&
+    r.stories.revision>=owner.stories.revision)owner.stories=r.stories;
   if(profile===owner&&id===Mic.id&&r.memory&&bookmark?.seq===markSeq&&owner.memory?.version===r.memory.version)owner.memory=r.memory;
   if(profile===owner&&Mic.id===id&&r.turns>=owner.turns){owner.turns=r.turns;updateBadge(r.growth)}
  }catch(e){if(Mic.id===id&&e.message==='SESSION'){stopVoice();toast('다시 로그인해 주세요.')}}
@@ -2096,7 +2137,7 @@ async function start(silent=false){
    if(!data||ticket!==sending||owner!==profile||panel)return;
    if(data.historyTag!==profile.historyTag){refreshAccount();return}
    profile.historyEnabled=data.historyEnabled;
-   thread={};markSeq=0;profile.memory=data.memory;
+   thread={};markSeq=0;storySeq=0;profile.memory=data.memory;profile.stories=data.stories;
    if(sceneOf(data.line.landing)){
     thread.scene=data.line.landing;
     if(greetedChild&&greetedChild===owner.activeProfile)data.line.text=data.line.text.replace(/^안녕! /,'');
@@ -2107,7 +2148,7 @@ async function start(silent=false){
    // The recorded bilingual welcome already greeted this child. Keep a
    // topic-specific opening, but don't immediately say hello a second time.
    if(greetedChild&&greetedChild===profile.activeProfile&&['start','returning'].includes(data.line.landing?.stage)){
-    const continuing=data.memory?.items?.some(x=>!x.paused);
+    const continuing=data.memory?.items?.some(x=>!x.paused)||data.stories?.items?.some(x=>x.told>0&&!x.paused&&!x.used);
     const visit=!continuing&&guided(data.line)&&nextWelcome(data.line.landing,activeChild()?.age,data.picnic?.stickers);
     data.line=visit?{...data.line,...visit,samples:[]}:
      {...data.line,text:continuing?'다시 만나서 반가워! 우리말로 편하게 놀자.':firstPlay(data.line.landing.stage,data.line.buddy)};
@@ -2243,7 +2284,7 @@ async function send(value,setting=false,observed=false){
  busy=true;problem='';paint();
  let replay=false;
  try{
-  const data=await api('turn',{text:value,memoryVersion:profile.memory?.version,followUp:line.followUp,tag:profile.historyTag});
+  const data=await api('turn',{text:value,storyVersion:profile.stories?.version,memoryVersion:profile.memory?.version,followUp:line.followUp,tag:profile.historyTag});
   if(ticket!==sending)return;
 
   if(data.action==='stop'){resetView();return}
@@ -2252,6 +2293,7 @@ async function send(value,setting=false,observed=false){
    journal.add('assistant',data.line.text,'text',data.line.ko);
   setLine(data.line);
   if(data.memory)profile.memory=data.memory;
+  if(data.stories)profile.stories=data.stories;
   profile.turns=data.turns;updateBadge(data.growth);
   if(['restart','safety','care','switch'].includes(data.action))thread={};
   if(sceneOf(line.landing))thread=advanceThread(thread,{line});
@@ -2509,6 +2551,29 @@ async function action(name,value){
    return changeProfile(profileMode==='edit'?'rename':'add',
      {id:profileTarget,name:values.get('name'),surname:values.get('surname'),englishName:values.get('englishName'),age:values.get('age')===''?null:Number(values.get('age')),avatar:Number(values.get('avatar'))});
   }
+  case 'forget-story':case 'story-memory':{
+   if(!profile?.loggedIn||panel!=='settings'||!profile.stories)return;
+   const owner=profile,{version,revision}=owner.stories;
+   const remove=name==='forget-story';
+   try{
+    const {stories}=await api('story-memory',{version,revision,action:remove?'remove':value,id:remove?value:undefined});
+    if(profile!==owner||owner.stories.version!==version)return;
+    owner.stories=stories;notifyTabs();
+    if(thread.storyItem&&!s.home){
+     stopVoice();stopAudio();
+     setLine({...entryLine(s.lang,s.buddy),lang:s.lang,buddy:s.buddy,phase:'chat',clip:null});
+     draw();
+    }
+    thread={};
+    if(panel==='settings')renderPanel();
+    toast(remove?'이 이야기만 지웠어요.':stories.enabled&&value==='on'?'다음 대화부터 기억할게요.':'이 아이의 자유 대화 기억을 지웠어요.');
+   }catch(err){
+    if(owner===profile&&err.message==='STORY_CHANGED'){await refreshStories(owner);toast('기억이 바뀌었어요. 다시 확인해 주세요.')}
+    else if(owner===profile&&err.message==='SESSION')refreshAccount();
+    else throw err;
+   }
+   return;
+  }
   case 'forget-scene':case 'play-memory':{
    if(!profile?.loggedIn||panel!=='settings'||!profile.memory)return;
    const owner=profile,prior=owner.memory;
@@ -2644,7 +2709,7 @@ async function action(name,value){
   }
   case 'friends':case 'soundSettings':case 'displaySettings':
   case 'install':case 'settings':case 'help':case 'account':case 'eraseConfirm':
-   openPanel(name);if(name==='settings'&&profile?.memory)refreshMemory(profile);break;
+   openPanel(name);if(name==='settings'&&profile?.memory){refreshMemory(profile);refreshStories(profile)}break;
   case 'retry-login':ready=connect();await ready;openEntry();break;
   case 'social':{
    if(loginPending||!profile?.auth?.providers?.includes(value)||profile.loggedIn)return;
@@ -2778,7 +2843,7 @@ function rest(){resumeMic=false;journal.onHide();stopVoice();stopAudio()}
 // the device without replacing a live lesson or reopening Google sign-in.
 async function resumePage(){
  const owner=profile;
- if(owner?.loggedIn&&owner.memory)await refreshMemory(owner);
+ if(owner?.loggedIn&&owner.memory)await Promise.all([refreshMemory(owner),refreshStories(owner)]);
  if(owner!==profile)return;
  if(owner?.loggedIn&&Date.now()-lastCheck>=86400000){
   try{

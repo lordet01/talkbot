@@ -143,7 +143,7 @@ function serve(req,res,path,officialSite,release,builtAt){
    return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'">'+buildMeta+'</head>')
     .replace(/(src|href)="([^"]+\.(?:js|css|woff2)|\/media\/Things\.png)"/g,'$1="$2?v='+release+'"'));
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|play-painting\.js|(?:guide|growth|profiles|records|settings|playroom)\.(?:js|css)|profile-command\.js|touch-play\.js|picture-art\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|play-ideas\.js|play-context\.js|play-recall\.js|turn-(?:state|policy)\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|play-painting\.js|(?:guide|growth|profiles|records|settings|playroom)\.(?:js|css)|profile-command\.js|touch-play\.js|picture-art\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|play-ideas\.js|play-context\.js|play-recall\.js|story-memory\.js|turn-(?:state|policy)\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -216,7 +216,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
    const now=Date.now();
    for(const [k,v] of conversations)if(now-v.at>900000)conversations.delete(k);
    for(const [k,v] of limits)if(v.until<now)limits.delete(k);
-   users.memory.prune(now);users.rewards.prune(now);social.prune();
+   users.memory.prune(now);users.stories.prune(now);users.rewards.prune(now);social.prune();
  },60000).unref();
  function limit(key,max){
    const now=Date.now();
@@ -243,7 +243,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
  }
  function profile(u){
   return {loggedIn:!!u.learner,loginRequired,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,lang:u.lang,buddy:u.buddy,voice:rtc.enabled&&!!auth,auth,
-      ...registry(u),welcomes:u.learner?welcomes:undefined,memory:users.memory.read(u.learner),interests:u.learner?users.interests.read(u.learner):null,
+      ...registry(u),welcomes:u.learner?welcomes:undefined,memory:users.memory.read(u.learner),stories:users.stories.read(u.learner),interests:u.learner?users.interests.read(u.learner):null,
       historyEnabled:users.history.enabled(u.learner),historyTag:historyTag(u),
       nonce:!u.learner&&auth?users.challenge(u.id):null};
  }
@@ -433,6 +433,19 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
     users.save(u,{lang:u.lang,buddy:data.buddy},0);
     return send({buddy:data.buddy});
   }
+  if(path==='/api/story-memory'){
+   if(!u.learner)throw failure(403,'LOGIN');
+   if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   if(data.action==='read')return send({stories:users.stories.read(u.learner)});
+   const stories=users.stories.configure(u.learner,data);
+   for(const [id,c] of conversations){
+    if(c.owner!==u.learner)continue;
+    if(id===u.id)c.storyConsent=stories.version;
+    c.state.stories=null;
+    if(c.state.thread.storyItem)c.state.thread={storyMuted:true};
+   }
+   return send({stories});
+  }
   if(path==='/api/play-memory'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -453,10 +466,11 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
    rtc.close(u);
    const state=begin({...u,welcome:true});
    const memory=state.memory=users.memory.read(u.learner);
-   const continuing=memory?.mode==='multi'&&memory.items.some(x=>!x.paused);
+   const stories=users.stories.read(u.learner);
+   const continuing=memory?.mode==='multi'&&memory.items.some(x=>!x.paused)||stories?.items.some(x=>x.told>0&&!x.used&&!x.paused);
    const topic=!continuing&&u.lang<=1&&users.interests.next(u.learner);
    if(topic)state.reply=landingLine('interest',topic,u.buddy);
-   else if(u.lang<=1&&memory?.key){
+   else if(!continuing&&u.lang<=1&&memory?.key){
     const continuation=resumeLine(memory,true);
     if(continuation)state.reply={...continuation,text:'안녕! '+continuation.text};
    }
@@ -472,8 +486,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
    const p=tune(u,saved);
    state.english=coach(p);
    const record=users.history.begin();
-   conversations.set(u.id,{state,rev,started:lastStart,seq:0,consent:memory?.version,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0});
-   return send({line:voiceView(state),memory,support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
+   conversations.set(u.id,{state,rev,started:lastStart,seq:0,storySeq:0,storyConsent:stories?.version,consent:memory?.version,owner:u.learner,at:Date.now(),...record,worksheetId:record.journal,lastRound:0});
+   return send({line:voiceView(state),memory,stories,support:preferences(u,p),recordings,turns:u.turns,growth:badge(u),picnic:u.learner?users.rewards.read(u.learner):null,...record,rev,study:summary(p),historyTag:historyTag(u),historyEnabled:users.history.enabled(u.learner)});
   }
   if(path==='/api/picnic/preferences'){
    if(!u.learner)throw failure(403,'LOGIN');
@@ -482,6 +496,12 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
   }
   const chat=conversations.get(u.id);
   if(!chat||chat.owner!==u.learner||Date.now()-chat.at>900000)throw failure(409,'RESTART');
+  if(path==='/api/story-recall'){
+   if(!u.learner||data.tag!==historyTag(u))throw failure(401,'SESSION');
+   if(!rtc.active(u,data.id))throw failure(403,'PARENT');
+   const ok=chat.storyConsent===data.version&&users.stories.recall(u.learner,{...data,id:data.item});
+   return send({ok,stories:users.stories.read(u.learner)});
+  }
   if(path==='/api/picnic/interest'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -623,9 +643,17 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
     }
     if(!data.landing&&typeof data.immersion==='boolean')state.immersion=lang===1&&data.immersion;
     state.lang=lang;state.buddy=buddy;
+    let stories;
+    const note=data.story;
+    if(note&&data.tag===historyTag(u)&&note.version===chat.storyConsent&&lang<=1&&
+       !data.immersion&&!data.calculation&&!data.landing&&!count&&data.chatStage==='chat'&&
+       Number.isSafeInteger(note.seq)&&note.seq>chat.storySeq){
+     stories=users.stories.record(u.learner,chat.storyConsent,chat.started,note.seq,note);
+     if(stories)chat.storySeq=note.seq;
+    }
     users.credit(u,pair?'talk':null,()=>users.save(u,state,count));
     if(pair)chat.answers.add(data.answerId);
-    return send({turns:u.turns+count,growth:badge(u),memory});
+    return send({turns:u.turns+count,growth:badge(u),memory,stories});
   }
   if(path!=='/api/turn')throw failure(404,'NOT_FOUND');
   if(data.tag!==undefined&&data.tag!==historyTag(u))throw failure(401,'SESSION');
@@ -637,6 +665,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
     const state=structuredClone(chat.state);
     state.memory=users.memory.read(u.learner);
     if(state.memory?.mode==='multi')state.memory.preferred=users.interests.read(u.learner).topics;
+    state.stories=users.stories.read(u.learner);
+    if(data.tag!==historyTag(u)||data.storyVersion!==chat.storyConsent||state.stories?.version!==chat.storyConsent)state.stories=null;
     const learned=users.support.read(u);
     if(learned)state.english={...state.english,level:learned.level};
     chat.task=null;
@@ -652,6 +682,22 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
        try{return await model(...args)}finally{activeLLM--}
     });
     if(conversations.get(u.id)!==chat)throw failure(409,'RESTART');
+    let stories;
+    if(state.stories?.enabled){
+     const {version,revision,items}=state.stories;
+     if(result.note)stories=users.stories.record(u.learner,version,chat.started,++chat.storySeq,result.note);
+     if(result.recall){
+      const {id,auto}=result.recall;
+      const told=items.find(x=>x.id===id)?.told;
+      if(!users.stories.recall(u.learner,{version,revision,id,auto,told}))throw failure(409,'STORY_CHANGED');
+      stories=users.stories.read(u.learner);
+     }
+     if(result.eraseStory){
+      stories=users.stories.configure(u.learner,{version,revision,action:'remove',id:result.eraseStory});
+      chat.storyConsent=stories.version;
+     }
+    }
+    state.stories=null;
     // Never store a worry. Remove a bookmark for an explicitly feared game.
     const fear=result.action==='care'&&/무서|무섭/.test(text)&&
       sceneOf({stage:state.memory?.beat,topic:state.memory?.key})?.card;
@@ -678,7 +724,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
     const count=result.count?1:0;
     const kind=count&&state.lang===1&&result.action==='answer'?'talk':null;
     users.credit(u,kind,()=>users.save(u,state,count));
-    return send({line:voiceView(state),memory:memory||undefined,action:result.action,turns:u.turns+count,growth:badge(u),
+    return send({line:voiceView(state),memory:memory||undefined,stories,action:result.action,turns:u.turns+count,growth:badge(u),
        heard:result.action==='safety'?'':text.trim()});
   }finally{inFlight.delete(u.id)}
  }
