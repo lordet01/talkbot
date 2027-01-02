@@ -1,3 +1,4 @@
+import {recollect} from './play-recall.js';
 import {advance,describe} from './turn-state.js';
 import {continueScene,personalStory,helpBeat,leadBeat} from './turn-policy.js';
 import {pictureArt} from './picture-art.js';
@@ -126,6 +127,9 @@ const remarks={
  different:'그 놀이는 쉬자. 이번엔 빗방울 소리야. 톡톡!',
  rain:'빗방울이 손바닥에 톡! 손가락으로 살짝 두드려 봐.',
  skipTrain:'오늘은 기차를 쉬자. 고양이가 살금살금 다가와!',
+ familiar:'안녕! 다시 만나서 기뻐. 우리 같이 놀자!',
+ noMoreRecall:'알겠어. 그 이야기는 여기서 멈출게.',
+ unknownRole:'그때 역할은 잘 모르겠어. 오늘은 내가 먼저 손을 번쩍 들어 볼게!',
  noRecall:'어디까지 했는지 잘 모르겠어. 새 이야기로 시작해도 돼.',
  redTrain:'빨간 기차가 갖고 싶구나. A red train!',
  blueTrain:'파란 기차가 갖고 싶구나. A blue train!'
@@ -260,6 +264,12 @@ export function contextTurn(active,raw,cmd,request,thread={},memory){
  const bus=scene?.card==='dinosaur';
  const role=focus.replace(/^(?:이제|이번에는|그럼|오늘은)/,'')
   .replace(/^(?:내가|나는|난)(?:기사님?|손님|칙칙|폭폭)(?:이)?아니야(?:나는|내가|난)?(?=기사|손님|칙칙|폭폭)/,'내가');
+ if(/^(?:우리)?아까(?:우리|같이)?(?:하던|했던|놀던)(?:거|놀이|게임|이야기)$/.test(t)){
+  const line=resumeScene(thread);
+  return line?{line,credit:false,resume:true}:say('noRecall');
+ }
+ const remembered=recollect(t,request,active,thread,memory,contextLine);
+ if(remembered)return remembered;
  const quit=skip.test(focus.replace(/^(?:나|난|나는|그거|이제|그냥|지금은)+/,''));
  if(/^(?:(?:우리|나|난|나는|오늘은|이제|그냥|지금은|지금)|(?:게임|퀴즈|놀이)(?:은|는|를)?(?:안하고|말고|없이))*(?:얘기|이야기|대화)만(?:하고싶어|할래|해|하자)(?:요)?$/.test(t))return say('chatOnly');
  if(/^(?:잠깐만?|잠시만)(?:엄마|아빠)(?:한테|에게)?보여(?:줄래|주고올게|줄게)$/.test(t))

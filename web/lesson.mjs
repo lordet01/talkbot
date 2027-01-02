@@ -138,6 +138,7 @@ export async function turn(s,raw,generate) {
    // Retain the same 14 local exchanges as the microphone for story
    // recall. The model still receives only the six most recent messages.
    s.history=[...s.history,{role:'user',content:text},{role:'assistant',content:line.text}].slice(-28);
+   if(warm.dismiss||Object.hasOwn(warm,'forget'))return {action:'welcome',dismiss:warm.dismiss,forget:warm.forget,skipBookmark:!warm.dismiss};
    return warm.credit?{action:'answer',count:true}:{action:'welcome',skipBookmark:!!(warm.assist||warm.resume)};
  }
  if(cmd?.buddy!=null)s.buddy=cmd.buddy;

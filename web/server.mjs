@@ -9,6 +9,7 @@ import { extname } from 'node:path';
 import {socialLogin,firebaseHelper} from './social.mjs';
 import { loginConfig, accounts, verifyGoogle, digest } from './auth.mjs';
 import {raster,recognize,suggest} from './interests.mjs';
+import {eventFor} from './public/play-recall.js';
 import {resumeLine,sceneOf} from './public/play-context.js';
 import {entryLine,landingLine} from './public/landing.js';
 import { begin, view, turn, generate, useCalculation } from './lesson.mjs';
@@ -142,7 +143,7 @@ function serve(req,res,path,officialSite,release,builtAt){
    return res.end(page.replace('</head>','<meta name="talkyday-release" content="'+release+'">'+buildMeta+'</head>')
     .replace(/(src|href)="([^"]+\.(?:js|css|woff2)|\/media\/Things\.png)"/g,'$1="$2?v='+release+'"'));
  }
- const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|touch-play\.js|picture-art\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|play-ideas\.js|play-context\.js|turn-(?:state|policy)\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
+ const live=/^\/(story-audio\/[a-z0-9-]+\.m4a|(?:guide|growth|profiles|records|settings)\.(?:js|css)|profile-command\.js|touch-play\.js|picture-art\.js|picnic\.js|picnic-games\.js|letters\.js|break\.js|picnic-scenes\.jpg|coaching\.js|answer-bank\.js|chat-examples\.js|spoken-card\.js|spoken-help\.js|landing\.js|play-ideas\.js|play-context\.js|play-recall\.js|turn-(?:state|policy)\.js|interests\.js|interest-card\.js|voice-lesson\.js|study\.(?:js|css)|articulation\.js|poses\.js|face\.js|head\.js|reactions\.js|arithmetic\.js|mic\.js|phone-audio\.js|speech-gate\.js|mic-front\.js|speech-(?:bands|decoder|lexicon|repair)\.js|safety\.js|worksheet\.js|history\.js|live\.js|live\.css|tablet\.css|install\.js|friends\.js|talky\.(?:webp|ttf)|icon-(?:180|192|512|maskable)\.png|icon\.svg|app\.webmanifest)$/.test(path);
  if(!live&&!/^\/(style\.css|responsive\.css|speech\.js|media\/[a-zA-Z0-9-]+\.(?:png|m4a)|fonts\/[a-zA-Z0-9-]+\.(?:ttf|woff2|txt))$/.test(path))throw failure(404,'NOT_FOUND');
  const url=new URL(path.slice(1),live?client:dist);
  if(!existsSync(url))throw failure(404,'NOT_FOUND');
@@ -435,10 +436,14 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
   if(path==='/api/play-memory'){
    if(!u.learner)throw failure(403,'LOGIN');
    if(data.tag!==historyTag(u))throw failure(401,'SESSION');
+   if(data.action==='read')return send({memory:users.memory.read(u.learner)});
    const memory=users.memory.configure(u.learner,data);
    for(const [id,conversation] of conversations){
     if(conversation.owner!==u.learner)continue;
     conversation.state.memory=memory;
+    conversation.state.thread={noRecall:true};
+    if(conversation.state.reply?.landing&&sceneOf(conversation.state.reply.landing))
+     conversation.state.reply=entryLine(conversation.state.lang,conversation.state.buddy);
     // An old tab cannot reinstate a deleted scene after re-enabling.
     if(id===u.id)conversation.consent=memory.version;
    }
@@ -448,13 +453,14 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
    rtc.close(u);
    const state=begin({...u,welcome:true});
    const memory=state.memory=users.memory.read(u.learner);
-   const topic=u.lang<=1&&users.interests.next(u.learner);
+   const continuing=memory?.mode==='multi'&&memory.items.some(x=>!x.paused);
+   const topic=!continuing&&u.lang<=1&&users.interests.next(u.learner);
    if(topic)state.reply=landingLine('interest',topic,u.buddy);
    else if(u.lang<=1&&memory?.key){
     const continuation=resumeLine(memory,true);
     if(continuation)state.reply={...continuation,text:'안녕! '+continuation.text};
    }
-   else if(u.lang<=1){
+   else if(!continuing&&u.lang<=1){
     const familiar=users.rewards.familiar(u.learner);
     // Guardian-selected topics and a confirmed bookmark come first.
     // A repeated category is an invitation, never a claimed preference.
@@ -587,7 +593,7 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
       if(mark&&mark.version===chat.consent&&data.tag===historyTag(u)&&
          ['voice','touch'].includes(mark.source)&&Number.isSafeInteger(mark.seq)&&mark.seq>chat.seq){
        chat.seq=mark.seq;
-       memory=users.memory.record(u.learner,chat.consent,next.landing,chat.started,chat.seq,mark.source);
+       memory=users.memory.record(u.learner,chat.consent,next.landing,chat.started,chat.seq,mark.source,Date.now(),mark);
        if(memory)state.memory=memory;
       }
       const picnic=stage==='picnic';
@@ -629,6 +635,8 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
     if(typeof text!=='string'||!text.trim()||text.length>200)throw failure(400,'TEXT');
     if(conversations.get(u.id)!==chat)throw failure(409,'RESTART');
     const state=structuredClone(chat.state);
+    state.memory=users.memory.read(u.learner);
+    if(state.memory?.mode==='multi')state.memory.preferred=users.interests.read(u.learner).topics;
     const learned=users.support.read(u);
     if(learned)state.english={...state.english,level:learned.level};
     chat.task=null;
@@ -648,7 +656,20 @@ export function makeApp({env=process.env,model=generate,verify=verifyGoogle,iden
     const fear=result.action==='care'&&/무서|무섭/.test(text)&&
       sceneOf({stage:state.memory?.beat,topic:state.memory?.key})?.card;
     const forget=fear&&({train:/기차/,dog:/강아지/,dinosaur:/공룡|버스/})[fear]?.test(text);
-    const memory=(result.action==='welcome'&&!result.skipBookmark||forget)&&data.tag===historyTag(u)&&state.memory?.enabled&&
+    let memory;
+    const current=state.memory;
+    if(current?.mode==='multi'){
+     if(data.tag===historyTag(u)&&current.version===chat.consent&&data.memoryVersion===current.version){
+      if(result.forget&&current.items.some(x=>x.id===result.forget)){
+       memory=users.memory.configure(u.learner,{action:'remove',id:result.forget,version:current.version,revision:current.revision});
+       chat.consent=memory.version;
+      }else if(result.action==='welcome'&&!result.skipBookmark){
+       const event=eventFor(state.reply?.landing,text,'text');
+       if(event||result.dismiss)memory=users.memory.record(u.learner,chat.consent,state.reply.landing,chat.started,++chat.seq,'text',
+        Date.now(),{schema:1,revision:current.revision,event,dismiss:result.dismiss});
+      }
+     }
+    }else memory=(result.action==='welcome'&&!result.skipBookmark||forget)&&data.tag===historyTag(u)&&state.memory?.enabled&&
       state.memory.version===chat.consent&&users.memory.record(u.learner,chat.consent,
        forget?{stage:'rest'}:state.reply?.landing,chat.started,++chat.seq,'text');
     state.memory=users.memory.read(u.learner);

@@ -1,3 +1,4 @@
+import {titles,roles,detailOf,colorOf} from './play-recall.js';
 import {sceneTitle} from './play-context.js';
 import {profileFace} from './profiles.js';
 
@@ -47,9 +48,19 @@ export function parentSettings({profile,child,friend,buddy,install,chatting,btn,
  const when=memory?.age===0?'오늘':memory?.age===1?'어제':memory?.age+'일 전';
  const how=memory?.source==='touch'?'화면을 눌러서':memory?.source==='voice'?'목소리로':'글로';
  const note=['act-stop','act-listenStop'].includes(memory?.beat)?' 버스를 멈췄어요. 장난감 자동차로도 Stop! 해 보세요.':' 함께 놀았어요.';
- const bookmark=memory?row('play-memory:'+(memory.enabled?'off':'on'),'book','지난 놀이 이어 가기','',
-   memory.enabled?'마지막 놀이와 역할을 14일간 기억해요. 끄면 바로 지워요.':'이 아이의 마지막 놀이와 역할만 14일간 기억해요. 대화 원문은 따로 저장하지 않아요.',memory.enabled)+
-   (saved?row('play-memory:clear','heart',esc(saved),'지우기',when+' '+how+note):''):'';
+ const multi=memory?.mode==='multi';
+ const mode=(value,title,note,selected)=>btn('play-memory:'+value,
+   '<span class="pref-label">'+title+'<small>'+note+'</small></span><span class="memory-dot" aria-hidden="true"></span>',
+   'pref-row memory-choice','aria-pressed="'+selected+'"');
+ const bookmark=memory?group(esc(child?.name||'현재 아이')+' · 지난 놀이',
+  mode('off','기억 안 함',memory.enabled?'끄면 이 아이의 놀이 기억을 모두 지워요.':'다음 만남에 지난 놀이를 꺼내지 않아요.',!memory.enabled)+
+  mode('on','최근 한 놀이 · 14일',multi?'14일 안의 최근 한 건만 남기고 나머지는 지워요.':'마지막으로 한 놀이를 이어 가요.',memory.enabled&&!multi)+
+  mode('multi','여러 놀이 · 최대 3개 · 30일','놀이에서 정한 역할과 색, 마지막 행동을 기억해요.',multi)+
+  (saved?row('play-memory:clear','heart',esc(saved),'지우기',when+' '+how+note):'')+
+  (multi?memory.items.map(x=>row('forget-scene:'+x.id,'book',esc(titles[x.id]),'지우기',
+    esc([x.role&&roles[x.role]+' 역할',colorOf(x),detailOf(x),x.paused&&'오늘은 쉬기',x.remaining+'일 남음'].filter(Boolean).join(' · ')))).join('')+
+    (memory.items.length?row('play-memory:clear','heart','놀이 기억 모두 지우기','','기억 설정은 그대로 유지해요.'):''):'')+
+  '<p class="memory-note">놀이 기억에 대화 원문은 저장하지 않아요. 대화 기록, 관심사와 학습 진도는 따로 관리해요.</p>'):'';
  return '<div class="settings-view parent-menu">'+intro+
   group('학습과 기록',
    (signed?row('letters','letter','토키의 하루 편지'):'')+
@@ -60,9 +71,9 @@ export function parentSettings({profile,child,friend,buddy,install,chatting,btn,
    row('friends','face','이야기 친구','<span class="pref-portrait sheet pos'+buddy+'"></span>'+esc(friend))+
    (signed?row('interests','photo','우리 아이 관심사',profile.interests?.topics?.length?profile.interests.topics.length+'개':'','유튜브 스크린샷으로 첫 대화 주제를 골라요.'):'')+
    (signed?row('personal','heart','대화에서 놀이 추천','',personal?'최근 30일 중 이틀 이상 좋아한다고 한 주제로 대화를 시작해요. 끄면 이 주제를 지워요.':'좋아한다고 말한 주제를 30일간 기억해요.',personal):'')+
-   bookmark+row('soundSettings','sound','소리와 쉬는 시간')+
+   row('soundSettings','sound','소리와 쉬는 시간')+
    row('displaySettings','screen','화면 꾸미기'))+
-  group('이용 안내',account+row('help','help','말로 바꾸는 방법')+
+  bookmark+group('이용 안내',account+row('help','help','말로 바꾸는 방법')+
    (install?row('install','install','홈 화면에 추가'):''))
   +buildInfo(release,builtAt,esc)+'</div>';
 }

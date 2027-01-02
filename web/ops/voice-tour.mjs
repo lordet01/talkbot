@@ -15,7 +15,8 @@ const transitions=process.argv.includes('--transitions');
 const firstPlay=process.argv.includes('--first-play');
 const cafeReplay=process.argv.includes('--cafe-replay');
 const noisyStart=process.argv.includes('--noisy-start');
-const contextPlay=process.argv.includes('--context');
+const longMemory=process.argv.includes('--long-memory');
+const contextPlay=longMemory||process.argv.includes('--context');
 const quietLoop=noisyStart||process.argv.includes('--quiet-loop');
 const published=process.argv.includes('--published');
 const familySetup=process.argv.includes('--family');
@@ -325,8 +326,10 @@ try{
  }
  if(contextPlay){
   assert.ok(preschool);
-  await press('settings');await press('play-memory:on');
-  await wait('[data-do="play-memory:off"]');await press('close');
+  await press('settings');
+  const choice=longMemory?'play-memory:multi':'play-memory:on';
+  await press(choice);
+  await wait('[data-do="'+choice+'"][aria-pressed="true"]');await press('close');
  }
  const beforeStart=await page.evaluate(()=>window.clicks);
  await press('start');
@@ -391,6 +394,29 @@ try{
   assert.equal(await page.evaluate(()=>micStarts),1);
   await press('home');await wait('[data-do=start]');
   await press('settings');await wait('[data-do="play-memory:clear"]');
+  if(longMemory){
+   await wait('[data-do="forget-scene:train"]');
+   assert.match(await page.locator('[data-do="forget-scene:dinosaur"]').innerText(),/기사님 역할.*버스 정지/);
+   assert.match(await page.locator('[data-do="forget-scene:train"]').innerText(),/칙칙 역할.*터널 통과/);
+   // Shift the local fixture's calendar only. Never change the device clock.
+   const originalNow=Date.now;
+   Date.now=()=>originalNow()+86400000;
+   await press('close');await press('start');
+   await page.locator('#voice-status').filter({hasText:'듣고 있어'}).waitFor({timeout:6000});
+   assert.doesNotMatch(await page.evaluate(()=>voiceLog.at(-1)),/기차|기사님/);
+   await speak('뭐 할까?',/어제.*버스.*기사님.*멈췄/);
+   await speak('어제 기차 놀이 기억나?',/기차.*칙칙.*터널/);
+   await speak('칙칙!',/다리/);
+   await press('home');await wait('[data-do=start]');
+   await press('settings');await press('forget-scene:dinosaur');
+   await page.locator('[data-do="forget-scene:dinosaur"]').waitFor({state:'detached'});
+   await wait('[data-do="forget-scene:train"]');
+   await press('play-memory:off');
+   await wait('[data-do="play-memory:off"][aria-pressed="true"]');
+   assert.equal(await page.locator('[data-do^="forget-scene:"]').count(),0);
+   assert.deepEqual(failures,[]);
+   console.log('Next-day multi-scene recall, tap/voice, selective removal and opt-out verified.');
+  }else{
   assert.match(await page.locator('.parent-menu').innerText(),/공룡 버스.*아이가 기사/);
   await press('close');await press('start');
   await page.waitForFunction(()=>voiceLog.at(-1).includes('기사님'),null,{timeout:6000});
@@ -399,6 +425,7 @@ try{
   assert.equal(await page.locator('.play-strip').count(),0);
   assert.deepEqual(failures,[]);
   console.log('Role continuity, both muted tracks, pause, resume, scoped bookmark and opt-out verified.');
+  }
  }else if(quietLoop){
   assert.ok(preschool);
   const tracks=()=>page.evaluate(()=>[capture.enabled,rtcTrack.enabled]);

@@ -1,6 +1,7 @@
 import {advanceThread,pauseScene,sceneHint,switchScene,touchRecap,sceneOf,sceneAction,contextLine,pictureScene} from './play-context.js';
 import {initialSupport,adjustSupport,evidence,difficulty,picnicNext} from './coaching.js';
 import {ideaRequest,playingIdea,nextWelcome} from './play-ideas.js';
+import {eventFor} from './play-recall.js';
 import {englishConversation,entryLine,welcoming,guided,landingLine,landingTurn,openingHint,firstPlay,modelCurrentPlay,repairQuestion,resting,spokenPrompt,tutorCommand} from './landing.js';
 import {guideFor,renderGuide,sampleRequest,exampleClip,tracking} from './guide.js';
 import {TALKY,friends as roster} from './friends.js';
@@ -375,7 +376,7 @@ async function request(path,data){
  if(path!=='session'&&profile?.historyTag)data={tag:profile.historyTag,...data};
 
  const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),21000);
+ const timer=setTimeout(()=>controller.abort(),path==='play-memory'&&data.action==='read'?1400:21000);
  try{
    const r=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Dorani':'web'},signal:controller.signal,
        body:JSON.stringify(data),keepalive:path==='realtime/close'||path==='history/append'});
@@ -806,7 +807,56 @@ function demonstratePlayCue(demo){
  clarified=line.landing;
  draw();sayTeacher(line.text,false,false,'prompt');
 }
-function welcomeVoice(word,e,cmd){
+function memoryView(){
+ const m=profile?.memory;
+ return m?.mode==='multi'?{...m,preferred:profile.interests?.topics||[]}:m;
+}
+// Revalidate only before a cross-call reference, never on every word.
+// Discard the pending reply if the speaker, call, consent or turn changed.
+async function refreshMemory(owner){
+ const prior=owner.memory;
+ try{
+  const {memory}=await api('play-memory',{action:'read',tag:owner.historyTag});
+  if(owner!==profile||prior!==owner.memory)return false;
+  if(prior.version===memory.version&&JSON.stringify(prior)===JSON.stringify(memory))return true;
+  owner.memory=memory;
+  if(prior.version!==memory.version){
+   thread={noRecall:true};
+   if(!s.home&&sceneOf(line?.landing))setLine({...entryLine(s.lang,s.buddy),lang:s.lang,buddy:s.buddy,phase:'chat',clip:null});
+   if(panel==='settings')renderPanel();
+   return false;
+  }
+  if(panel==='settings')renderPanel();
+  return true;
+ }catch(err){
+  if(profile===owner&&err.message==='SESSION')refreshAccount();
+  return false;
+ }
+}
+async function recallVoice(word,e,cmd){
+ const owner=profile,call=Mic.id,turn=voiceTurn,was=line;
+ if(!owner.memory?.enabled||unit||book.round||!welcoming(s)||busy)return false;
+ const r=landingTurn(line,word,cmd,Mic.recent,thread,memoryView());
+ if(!r?.past&&!Object.hasOwn(r||{},'forget')&&!(r?.resume&&/지난번/.test(r.line?.text)))return false;
+ const current=()=>owner===profile&&call===Mic.id&&turn===voiceTurn&&was===line&&!document.hidden&&!panel&&!s.home;
+ const fresh=await refreshMemory(owner);
+ if(!current())return true;
+ if(!fresh&&Object.hasOwn(r,'forget')){
+  // No stale deletion on network failure. Still honour the request to
+  // stop recalling the scene in this call without forwarding it to a model.
+  return welcomeVoice(word,e,cmd,{enabled:true,mode:'multi',items:[]});
+ }
+ if(fresh&&r.forget&&owner.memory.items?.some(x=>x.id===r.forget)){
+  const {version,revision}=owner.memory;
+  try{
+   const data=await api('play-memory',{version,revision,action:'remove',id:r.forget,tag:owner.historyTag});
+   if(owner===profile){owner.memory=data.memory;notifyTabs()}
+  }catch{if(owner===profile)await refreshMemory(owner)}
+  if(!current())return true;
+ }
+ return welcomeVoice(word,e,cmd,fresh?memoryView():null);
+}
+function welcomeVoice(word,e,cmd,memory=memoryView()){
  if(unit||book.round||busy||arithmetic(word,s.lang,line.math)||studyCommand(word,null)||
     /퀴즈|그림\s*찾|문제\s*내|quiz/i.test(word))return false;
  if(proposal&&lessonIntent(word,null,proposal)&&ideaRequest(word)!=='lead')return false;
@@ -821,7 +871,7 @@ function welcomeVoice(word,e,cmd){
   draw();sayTeacher(line.text,false,false,'prompt');progress(false,null,'',undefined,next.landing||{stage});return true;
  }
  if(!welcoming(s))return false;
- const result=landingTurn(line,word,cmd,Mic.recent,thread,profile.memory);
+ const result=landingTurn(line,word,cmd,Mic.recent,thread,memory);
  if(!result)return false;
  proposal=null;recap=null;paused=false;
  stopAudio();guide='';spokenLine='';thinking=false;
@@ -849,7 +899,7 @@ function welcomeVoice(word,e,cmd){
  const spoken=line,call=Mic.id,turn=voiceTurn;
  sayTeacher(line.text,false,false,'guided').then(ok=>{
   if(ok&&call===Mic.id&&line===spoken&&turn===voiceTurn){
-   progress(!!answerId,null,spoken.text,answerId,next,undefined,e.local||e.uncertainStart||result.assist||result.resume?null:'voice');
+   progress(!!answerId,null,spoken.text,answerId,next,undefined,e.local||e.uncertainStart||result.assist||result.resume&&!result.dismiss?null:'voice',result.dismiss?{dismiss:result.dismiss}:{event:eventFor(next,word,'voice')});
    if(!e.local)offerBoard(spoken,call);
   }
  });
@@ -1138,7 +1188,7 @@ function touchScene(){
  if(pictureSounds())boardEffects.play(action[1]==='책장 넘기기'?'flip':'soft');
  // Purely local feedback. Synchronize the bookmark without starting
  // a model response or counting the action as an English answer.
- progress(false,null,'',undefined,line.landing,undefined,'touch');
+ progress(false,null,'',undefined,line.landing,undefined,'touch',{event:eventFor(line.landing,'','touch')});
  game.auto=++game.steps===3;
  if(game.auto)game.timer=setTimeout(()=>{
   if(sceneGameState===game&&game.auto&&!panel&&!document.hidden&&!s.home)finishSceneTouch(true);
@@ -1371,12 +1421,14 @@ function stopAudio(){
  playSeq++;audio.pause();face.clip(null);playing='';updatePlayer();paint();
 }
 let thinking=false,spokenLine='',switching=false,beforeSpeech=null,voiceCue=null;
-async function progress(completed=false,math=null,answer=spokenLine,answerId,landing,chatStage,source){
+async function progress(completed=false,math=null,answer=spokenLine,answerId,landing,chatStage,source,proof){
  const id=Mic.id,owner=profile;
  if(!id)return;
  try{
   const calculation=math?{expr:math.expr,ask:math.kind==='ask',kind:math.kind}:undefined;
-  const bookmark=source&&owner.memory?.enabled?{version:owner.memory.version,source,seq:++markSeq}:undefined;
+  const multi=owner.memory?.mode==='multi';
+  const bookmark=source&&owner.memory?.enabled&&(!multi||proof?.event||proof?.dismiss)?
+   {version:owner.memory.version,source,seq:++markSeq,...(multi?{schema:1,revision:owner.memory.revision,...proof}:{})}:undefined;
   const r=await api('realtime/progress',{id,answerId,bookmark,landing,chatStage,immersion:s.immersion,tag:owner.historyTag,buddy:s.buddy,lang:s.lang,completed,calculation,reply:(completed||chatStage)&&!math?answer:''});
   if(profile===owner&&id===Mic.id&&r.memory&&bookmark?.seq===markSeq&&owner.memory?.version===r.memory.version)owner.memory=r.memory;
   if(profile===owner&&Mic.id===id&&r.turns>=owner.turns){owner.turns=r.turns;updateBadge(r.growth)}
@@ -1784,7 +1836,8 @@ async function voiceEvent(e){
      if(pause){Mic.localAnswer(e.itemIds,false);return}
     }
     recap=null;
-    if(welcomeVoice(word,e,cmd))return;
+    const pendingTurn=voiceTurn;
+    if(await recallVoice(word,e,cmd)||pendingTurn!==voiceTurn||welcomeVoice(word,e,cmd))return;
     if(earlyResponse(word,e))return;
     if(await handleLessonVoice(word,e,cmd))return;
     learnerSpeech(word,e);
@@ -2011,9 +2064,10 @@ async function start(silent=false){
    // The recorded bilingual welcome already greeted this child. Keep a
    // topic-specific opening, but don't immediately say hello a second time.
    if(greetedChild&&greetedChild===profile.activeProfile&&['start','returning'].includes(data.line.landing?.stage)){
-    const visit=guided(data.line)&&nextWelcome(data.line.landing,activeChild()?.age,data.picnic?.stickers);
+    const continuing=data.memory?.items?.some(x=>!x.paused);
+    const visit=!continuing&&guided(data.line)&&nextWelcome(data.line.landing,activeChild()?.age,data.picnic?.stickers);
     data.line=visit?{...data.line,...visit,samples:[]}:
-     {...data.line,text:firstPlay(data.line.landing.stage,data.line.buddy)};
+     {...data.line,text:continuing?'다시 만나서 반가워! 우리말로 편하게 놀자.':firstPlay(data.line.landing.stage,data.line.buddy)};
    }
    setLine(data.line);s.home=false;s.hint=0;journal.begin(data);draw();
    face.react('joy');
@@ -2146,7 +2200,7 @@ async function send(value,setting=false,observed=false){
  busy=true;problem='';paint();
  let replay=false;
  try{
-  const data=await api('turn',{text:value,followUp:line.followUp,tag:profile.historyTag});
+  const data=await api('turn',{text:value,memoryVersion:profile.memory?.version,followUp:line.followUp,tag:profile.historyTag});
   if(ticket!==sending)return;
 
   if(data.action==='stop'){resetView();return}
@@ -2154,7 +2208,7 @@ async function send(value,setting=false,observed=false){
   if(data.line.text!==line.text||['answer','fallback','repeat','safety','restart','calculation'].includes(data.action))
    journal.add('assistant',data.line.text,'text',data.line.ko);
   setLine(data.line);
-  if(data.memory&&profile.memory?.version===data.memory.version)profile.memory=data.memory;
+  if(data.memory)profile.memory=data.memory;
   profile.turns=data.turns;updateBadge(data.growth);
   if(['restart','safety','care','switch'].includes(data.action))thread={};
   if(sceneOf(line.landing))thread=advanceThread(thread,{line});
@@ -2412,15 +2466,24 @@ async function action(name,value){
    return changeProfile(profileMode==='edit'?'rename':'add',
      {id:profileTarget,name:values.get('name'),surname:values.get('surname'),englishName:values.get('englishName'),age:values.get('age')===''?null:Number(values.get('age')),avatar:Number(values.get('avatar'))});
   }
-  case 'play-memory':{
+  case 'forget-scene':case 'play-memory':{
    if(!profile?.loggedIn||panel!=='settings'||!profile.memory)return;
    const owner=profile,prior=owner.memory;
+   const mode=!prior.enabled?'off':prior.mode==='multi'?'multi':'on';
+   if(name==='play-memory'&&value===mode)return;
+   const remove=name==='forget-scene';
    try{
-    const result=await api('play-memory',{version:prior.version,action:value});
-    if(owner===profile&&prior===owner.memory){
+    const result=await api('play-memory',{version:prior.version,revision:prior.revision,action:remove?'remove':value,id:remove?value:undefined});
+    if(owner===profile&&prior.version===owner.memory?.version){
      owner.memory=result.memory;notifyTabs();
+     thread={};voiceTurn++;
+     if(!s.home&&sceneOf(line?.landing)){
+      stopVoice();
+      setLine({...entryLine(s.lang,s.buddy),lang:s.lang,buddy:s.buddy,phase:'chat',clip:null});
+      draw();
+     }
      if(panel==='settings')renderPanel();
-     toast(value==='on'?'다음 놀이부터 이어 갈 수 있어요.':'이 아이의 놀이 기억을 지웠어요.');
+     toast(remove?'이 놀이만 지웠어요.':value==='multi'?'세 가지 놀이까지 기억할게요.':value==='on'?'최근 한 놀이를 기억할게요.':'이 아이의 놀이 기억을 지웠어요.');
     }
    }catch(err){
     if(profile===owner&&['SESSION','MEMORY_CHANGED'].includes(err.message))refreshAccount();
@@ -2532,7 +2595,7 @@ async function action(name,value){
   }
   case 'friends':case 'soundSettings':case 'displaySettings':
   case 'install':case 'settings':case 'help':case 'account':case 'eraseConfirm':
-   openPanel(name);break;
+   openPanel(name);if(name==='settings'&&profile?.memory)refreshMemory(profile);break;
   case 'retry-login':ready=connect();await ready;openEntry();break;
   case 'social':{
    if(loginPending||!profile?.auth?.providers?.includes(value)||profile.loggedIn)return;
@@ -2666,6 +2729,8 @@ function rest(){resumeMic=false;journal.onHide();stopVoice();stopAudio()}
 // the device without replacing a live lesson or reopening Google sign-in.
 async function resumePage(){
  const owner=profile;
+ if(owner?.loggedIn&&owner.memory)await refreshMemory(owner);
+ if(owner!==profile)return;
  if(owner?.loggedIn&&Date.now()-lastCheck>=86400000){
   try{
    const current=await api('session');

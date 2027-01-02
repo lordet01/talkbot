@@ -9,15 +9,18 @@ export function advance(thread,result,sceneOf){
  const fresh=sceneOf(act);
  const prior=thread.scene||thread.held;
  const next={offers:thread.offers||[],avoid:thread.avoid||[]};
+ if(thread.recalled||result.past)next.recalled=true;
+ if(thread.noRecall||Object.hasOwn(result,'forget'))next.noRecall=true;
+ if(result.dismiss)next.avoid=[...new Set([...next.avoid,result.dismiss])];
  if(result.detour){
   return {...next,held:prior,color:thread.color,personal:true,talkOnly:thread.talkOnly};
  }
  if(result.free)return thread;
  if(fresh){
-  const same=prior?.topic===act.topic;
+  const same=!result.past&&prior?.topic===act.topic;
   const color=['act-red','act-blue'].includes(act.stage);
   const position=same&&(overlay.test(act.stage)||color)?prior:act;
-  return {...next,scene:position,color:color?act.stage.slice(4):same?thread.color:undefined};
+  return {...next,scene:position,color:result.restoreColor|| (color?act.stage.slice(4):same?thread.color:undefined)};
  }
  if(act?.stage==='idea'){
   next.offers=[act.topic,...next.offers.filter(t=>t!==act.topic)].slice(0,3);
@@ -27,8 +30,8 @@ export function advance(thread,result,sceneOf){
   if(avoid&&!next.avoid.includes(avoid))next.avoid=[...next.avoid,avoid];
  }
  if(act?.stage==='aside'){
-  const avoid=Object.hasOwn(excluded,act.topic)?excluded[act.topic]:
-   ['different','decline'].includes(act.topic)?sceneOf(prior)?.card||thread.activity:null;
+  const avoid=result.dismiss||(Object.hasOwn(excluded,act.topic)?excluded[act.topic]:
+   ['different','decline'].includes(act.topic)?sceneOf(prior)?.card||thread.activity:null);
   if(avoid&&!next.avoid.includes(avoid))next.avoid=[...next.avoid,avoid];
   if(['school','friend','alone','chatOnly','quiet','beside','mumWait'].includes(act.topic)){
    return {...next,held:prior,color:thread.color,personal:true,talkOnly:act.topic==='chatOnly'||thread.talkOnly};

@@ -476,3 +476,48 @@ test('play bookmarks require separate permission, follow the learner, and reject
  await a.post('turn',{text:'아니 안 할래'});
  assert.equal((await saved(a)).key,undefined);
 });
+
+test('expanded recall follows the signed learner across devices, not old schema events or siblings',async t=>{
+ const {login}=await fixture(t);
+ const a=await login('a'),tablet=await login('a'),b=await login('b');
+ const first=a.initial.activeProfile;
+ const read=async who=>(await who.post('play-memory',{action:'read'})).memory;
+ const {version}= (await a.post('play-memory',{action:'multi',version:0})).memory;
+ const talk=async text=>(await a.post('turn',{text,memoryVersion:version})).line.text;
+ await a.post('start');
+ await talk('내가 칙칙 할래');await talk('파란 기차');await talk('칙칙!');
+ await talk('공룡 버스 놀이 하자');await talk('내가 기사야');await talk('너무 커');
+ const m=await read(tablet);
+ assert.deepEqual(m.items.map(x=>x.id),['dinosaur','train']);
+ assert.equal(m.items[1].color,'blue');
+ assert.ok(!(await read(b)).enabled);
+ const start=await tablet.post('start');
+ assert.doesNotMatch(start.line.text,/버스|기차/);
+ assert.match((await tablet.post('turn',{text:'뭐 할까?',memoryVersion:version})).line.text,/기사님.*좁았/);
+ const {id}=await tablet.post('realtime',offer);
+ const signal=(seq,extra)=>tablet.post('realtime/progress',{id,lang:1,buddy:5,completed:false,
+  landing:{stage:'act-roof',topic:'driver'},bookmark:{version,seq,source:'touch',...extra}});
+ await signal(1,{});
+ assert.deepEqual(await read(a),m);
+ const proof={schema:1,event:'touch',revision:m.revision};
+ await signal(2,proof);
+ const updated=await read(a);
+ assert.equal(updated.items[0].beat,'act-roof');
+ await signal(2,proof);
+ assert.deepEqual(await read(a),updated);
+ await a.post('play-memory',{action:'remove',version,revision:m.revision,id:'train'},409);
+ const sibling=await a.post('profiles/add',child);
+ assert.ok(!sibling.memory.enabled);
+ await a.post('play-memory',{action:'multi',version:0});
+ await a.post('start');
+ assert.doesNotMatch(await talk('나도 기사였지?'),/기사님/);
+ await a.post('profiles/switch',{id:first});
+ await a.post('start');
+ assert.match(await talk('지난번 기차 놀이 기억나?'),/파란 기차/);
+ await talk('그 놀이 잊어 줘');
+ const after=await read(a);
+ assert.notEqual(after.version,version);
+ assert.deepEqual(after.items.map(x=>x.id),['dinosaur']);
+ await signal(3,{...proof,revision:updated.revision});
+ assert.deepEqual(await read(tablet),after);
+});

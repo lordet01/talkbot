@@ -90,3 +90,9 @@
 #dialog .interest-card .topic-chip{border-radius:16px;padding:8px 12px;border:1.5px solid #dcdcd2;background:white;gap:5px;font-size:.95em;color:#365850}
 #dialog .topic-chip[aria-pressed=true]{background:#def3ea;border-color:#087360;color:#045545}
 #dialog .interest-card .taste-total{display:flex;align-items:center;justify-content:space-between;gap:4px;font-weight:700}
+.parent-menu .memory-note{padding:12px 16px;margin:0;background:#f0f7f3;color:#48635b;font-size:.85em;line-height:1.5;text-align:left}
+.pref-row.memory-choice{padding:13px 16px;gap:14px}
+.pref-list .memory-choice+.pref-row:before{left:16px}
+.memory-choice[aria-pressed=true]{background:#e5f6ef;color:#095f50}
+.memory-dot{box-sizing:border-box;flex:0 0 21px;height:21px;border-radius:50%;border:2px solid #bdcbc6;background:white}
+.memory-choice[aria-pressed=true] .memory-dot{background:var(--green);box-shadow:inset 0 0 0 4px white;border-color:var(--green)}
