@@ -2,7 +2,7 @@
 
 말 거는 인형. **talkbot**은 그 안의 대화 엔진이다.
 
-[토키데이 웹앱](https://talkyday.xyz/) · [소스와 운영 안내](web/README.md)
+[토키데이 웹앱](https://talkyday.xyz/) · [기획과 구현 현황](docs/talkyday/STATUS.md) · [소스와 운영 안내](web/README.md)
 
 ## 한 줄 정의
 
